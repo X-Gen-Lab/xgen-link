@@ -28,11 +28,11 @@ target_link_libraries(device PRIVATE xlink::xlink)
 | Runtime | Per-port bounds, shared packet size classes, node quotas, priority and reserved feedback capacity, cooperative owner-driven scheduling |
 | Delivery | Unicast ACK and retry, asynchronous RPC, bounded response replay, peer capability limits, subscriptions, latest-value and stream delivery |
 | Network | Static exact/range/default routes, trusted leases, full-profile authenticated link-state control and alternate next hops |
-| Bindings | COBS serial/USB CDC, RS-485 turnarounds, classic CAN/CAN FD segmentation, SPI transactions, record segmentation for BLE/LoRa, TCP length framing, UDP and Unix sockets, Linux SocketCAN |
+| Bindings | COBS serial/USB CDC, RS-485 turnarounds, Classic CAN/CAN FD segmentation, single-frame Classic CAN control channels, SPI transactions, BLE/LoRa records, TCP framing, UDP and Unix sockets, Linux SocketCAN and coherent shared memory |
 | Services | Device identity and discovery, address leases, heartbeats, parameters, fault/log/time services, bounded file access, resumable signed OTA |
 | Security | Directional AEAD and replay windows, callback-based authorization, OpenSSL ChaCha20-Poly1305 and Ed25519 image verification |
-| Host tools | Python package, static schema codecs, UDP clients and simulated nodes, packet monitor, Wireshark dissector, ROS 2 bridge, Unix/UDP daemon |
+| Language support and tools | C11 and C++17 SDK, Rust binding to the installed C codec, Python package, static schema codecs, UDP clients and simulated nodes, packet monitor, Wireshark dissector, ROS 2 bridge, Unix/UDP daemon |
 
 The portable library uses caller-owned workspaces. Products supply monotonic time, interrupt/DMA ownership, key provisioning and durable storage. Hardware qualification pertains to the deployed board, driver and image.
 
-[中文架构与使用手册](docs/zh/index.md) · [Wire 格式](docs/zh/wire.md) · [验证与资源测量](docs/zh/qualification.md) · [Contributing](CONTRIBUTING.md)
+[中文架构与使用手册](docs/zh/index.md) · [部署与拓扑](docs/zh/deployment.md) · [Wire 格式](docs/zh/wire.md) · [512 B 设备](docs/zh/tiny-leaf.md) · [验证与资源测量](docs/zh/qualification.md) · [Contributing](CONTRIBUTING.md)

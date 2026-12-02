@@ -4,6 +4,7 @@ src
 tests
 examples
 apps
+bindings
 
 !build
 !build-*

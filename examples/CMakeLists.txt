@@ -1,3 +1,13 @@
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "attiny85")
+    add_executable(xlink_tiny_telemetry flagship/tiny_telemetry.c)
+    target_link_libraries(xlink_tiny_telemetry PRIVATE xlink::xlink)
+    target_link_options(
+        xlink_tiny_telemetry
+        PRIVATE "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/xlink_tiny_telemetry.map"
+    )
+    return()
+endif()
+
 add_executable(xlink_tiny_endpoint flagship/tiny_endpoint.c)
 target_link_libraries(xlink_tiny_endpoint PRIVATE xlink::xlink)
 

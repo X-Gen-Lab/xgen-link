@@ -32,7 +32,7 @@ jobs:
         include:
           - arch: avr
             toolchain: avr
-            packages: gcc-avr avr-libc simavr
+            packages: gcc-avr avr-libc simavr libsimavr-dev
             size_tool: avr-size
           - arch: msp430
             toolchain: msp430
@@ -67,6 +67,22 @@ jobs:
       - run: cmake --build build/cpu --target xlink_tiny_endpoint --parallel 4
       - run: ${{ matrix.size_tool }} build/cpu/examples/xlink_tiny_endpoint
       - run: python3 scripts/ci/firmware.py ${{ matrix.arch }} build/cpu/examples/xlink_tiny_endpoint
+      - name: Exercise a 512-byte leaf through its simulated SPI pins
+        if: matrix.arch == 'avr'
+        run: |
+          cmake -S . -B build/attiny -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/attiny85.cmake -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_PROFILE=tiny -DXLINK_BUILD_EXAMPLES=ON
+          cmake --build build/attiny --target xlink_tiny_telemetry
+          avr-size build/attiny/examples/xlink_tiny_telemetry
+          cc -std=c11 -Iinclude -Ibuild/attiny/generated tests/integration/firmware/attiny85_spi.c src/codec/wire.c src/bindings/datagram.c -lsimavr -o build/attiny/observe
+          build/attiny/observe build/attiny/examples/xlink_tiny_telemetry
+      - name: Compile the Rust binding against the Cortex-M0 SDK
+        if: matrix.arch == 'arm'
+        run: |
+          export XLINK_SDK_DIR="$PWD/build/arm-sdk"
+          export XLINK_CMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/cortex-m0.cmake"
+          cmake --install build/cpu --prefix "$XLINK_SDK_DIR"
+          rustup target add thumbv6m-none-eabi
+          python3 bindings/rust/tests/test_cortex_m0.py --sdk "$XLINK_SDK_DIR"
   freertos:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -129,7 +145,17 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           for profile in tiny full; do
-            cmake -S . -B "build/$profile" -G Ninja -DXLINK_PROFILE="$profile" -DXLINK_BUILD_TESTS=ON -DXLINK_TEST_GTEST=OFF -DCMAKE_BUILD_TYPE=Release
+            cmake -S . -B "build/$profile" -G Ninja -DXLINK_PROFILE="$profile" -DXLINK_BUILD_TESTS=ON -DXLINK_TEST_GTEST=OFF -DXLINK_BUILD_DAEMON=OFF -DCMAKE_BUILD_TYPE=Release
             cmake --build "build/$profile" --target xlink_profile_peer
           done
           python3 tests/integration/test_profiles.py --full-peer build/full/tests/xlink_profile_peer --tiny-peer build/tiny/tests/xlink_profile_peer
+      - name: Call the installed SDK from Rust and exchange C and Python fixtures
+        run: |
+          export XLINK_SDK_DIR="$PWD/build/sdk"
+          export CARGO_TARGET_DIR="$PWD/build/cargo"
+          cmake --build build/full --target xlink_wire_peer
+          cmake --install build/full --prefix "$XLINK_SDK_DIR"
+          cargo test --offline --locked --manifest-path bindings/rust/Cargo.toml --all-features
+          cargo test --offline --locked --release --manifest-path bindings/rust/Cargo.toml --no-default-features
+          cargo build --offline --locked --manifest-path bindings/rust/Cargo.toml --example wire_peer
+          python3 bindings/rust/tests/cross_language.py --rust-peer "$CARGO_TARGET_DIR/debug/examples/wire_peer" --c-peer build/full/examples/xlink_wire_peer

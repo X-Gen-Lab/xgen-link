@@ -29,6 +29,11 @@ option(
     ${standard}
 )
 option(XLINK_HAS_STREAM "Transfer application stream blocks" ${standard})
+option(
+    XLINK_HAS_COMPACT_CAN
+    "Single-frame CAN channels for fixed control data"
+    ${standard}
+)
 option(XLINK_HAS_OTA "Enable the signed update service" ON)
 set(host_crypto OFF)
 if(advanced AND NOT CMAKE_CROSSCOMPILING AND UNIX AND XLINK_HAS_SECURITY)
@@ -40,6 +45,38 @@ option(
     ${host_crypto}
 )
 option(XLINK_HAS_POSIX "Enable nonblocking POSIX descriptor bindings" ${UNIX})
+set(host_shared_memory OFF)
+if(XLINK_PROFILE_LEVEL EQUAL 3 AND XLINK_HAS_POSIX AND NOT CMAKE_CROSSCOMPILING)
+    set(host_shared_memory ON)
+endif()
+if(host_shared_memory OR XLINK_HAS_SHARED_MEMORY)
+    include(CheckCSourceCompiles)
+    check_c_source_compiles(
+        [=[
+        #include <limits.h>
+        #include <stdatomic.h>
+        #include <stdint.h>
+        _Static_assert(UINT_MAX == UINT32_MAX && ATOMIC_INT_LOCK_FREE == 2,
+                       "The mapping requires lock-free 32-bit unsigned atomics");
+        int main(void) { return 0; }
+    ]=]
+        XLINK_LOCK_FREE_32
+    )
+    if(NOT XLINK_LOCK_FREE_32)
+        set(host_shared_memory OFF)
+    endif()
+endif()
+option(
+    XLINK_HAS_SHARED_MEMORY
+    "SPSC datagrams in a coherent shared mapping"
+    ${host_shared_memory}
+)
+if(XLINK_HAS_SHARED_MEMORY AND NOT XLINK_LOCK_FREE_32)
+    message(
+        FATAL_ERROR
+        "Shared memory requires always-lock-free 32-bit unsigned C11 atomics"
+    )
+endif()
 set(can_default OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND XLINK_HAS_POSIX)
     set(can_default ON)
@@ -93,6 +130,12 @@ add_library(
     src/services/directory.c
 )
 add_library(xlink::xlink ALIAS xlink)
+if(XLINK_HAS_COMPACT_CAN)
+    target_sources(xlink PRIVATE src/bindings/compact_can.c)
+endif()
+if(XLINK_HAS_SHARED_MEMORY)
+    target_sources(xlink PRIVATE src/bindings/shared_memory.c)
+endif()
 if(XLINK_HAS_TOPOLOGY)
     target_sources(xlink PRIVATE src/core/topology.c)
 endif()
@@ -142,6 +185,8 @@ foreach(
     SECURITY
     PUBSUB
     FRAGMENTATION
+    COMPACT_CAN
+    SHARED_MEMORY
     STREAM
     OTA
     OPENSSL

@@ -11,6 +11,7 @@ foreach(
     wire
     runtime
     messaging
+    control_load
     bindings
     services
     executor
@@ -22,6 +23,12 @@ if(XLINK_HAS_TOPOLOGY)
 endif()
 if(XLINK_HAS_POSIX)
     xlink_behavior(posix)
+endif()
+if(XLINK_HAS_COMPACT_CAN)
+    xlink_behavior(compact_can)
+endif()
+if(XLINK_HAS_SHARED_MEMORY AND UNIX)
+    xlink_behavior(shared_memory)
 endif()
 if(XLINK_HAS_SECURITY AND XLINK_HAS_OPENSSL)
     xlink_behavior(security)
@@ -68,7 +75,9 @@ if(XLINK_BUILD_FUZZER)
     )
     target_link_options(xlink_fuzz PRIVATE -fsanitize=fuzzer,address,undefined)
 endif()
-add_test(NAME integration.tiny-endpoint COMMAND xlink_tiny_endpoint)
+if(TARGET xlink_tiny_endpoint)
+    add_test(NAME integration.tiny-endpoint COMMAND xlink_tiny_endpoint)
+endif()
 if(TARGET xlink_network)
     add_test(NAME integration.heterogeneous-rpc COMMAND xlink_network)
 endif()
