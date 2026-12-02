@@ -1,0 +1,17 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+if(@XLINK_HAS_OPENSSL@)
+    find_dependency(OpenSSL 1.1.1 COMPONENTS Crypto)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/XLinkTargets.cmake")
+set(XLink_PROFILE "@XLINK_PROFILE@")
+set(XLink_CAPABILITIES "@XLINK_CAPABILITIES@")
+foreach(component IN LISTS XLink_FIND_COMPONENTS)
+    if(component IN_LIST XLink_CAPABILITIES)
+        set(XLink_${component}_FOUND TRUE)
+    else()
+        set(XLink_${component}_FOUND FALSE)
+    endif()
+endforeach()
+check_required_components(XLink)

@@ -66,7 +66,7 @@ def tool(name, env_key):
     scripts = repo / ".venv" / ("Scripts" if os.name == "nt" else "bin")
     selected = os.environ.get(env_key) or shutil.which(name, path=str(scripts)) or shutil.which(name)
     if not selected:
-        raise ValueError(f"Missing {name}; run scripts/setup/install_dev_tools.py")
+        raise ValueError(f"Missing {name}; install dependencies/development-tools.txt")
     return selected
 
 
@@ -138,10 +138,10 @@ def check(paths, staged):
                 if re.fullmatch(r"\s*#-{30,}", line) and len(line.lstrip()) != 77:
                     errors.append(f"{path}:{number}: CMake section separator must be 77 characters")
 
-    with tempfile.TemporaryDirectory(prefix="xgl-style-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xlink-style-") as directory:
         snapshot = Path(directory)
         if c_paths:
-            clang = format_tool("clang-format", "XGL_CLANG_FORMAT", "14.0.6")
+            clang = format_tool("clang-format", "XLINK_CLANG_FORMAT", "14.0.6")
             style = snapshot / ".clang-format"
             style.write_bytes(read_input(".clang-format", staged))
             for path in c_paths:
@@ -152,7 +152,7 @@ def check(paths, staged):
                 if contents != formatted:
                     errors.append(f"{path}: clang-format differs")
         if cmake_paths:
-            gersemi = format_tool("gersemi", "XGL_GERSEMI", "0.29.2")
+            gersemi = format_tool("gersemi", "XLINK_GERSEMI", "0.29.2")
             (snapshot / ".gersemirc").write_bytes(read_input(".gersemirc", staged))
             for path in cmake_paths:
                 target = snapshot / path
