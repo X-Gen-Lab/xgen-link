@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: XGen Link 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 10:20+0800\n"
+"POT-Creation-Date: 2026-12-03 11:16+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: X-Gen Lab\n"
 "Language: en\n"
@@ -16,6 +16,19 @@ msgstr ""
 
 msgid "中断后继续一次签名升级"
 msgstr "Resume a signed firmware update"
+
+#, python-brace-format
+msgid ""
+"首块 53 B 已经确认，测试强制终止了承载设备端点的 C 进程。重新连接时，管理端需要确认暂存的是哪份映像、哪些字节已经持久化。XLink 用非零 "
+"`transfer_id` 标识这次升级，用 `committed` 记录连续写好的字节数。RPC 序号只标识其中一次请求。{ref}`升级端口 <service-"
+"ports>` · [RPC 事务](messaging.md)"
+msgstr ""
+"The first 53 B have been acknowledged when the test kills the C process hosting the "
+"device endpoint. On reconnect, the manager needs to know which image is staged and how "
+"many bytes are durable. XLink uses a nonzero `transfer_id` to identify the update. "
+"`committed` counts the contiguous bytes written. An RPC sequence identifies one request"
+" within that update. {ref}`Update ports <service-ports>` · [RPC "
+"transactions](messaging.md)"
 
 msgid "在主机上复现"
 msgstr "Reproduce the interruption on a host"
@@ -75,6 +88,103 @@ msgstr ""
 "link/blob/main/tests/integration/test_ota_cli.py) · [Software and board "
 "qualification](qualification.md)"
 
+msgid "十个检查点中断位置"
+msgstr "Ten checkpoint interruption points"
+
+msgid "操作"
+msgstr "Operation"
+
+msgid "提交前重启"
+msgstr "Restart before commit"
+
+msgid "提交后重启"
+msgstr "Restart after commit"
+
+msgid "`BEGIN 42`"
+msgstr "`BEGIN 42`"
+
+msgid "启动映像 41 仍被选中，暂存文件 42 已准备好"
+msgstr "Boot image 41 is still selected. Staging file 42 is ready"
+
+msgid "42 进入 WRITING，偏移为 0，启动选择仍为 41"
+msgstr "Image 42 is WRITING at offset 0. Boot selection remains 41"
+
+msgid "`WRITE 42`，首块 53 B"
+msgstr "`WRITE 42`, first 53 B"
+
+msgid "暂存文件内已有这 53 B，进度仍为 0，同块在原偏移重写"
+msgstr ""
+"The staging file already contains the 53 B. Progress still reads 0 and the same block "
+"is rewritten at its original offset"
+
+msgid "进度为 53，重发同块按已有字节核对。不同内容返回 `XLINK_CORRUPT`"
+msgstr ""
+"Progress reads 53. Replaying the block compares it with the stored bytes. Different "
+"content returns `XLINK_CORRUPT`"
+
+msgid "`FINISH 42`"
+msgstr "`FINISH 42`"
+
+msgid "464 B 齐全，阶段仍是 WRITING，重试会重新验签"
+msgstr ""
+"All 464 B are present. The phase is still WRITING and a retry verifies the signature "
+"again"
+
+msgid "42 已 VERIFIED，启动选择仍为 41"
+msgstr "Image 42 is VERIFIED. Boot selection remains 41"
+
+msgid "`ACTIVATE 42`"
+msgstr "`ACTIVATE 42`"
+
+msgid "42 已 VERIFIED，启动选择为 41"
+msgstr "Image 42 is VERIFIED. Boot selection is 41"
+
+msgid "同一条持久记录同时给出 SELECTED 和启动选择 42"
+msgstr "One durable record contains both SELECTED and boot selection 42"
+
+msgid "`ABORT 43`"
+msgstr "`ABORT 43`"
+
+msgid "下一次传输 43 仍在 WRITING，启动选择为 42"
+msgstr "The next transfer, 43, is still WRITING. Boot selection is 42"
+
+msgid "43 已 ABORTED，同一 ID 无法再开始，旧启动选择和字节保留"
+msgstr ""
+"Transfer 43 is ABORTED. Reusing its ID is denied. The previous boot selection and image"
+" bytes survive"
+
+msgid "提交后丢失回复的五种操作还会在新会话中各重复一次。每次都能收到成功回复，期间再次写入检查点会使测试失败。"
+msgstr ""
+"The test repeats each of the five operations whose reply was lost after commit, using a"
+" fresh session. Each repeat receives a success response. A second checkpoint write "
+"during the repeat would fail the test."
+
+msgid "同一执行者能停顿多久"
+msgstr "Measuring a stalled owner"
+
+msgid ""
+"夹具可在准备、写块、验签三个同步回调内暂停执行者。这时从同一个 UDP 套接字排入一笔独立的 `DEVICE_INFO` 查询。每个回调默认保持 50 "
+"ms，期间两笔请求均无回复。放行后必须收到升级请求的成功回复以及 36 B 设备信息。可在仓库根目录更改等待时间，单位为毫秒。"
+msgstr ""
+"The fixture can pause the owner inside its synchronous prepare, write and verify "
+"callbacks. While the owner is held, the client queues an independent `DEVICE_INFO` "
+"request on the same UDP socket. The default hold is 50 ms per callback. Neither request"
+" receives a reply during the hold. On release, the client must receive both the "
+"successful update response and 36 B of device information. Run this from the repository"
+" root to change the hold duration in milliseconds."
+
+msgid ""
+"输出中的 `held_ms` 是探针发出后观察到的停顿，`release_to_both_replies_ms` 是放行到主机收到并解析两份回复的时间。这组数值来自本机 "
+"UDP、文件系统和进程调度。产品要用板卡测量擦除、编程及验签占用执行者的最长时间，再与控制请求的时限及接收缓冲容量核对。[单一执行者与驱动](porting.md)"
+msgstr ""
+"The output field `held_ms` measures the pause observed after sending the probe. "
+"`release_to_both_replies_ms` measures the interval from release until the host has "
+"received and parsed both responses. These values include local UDP, filesystem and "
+"process scheduling. On the target board, measure the longest time that erase, program "
+"and verification operations occupy the owner. Compare it with control request deadlines"
+" and available receive buffer capacity. [Single-owner execution and "
+"drivers](porting.md)"
+
 msgid "一次写块在什么时候完成"
 msgstr "When is a block committed?"
 
@@ -88,9 +198,6 @@ msgstr ""
 "Phases and operations for one transfer ID. WRITE advances the committed offset. "
 "PROGRESS reads the checkpoint. ACTIVATE is available after FINISH verifies the staged "
 "image on the device."
-
-msgid "操作"
-msgstr "Operation"
 
 msgid "设备成功回复前必须完成"
 msgstr "Before the device returns success"
@@ -240,14 +347,15 @@ msgstr ""
 "confirmation and rollback results on the target. [Driver integration and "
 "draining](porting.md) · [Public C API](api.md)"
 
-#, python-brace-format
 msgid ""
-"更新进行到第 53 字节时，设备重启了。管理端需要确认暂存的是哪份映像、哪些字节已经持久化。XLink 用非零 `transfer_id` 标识这次升级，用 "
-"`committed` 记录连续写好的字节数。RPC 序号只标识其中一次请求。{ref}`升级端口 <service-ports>` · [RPC "
-"事务](messaging.md)"
+"另一组用例先选中内容不同的旧映像 41，再升级到 42。下表每行有两个中断位置。提交前，临时检查点已经写入并 `fsync`，正式文件仍是旧记录。提交后，`renameat`"
+" 已替换正式文件，目录的 `fsync` 已成功。两次都在 RPC 回复前用 `SIGKILL` 终止进程。终止后直接读回正式记录、暂存字节和启动选择。新进程再通过 UDP "
+"报告进度并接收同一个操作的重试。"
 msgstr ""
-"A device restarts after accepting the first 53 bytes of an update. The manager needs to"
-" identify the staged image and find the last durable write. XLink identifies the update"
-" with a nonzero `transfer_id`. Its `committed` count is the length of the contiguous "
-"durable prefix. Each RPC has its own sequence number. {ref}`Update ports <service-"
-"ports>` · [RPC transactions](messaging.md)"
+"A second test selects a different, signed image (41), then updates to image 42. Each "
+"row below has two interruption points. Before commit, the temporary checkpoint has been"
+" written and passed `fsync`. The installed record still contains the previous state. "
+"After commit, `renameat` has replaced the installed record and `fsync` on its directory"
+" has returned successfully. The test sends `SIGKILL` before the RPC reply at both "
+"points. It reads back the record, staged bytes and boot selection, then restarts the "
+"endpoint to query progress and retry the same operation over UDP."

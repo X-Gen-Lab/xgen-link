@@ -133,6 +133,16 @@ typedef struct {
 xlink_status_t xlink_messaging_stats(const xlink_messenger_t* messenger,
                                      xlink_messaging_stats_t* out);
 
+/** \brief           Read the number of new identities left in this session
+ *                   (0..65536). Accepted sends and first ACKs/responses use
+ *                   one each. Retries and cached replies reuse their identity.
+ *                   This single-owner snapshot reserves nothing. Call between
+ *                   engine operations. A callback on a live engine receives
+ *                   BUSY. A failed query leaves the output unchanged. */
+xlink_status_t
+xlink_messaging_remaining_sequences(const xlink_messenger_t* messenger,
+                                    uint32_t* remaining);
+
 /** \brief           Size/alignment for this ABI and deployment. Outputs are
  *                   written together on success and use bytes. */
 xlink_status_t

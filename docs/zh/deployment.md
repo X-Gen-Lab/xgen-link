@@ -57,3 +57,39 @@ xlinkd 45891 /run/xlink/gateway.sock routes.txt 127.0.0.1
 | 文件或 OTA | 有偏移的端到端块，升级端口按 RPC 确认 | 用持久检查点恢复，完成验签后才能选择映像 |
 
 容量要分请求和回复两个方向计算。8 B 明文 DATA 占 30 B 网络包，端到端保护再增加 30 B。RPC 回复还包含 8 B 事务引用。每个方向同时满足节点上限、对端业务额度、工作区和每跳绑定的 MTU。半双工和慢速链路的排队与发送时间也要计入重试期限和接收历史保留期限。[Wire 字节布局](wire.md) · [可靠消息](messaging.md) · [OTA 操作指南](ota.md)。
+
+(reference-deployment)=
+## 在参考部署上验收路由与业务
+
+主机节点 1 经 Classic CAN 到达中继，再经 UART/COBS 查询节点 10。节点 10 和 11 共用终端 Runtime，在主链退出期间仍可互相查询设备信息。参考条件为完整网络包 MTU 144 B、每次最多提交四个 CAN 帧、串行模型每次最多消费三个字节，事务首次重试间隔为 200 ms。
+
+普通模式在相同的三个 Runtime 上完成一笔远程和一笔本地 RPC。下列两次试验在第一笔请求的五个 CAN 帧中丢失末帧，然后从同一个已接纳事务继续运行。备用配置在主机与中继之间另装一条 COBS 链路，两个方向各有一条较高代价的静态路由。
+
+```sh
+cmake --preset host
+cmake --build --preset host --target xlink_network
+./build/host/examples/xlink_network --outage
+./build/host/examples/xlink_network --failover
+```
+
+| 出口配置 | 本地 RPC 完成 | 链路中断时的首笔远程 RPC | 恢复主链后的新 RPC |
+| --- | --- | --- | --- |
+| 仅主 CAN | 4 ms | 200 ms 返回 `XLINK_NOT_FOUND` | 439 ms 成功 |
+| 主 CAN 加备用串行链路 | 4 ms | 200 ms 在备用出口接纳重试，266 ms 收到回复 | 439 ms 成功 |
+
+表中时间是单调模型时钟的绝对毫秒。主 CAN 在 1 ms 断开，所有者在 4 ms 收到通知并撤回主出口。到 200 ms 才出现下一次远程尝试，等待来自发起方的重试定时器。400 ms 恢复主链后新发起的 RPC 在 439 ms 完成。两个配置都检查请求只完成一次、残缺 CAN 记录到期、主链恢复后双向再次发送。
+
+要在 Linux 内核上复验原拓扑，在具备 vcan 的主机上使用私有网络命名空间。程序打开两个 CAN_RAW 套接字和一对原始 PTY。Linux 6.12.113 实测远程和本地 RPC 各完成一次。主机从 CAN 收到 14 帧，中继收到 5 帧，PTY 每个方向各送达一个网络包。连接外部端点的串口命令及站号见{ref}`串口台架 <uart-reference>`。
+
+```sh
+sudo modprobe vcan
+sudo unshare --net -- sh -ec '
+  ip link add xlink-ci type vcan
+  ip link set xlink-ci up
+  exec ./build/host/examples/xlink_network --linux xlink-ci
+'
+```
+
+配套的独立验收覆盖{ref}`会话换代 <messaging-session>`、{ref}`共用 CAN 出口的控制时延 <classic-can-control-latency>`、[设备端的升级恢复](ota.md)和[三种固件工作负载的资源预算](qualification.md)。
+
+接板前由产品给出板型和固件提交、CAN 波特率及占用、UART 参数、控制周期及允许时延、恢复时限、应用预留 RAM 和允许擦写的测试槽。用同一采集时钟记录物理断链、驱动上报、第一帧备用通信和首笔成功 RPC。将 GPIO 或分析仪时间与启动选择、读回数据及栈水位一起记录，才能给这块板作出验收结论。

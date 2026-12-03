@@ -16,22 +16,34 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RPC_PORT 0x4567U
-#define LINK_MTU 96U
+#define RPC_PORT       0x4567U
+#define TELEMETRY_PORT 0x4568U
+#define HEARTBEAT_PORT 0x4569U
+#define LINK_MTU       96U
+
+enum { PRIMARY, SIBLING, NODE_COUNT };
 
 typedef struct {
     xlink_runtime_t* runtime;
-    xlink_messenger_t* messenger;
+    xlink_messenger_t* endpoints[NODE_COUNT];
     xlink_executor_t executor;
+    xlink_messaging_config_t config;
+    _Alignas(max_align_t) uint8_t primary_work[2048];
     bool server;
     uint16_t remote;
+    uint16_t sibling;
     unsigned calls;
     unsigned completed;
     unsigned received;
+    unsigned acknowledged;
+    unsigned telemetry;
+    unsigned heartbeats;
+    uint32_t local_samples;
     xlink_status_t outcome;
 } peer_t;
 
 static const uint8_t s_request[] = {0xff, 0x00, 0x80, 0x42, 0x01};
+static const uint8_t s_sample = 0x42U;
 
 static xlink_status_t execute(void* context, const xlink_msg_t* msg,
                               uint8_t* reply, size_t capacity, size_t* length) {
@@ -69,6 +81,98 @@ static void complete(void* context, xlink_status_t status,
                 reply->payload[1] | ((unsigned)reply->payload[2] << 8U);
         }
     }
+}
+
+static void confirm(void* context, xlink_status_t status,
+                    const xlink_msg_t* reply) {
+    peer_t* peer = context;
+    peer->outcome = reply == NULL ? status : XLINK_CORRUPT;
+    ++peer->acknowledged;
+}
+
+static xlink_status_t sample(void* context, const xlink_msg_t* msg,
+                             uint32_t now_ms) {
+    peer_t* peer = context;
+    (void)now_ms;
+    if (msg->type != XLINK_DATA || msg->payload_len != 1U ||
+        msg->payload[0] != s_sample) {
+        return XLINK_CORRUPT;
+    }
+    if (msg->port == TELEMETRY_PORT && msg->source == peer->remote &&
+        msg->destination == peer->config.node) {
+        ++peer->telemetry;
+    } else if (msg->port == TELEMETRY_PORT &&
+               msg->source == peer->config.node &&
+               msg->destination == peer->sibling) {
+        ++peer->local_samples;
+    } else if (msg->port == HEARTBEAT_PORT && msg->source == peer->sibling &&
+               msg->destination == peer->sibling &&
+               msg->sequence == peer->heartbeats) {
+        ++peer->heartbeats;
+    } else {
+        return XLINK_INVALID;
+    }
+    return XLINK_OK;
+}
+
+static xlink_status_t attach(peer_t* peer, uint32_t session) {
+    if (peer->endpoints[PRIMARY] != NULL || session == 0U) {
+        return XLINK_INVALID;
+    }
+    peer->config.session = session;
+    xlink_status_t err = xlink_messaging_init(&peer->config, peer->primary_work,
+                                              sizeof(peer->primary_work),
+                                              &peer->endpoints[PRIMARY]);
+    if (err != XLINK_OK) {
+        return err;
+    }
+    const xlink_node_config_t node = {.id = peer->config.node,
+                                      .session = session,
+                                      .receive = xlink_messaging_receive,
+                                      .context = peer->endpoints[PRIMARY]};
+    err = xlink_runtime_add_node(peer->runtime, &node);
+    if (err != XLINK_OK) {
+        (void)xlink_messaging_destroy(peer->endpoints[PRIMARY]);
+        peer->endpoints[PRIMARY] = NULL;
+        return err;
+    }
+    return xlink_executor_init(&peer->executor, peer->runtime, peer->endpoints,
+                               NODE_COUNT);
+}
+
+static xlink_status_t detach(peer_t* peer) {
+    xlink_status_t err =
+        xlink_runtime_remove_node(peer->runtime, peer->config.node);
+    if (err == XLINK_OK) {
+        err = xlink_executor_init(&peer->executor, peer->runtime,
+                                  &peer->endpoints[SIBLING], 1U);
+    }
+    if (err == XLINK_OK) {
+        err = xlink_messaging_destroy(peer->endpoints[PRIMARY]);
+    }
+    if (err == XLINK_OK) {
+        peer->endpoints[PRIMARY] = NULL;
+    }
+    return err;
+}
+
+/* Consume real identities by delivering each sample to a local endpoint.
+ * Only the last few samples of each session cross the subprocess pipe. */
+static xlink_status_t fill(peer_t* peer, uint32_t now, uint32_t count) {
+    for (uint32_t i = 0; i < count; ++i) {
+        xlink_status_t err = xlink_messaging_send(
+            peer->endpoints[PRIMARY], peer->sibling, TELEMETRY_PORT, &s_sample,
+            sizeof(s_sample), NULL, now, NULL);
+        if (err != XLINK_OK) {
+            return err;
+        }
+        size_t used;
+        err = xlink_runtime_poll(peer->runtime, now, 1U, &used);
+        if (err != XLINK_OK || used != 1U) {
+            return err != XLINK_OK ? err : XLINK_IO;
+        }
+    }
+    return XLINK_OK;
 }
 
 static xlink_status_t outbound(void* context, uint32_t next_hop,
@@ -113,19 +217,38 @@ static xlink_status_t incoming(peer_t* peer, const char* hex) {
                                  digits / 2U);
 }
 
+static bool parse_u32(const char* input, char** end, uint32_t* out) {
+    errno = 0;
+    uintmax_t value = strtoumax(input, end, 10);
+    if (*input < '0' || *input > '9' || errno || value > UINT32_MAX) {
+        return false;
+    }
+    *out = (uint32_t)value;
+    return true;
+}
+
 static xlink_status_t step(peer_t* peer, char* command) {
     size_t bytes = strcspn(command, "\r\n");
     command[bytes] = '\0';
     if (bytes < 3U || command[1] != ' ') {
         return XLINK_INVALID;
     }
-    errno = 0;
+    uint32_t now, argument = 0U;
     char* end;
-    uintmax_t tick = strtoumax(command + 2, &end, 10);
-    if (end == command + 2 || errno || tick > UINT32_MAX) {
+    if (!parse_u32(command + 2, &end, &now)) {
         return XLINK_INVALID;
     }
-    uint32_t now = (uint32_t)tick;
+    if (command[0] == 'R') {
+        if (*end != ' ') {
+            return XLINK_INVALID;
+        }
+    } else if (command[0] == 'A' || command[0] == 'B' || command[0] == 'F') {
+        if (*end != ' ' || !parse_u32(end + 1, &end, &argument) || *end != 0) {
+            return XLINK_INVALID;
+        }
+    } else if (*end != 0) {
+        return XLINK_INVALID;
+    }
     size_t used = 0;
     xlink_status_t err = xlink_runtime_poll(peer->runtime, now, 0, &used);
     if (err != XLINK_OK) {
@@ -133,27 +256,52 @@ static xlink_status_t step(peer_t* peer, char* command) {
     }
     switch (command[0]) {
         case 'R':
-            if (*end != ' ') {
-                return XLINK_INVALID;
-            }
             err = incoming(peer, end + 1);
             break;
         case 'S': {
-            if (*end != 0 || peer->server) {
+            if (peer->server) {
                 return XLINK_INVALID;
             }
             xlink_send_options_t options = XLINK_SEND_OPTIONS_INIT;
             options.complete = complete;
             options.context = peer;
-            err = xlink_request_async(peer->messenger, peer->remote, RPC_PORT,
-                                      s_request, sizeof(s_request), &options,
-                                      now, NULL);
+            err = xlink_request_async(peer->endpoints[PRIMARY], peer->remote,
+                                      RPC_PORT, s_request, sizeof(s_request),
+                                      &options, now, NULL);
             break;
         }
-        case 'T':
-            if (*end != 0) {
-                return XLINK_INVALID;
+        case 'D':
+        case 'K': {
+            xlink_send_options_t options = XLINK_SEND_OPTIONS_INIT;
+            if (command[0] == 'K') {
+                options.reliable = true;
+                options.complete = confirm;
+                options.context = peer;
             }
+            err = xlink_messaging_send(peer->endpoints[PRIMARY], peer->remote,
+                                       TELEMETRY_PORT, &s_sample,
+                                       sizeof(s_sample), &options, now, NULL);
+            break;
+        }
+        case 'F':
+            err = fill(peer, now, argument);
+            break;
+        case 'H':
+            /* Leave work queued so removal of the other node is observable. */
+            return xlink_messaging_send(peer->endpoints[SIBLING], peer->sibling,
+                                        HEARTBEAT_PORT, &s_sample,
+                                        sizeof(s_sample), NULL, now, NULL);
+        case 'X':
+            err = detach(peer);
+            break;
+        case 'A':
+            err = attach(peer, argument);
+            break;
+        case 'B':
+            err = xlink_messaging_bind_peer(peer->endpoints[PRIMARY],
+                                            peer->remote, argument);
+            break;
+        case 'T':
             break;
         default:
             return XLINK_INVALID;
@@ -170,6 +318,7 @@ int main(int argc, char** argv) {
     peer_t peer = {.server = strcmp(argv[1], "server") == 0};
     peer.remote = peer.server ? 1U : 2U;
     const uint16_t local = peer.server ? 2U : 1U;
+    peer.sibling = local + 10U;
     const uint32_t session =
         peer.server ? UINT32_C(0x11223344) : UINT32_C(0x22334455);
     const xlink_queue_class_t queue = {.count = 4, .packet_size = LINK_MTU};
@@ -181,7 +330,7 @@ int main(int argc, char** argv) {
                                  .last = peer.remote,
                                  .interface_id = 1,
                                  .next_hop = peer.remote};
-    xlink_runtime_config_t net = {.node_capacity = 1,
+    xlink_runtime_config_t net = {.node_capacity = NODE_COUNT,
                                   .interfaces = &iface,
                                   .interface_count = 1,
                                   .queues = &queue,
@@ -198,16 +347,21 @@ int main(int argc, char** argv) {
     }
     net.forward = false;
     _Alignas(max_align_t) uint8_t runtime_work[2048];
-    _Alignas(max_align_t) uint8_t message_work[2048];
+    _Alignas(max_align_t) uint8_t sibling_work[512];
     if (xlink_runtime_init(&net, runtime_work, sizeof(runtime_work),
                            &peer.runtime) != XLINK_OK) {
         return EXIT_FAILURE;
     }
     const xlink_service_entry_t service = {
         .port = RPC_PORT, .handle = execute, .context = &peer};
-    const xlink_messaging_config_t config = {
+    const xlink_subscription_t telemetry = {.source = peer.remote,
+                                            .port = TELEMETRY_PORT,
+                                            .type = XLINK_DATA,
+                                            .latest_only = true,
+                                            .receive = sample,
+                                            .context = &peer};
+    peer.config = (xlink_messaging_config_t){
         .node = local,
-        .session = session,
         .emit = xlink_messaging_emit_runtime,
         .emit_context = peer.runtime,
         .max_payload = 40,
@@ -221,21 +375,31 @@ int main(int argc, char** argv) {
         .max_attempts = 3,
         .stop_and_wait = true,
         .services = &service,
-        .service_count = 1};
-    if (xlink_messaging_init(&config, message_work, sizeof(message_work),
-                             &peer.messenger) != XLINK_OK) {
+        .service_count = 1,
+        .subscriptions = &telemetry,
+        .subscription_count = 1};
+    const xlink_messaging_config_t sibling = {.node = peer.sibling,
+                                              .session = 1U,
+                                              .emit =
+                                                  xlink_messaging_emit_runtime,
+                                              .emit_context = peer.runtime,
+                                              .max_payload = 1U,
+                                              .on_message = sample,
+                                              .message_context = &peer};
+    if (xlink_messaging_init(&sibling, sibling_work, sizeof(sibling_work),
+                             &peer.endpoints[SIBLING]) != XLINK_OK) {
         return EXIT_FAILURE;
     }
-    const xlink_node_config_t node = {.id = local,
-                                      .session = session,
+    const xlink_node_config_t node = {.id = sibling.node,
+                                      .session = sibling.session,
                                       .receive = xlink_messaging_receive,
-                                      .context = peer.messenger};
+                                      .context = peer.endpoints[SIBLING]};
     if (xlink_runtime_add_node(peer.runtime, &node) != XLINK_OK ||
-        xlink_executor_init(&peer.executor, peer.runtime, &peer.messenger, 1) !=
-            XLINK_OK) {
+        attach(&peer, session) != XLINK_OK) {
         return EXIT_FAILURE;
     }
-    printf("READY %s %s %d\n", XLINK_PROFILE_NAME, argv[1], XLINK_HAS_ROUTING);
+    printf("READY %s %s %d %" PRIu32 "\n", XLINK_PROFILE_NAME, argv[1],
+           XLINK_HAS_ROUTING, session);
     fflush(stdout);
     char command[2 * LINK_MTU + 40];
     while (fgets(command, sizeof(command), stdin) != NULL) {
@@ -243,12 +407,22 @@ int main(int argc, char** argv) {
             break;
         }
         xlink_status_t err = step(&peer, command);
-        printf("S %d %u %u %u %d\n", (int)err, peer.calls, peer.completed,
-               peer.received, (int)peer.outcome);
+        uint32_t remaining = UINT32_MAX;
+        if (peer.endpoints[PRIMARY] != NULL &&
+            xlink_messaging_remaining_sequences(peer.endpoints[PRIMARY],
+                                                &remaining) != XLINK_OK) {
+            return EXIT_FAILURE;
+        }
+        printf("S %d %u %u %u %d %" PRIu32 " %u %u %u %" PRIu32 "\n", (int)err,
+               peer.calls, peer.completed, peer.received, (int)peer.outcome,
+               remaining, peer.acknowledged, peer.telemetry, peer.heartbeats,
+               peer.local_samples);
         fflush(stdout);
     }
     if (xlink_runtime_destroy(peer.runtime) != XLINK_OK ||
-        xlink_messaging_destroy(peer.messenger) != XLINK_OK) {
+        (peer.endpoints[PRIMARY] != NULL &&
+         xlink_messaging_destroy(peer.endpoints[PRIMARY]) != XLINK_OK) ||
+        xlink_messaging_destroy(peer.endpoints[SIBLING]) != XLINK_OK) {
         return EXIT_FAILURE;
     }
     return ferror(stdin) || ferror(stdout) ? EXIT_FAILURE : EXIT_SUCCESS;

@@ -273,3 +273,166 @@ msgstr ""
 "complete network packet bytes. [Runtime behavior tests](https://github.com/X-Gen-Lab"
 "/xgen-link/blob/main/tests/behavior/test_runtime.c) · [Measured control load and RAM "
 "increments](qualification.md)."
+
+msgid "同一 Classic CAN 出口上的控制时延"
+msgstr "Control latency on a shared Classic CAN interface"
+
+msgid ""
+"一个普通 Classic CAN 绑定一次暂存一个网络包。每帧最多容纳 5 B 网络包数据，另外 3 B 用作分段头。Runtime "
+"的紧急预留可以让新指令先入队。已经交给绑定的包要等到末帧被驱动接纳，下一包才有机会暂存。驱动邮箱里仍可能有尚未发到总线的帧。[CAN "
+"绑定的分段与背压](bindings.md)。"
+msgstr ""
+"An ordinary Classic CAN binding stages one network packet at a time. Each frame "
+"carries up to 5 B of packet data and a 3 B segment header. The runtime's urgent "
+"reserve admits a new command to its queue. Once a packet is staged, the next packet "
+"must wait until the driver accepts its last frame. The driver mailbox may still hold "
+"a frame awaiting transmission on the bus. [CAN segmentation and "
+"backpressure](bindings.md)."
+
+msgid ""
+"**用同一份负载比较后台块长。** 两个站点共用一条模拟总线。控制器和日志节点共享一个出口，向远端执行器发送三条带时间戳的控制指令和同一份 96 B "
+"日志。执行器还向控制器可靠上报一次故障，真实 ACK 与控制和日志争用同一出口。控制、故障及其 ACK、日志的优先级依次为 1、2、7。每端有五个 128 B "
+"运行时包槽，其中紧急和反馈各预留一个。调度突发上限为八，日志节点最多排队一个包。两次试验只改变每个日志包的业务字节数。"
+msgstr ""
+"**Comparing block lengths at equal load.** Two stations share a simulated bus. A "
+"controller and a logger share an egress and send the remote actuator three "
+"timestamped commands and the same 96 B log. The actuator also sends a reliable fault "
+"report to the controller. Its actual ACK competes with controls and logs on that "
+"egress. The priorities are 1 for controls, 2 for the fault and its ACK, and 7 for "
+"logs. Each runtime has five 128 B slots, with one reserved for urgent traffic and one"
+" for feedback. The priority burst is eight and the logger may queue one packet. The "
+"only input that varies between runs is the application bytes per log packet."
+
+msgid ""
+"每站有一个发送邮箱。每 tick 至多一帧到达对端，已就绪邮箱中 CAN 标识符较小者优先。源站每 tick、执行器站每两个 tick 各执行一个 Runtime "
+"工作单位，并最多尝试向邮箱交付两帧。新鲜度上限为 24 个虚拟毫秒，两端时钟同步。表中四个时刻依次为**控制入队 → 绑定接纳整包 → 对端末帧重组并入队 → "
+"接收侧执行或判为过期**。最后一条控制的业务回调第一次返回 `XLINK_BUSY`，第二次接纳。"
+msgstr ""
+"Each station has one TX mailbox. At most one frame arrives per tick, with the lower "
+"CAN identifier winning among ready mailboxes. The source station runs every tick and "
+"the actuator station every second tick. Each attempts one runtime work unit and up to"
+" two frame writes to its mailbox. Both endpoints use synchronized virtual "
+"milliseconds with a freshness limit of 24. The four times in the table are **control "
+"queued → whole packet staged → last frame reassembled and admitted at the receiver → "
+"command executed or declared expired**. The application returns `XLINK_BUSY` on the "
+"last command's first delivery attempt and accepts the second."
+
+msgid "控制提交时间"
+msgstr "Control submission"
+
+msgid "日志按 1 × 96 B 发送"
+msgstr "Log sent as 1 × 96 B"
+
+msgid "日志按 3 × 32 B 发送"
+msgstr "Log sent as 3 × 32 B"
+
+msgid "tick 2，后台包已占出口"
+msgstr "Tick 2, background transfer active"
+
+msgid "2 → 29 → 35 → 36，过期"
+msgstr "2 → 29 → 35 → 36, expired"
+
+msgid "2 → 16 → 22 → 22，执行"
+msgstr "2 → 16 → 22 → 22, executed"
+
+msgid "tick 24，仍有交叉流量"
+msgstr "Tick 24, competing traffic"
+
+msgid "24 → 35 → 41 → 42，执行"
+msgstr "24 → 35 → 41 → 42, executed"
+
+msgid "24 → 28 → 34 → 34，执行"
+msgstr "24 → 28 → 34 → 34, executed"
+
+msgid "tick 76，总线已空闲"
+msgstr "Tick 76, idle bus"
+
+msgid "76 → 76 → 82 → 84，执行"
+msgstr "76 → 76 → 82 → 84, executed"
+
+msgid "业务与资源记录"
+msgstr "Delivery and resource measurements"
+
+msgid "1 × 96 B"
+msgstr "1 × 96 B"
+
+msgid "3 × 32 B"
+msgstr "3 × 32 B"
+
+msgid "后台网络字节 / 后台 CAN 帧 / 双向总帧"
+msgstr "Background network bytes / background CAN frames / total frames both ways"
+
+msgid "118 B / 24 / 53"
+msgstr "118 B / 24 / 53"
+
+msgid "162 B / 33 / 62"
+msgstr "162 B / 33 / 62"
+
+msgid "执行的控制 / 提交的控制，过期后执行的条数"
+msgstr "Controls executed / submitted, controls executed past expiry"
+
+msgid "2 / 3，0 条过期执行"
+msgstr "2 / 3, zero stale executions"
+
+msgid "3 / 3，0 条过期执行"
+msgstr "3 / 3, zero stale executions"
+
+msgid "入队至最终判定最大值 / 入队至成功执行最大值"
+msgstr "Maximum queue-to-decision / queue-to-successful-execution delay"
+
+msgid "34 / 18 tick"
+msgstr "34 / 18 ticks"
+
+msgid "20 / 20 tick"
+msgstr "20 / 20 ticks"
+
+msgid "故障被业务接纳 / ACK 暂存 / 发起方确认完成"
+msgstr "Fault accepted / ACK staged / origin notified of completion"
+
+msgid "36 / 41 / 48 tick"
+msgstr "36 / 41 / 48 ticks"
+
+msgid "18 / 22 / 28 tick"
+msgstr "18 / 22 / 28 ticks"
+
+msgid "96 B 日志完整交付时间 / 源站队列峰值"
+msgstr "All 96 B of log delivered / source queue high-water mark"
+
+msgid "tick 30 / 3 槽"
+msgstr "Tick 30 / 3 slots"
+
+msgid "tick 56 / 3 槽"
+msgstr "Tick 56 / 3 slots"
+
+msgid ""
+"这里缩短了同一出口被一个后台包占用的时间。两个额外的 Wire 头和 CRC 使后台多用 44 B、9 个 CAN 帧。两次均有另外 29 帧。三条 1 B "
+"带时间戳的控制各用 6 帧，1 B 故障上报占 5 帧，带事务引用的 ACK 占 6 帧。第一次试验过期的控制在第二次成功执行，因此统计成功样本时也要报告丢弃数。同一 "
+"x86-64 Full 配置下，两个 Runtime 和三个 Messenger 的工作区查询合计均为 4,006 B，两个站点各自另有 128 B TX 和 128 B"
+" RX 字节区。驱动邮箱、绑定对象、重组元数据和栈另计。"
+msgstr ""
+"Shortening each log packet reduces the time a single background transfer occupies the"
+" egress. Two extra wire headers and CRCs add 44 B and nine CAN frames. The other 29 "
+"frames are the three timestamped 1 B commands at six frames each, the 1 B fault "
+"report at five frames, and its ACK with a transaction reference at six frames. The "
+"control that expired in the first run succeeds in the second, so report drops "
+"alongside successful-only latency. In the same x86-64 Full build, the two runtimes "
+"and three messengers require 4,006 B of workspace in either run. Each station also "
+"provides a 128 B TX byte array and a 128 B RX byte array. Driver mailboxes, binding "
+"objects, reassembly metadata and stacks are additional."
+
+msgid ""
+"板级选块时先用 `ceil((22 + 业务字节数 + 扩展字节数) / 5)` 算出明文包的 CAN "
+"帧数。再沿上述四个交接点实测带位填充的帧时长、仲裁和重发等待、邮箱排空、任务唤醒与业务重试。推导实物端到端时限时，应给这些等待、总线负载和轮询间隔规定上界。表中 tick"
+" 描述本次宿主仿真的调度次序。[紧凑 CAN 适用条件](compact-can.md) · [板级验收](qualification.md) · "
+"[负载测试源码](https://github.com/X-Gen-Lab/xgen-"
+"link/blob/main/tests/behavior/test_classic_can_load.c)。"
+msgstr ""
+"To choose a block size on hardware, start with `ceil((22 + application bytes + "
+"extension bytes) / 5)` frames per plaintext packet. Instrument the four handoffs and "
+"measure frame time including bit stuffing, arbitration and retransmission delays, "
+"mailbox drain, task wakeup and business retries. Deriving a physical end-to-end "
+"deadline requires bounds on these waits, the competing bus traffic and polling "
+"intervals. The table records ticks of the host simulation. [Compact CAN deployment "
+"criteria](compact-can.md) · [Board qualification](qualification.md) · [Load test "
+"source](https://github.com/X-Gen-Lab/xgen-"
+"link/blob/main/tests/behavior/test_classic_can_load.c)."

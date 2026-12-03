@@ -18,6 +18,9 @@ foreach(
 )
     xlink_behavior(${name})
 endforeach()
+if(XLINK_HAS_FRAGMENTATION)
+    xlink_behavior(classic_can_load)
+endif()
 if(XLINK_HAS_TOPOLOGY)
     xlink_behavior(topology)
 endif()
@@ -80,6 +83,23 @@ if(TARGET xlink_tiny_endpoint)
 endif()
 if(TARGET xlink_network)
     add_test(NAME integration.heterogeneous-rpc COMMAND xlink_network)
+    add_test(
+        NAME integration.single-route-recovery
+        COMMAND xlink_network --outage
+    )
+    add_test(
+        NAME integration.alternate-route-rpc
+        COMMAND xlink_network --failover
+    )
+endif()
+if(TARGET xlink_uart)
+    add_test(
+        NAME integration.uart-pty
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_uart.py"
+            "$<TARGET_FILE:xlink_uart>"
+    )
 endif()
 if(TARGET xlink_network AND XLINK_HAS_SECURITY AND XLINK_HAS_OPENSSL)
     add_test(NAME integration.protected-multihop COMMAND xlink_network --secure)

@@ -23,6 +23,7 @@ target_link_libraries(device PRIVATE xlink::xlink)
 
 ## Integration and reference
 
+- Run the same two RPCs through Linux SocketCAN and a raw PTY. Drop the primary link in the deterministic deployment to compare single-route recovery with a serial backup. [Reference deployment](https://x-gen-lab.github.io/xgen-link/en/deployment.html#reference-deployment)
 - Bring up a UART port, select a profile and establish driver buffer ownership. [MCU porting guide](https://x-gen-lab.github.io/xgen-link/en/porting.html)
 - Decode a Wire v1 packet against a tested byte vector and look up C signatures, lifetimes and error returns. [Wire v1](https://x-gen-lab.github.io/xgen-link/en/wire.html) · [C API](https://x-gen-lab.github.io/xgen-link/en/api.html)
 - Compare measured resources for a 512-byte telemetry device and a reliable RPC endpoint, or reproduce a signed OTA recovery. [Resource measurements](https://x-gen-lab.github.io/xgen-link/en/qualification.html) · [OTA guide](https://x-gen-lab.github.io/xgen-link/en/ota.html)

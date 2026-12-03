@@ -1,6 +1,6 @@
 # 把一个 MCU 串口接入 XLink
 
-把终端板接到路由板的 UART，主机就能用节点 10、端口 `0x0001` 查询设备信息。这个练习沿用[第一次运行](quickstart.md)的拓扑。先在主机运行三个 Runtime，再把终端板的字节收发接到真实驱动。
+终端板上的节点 10 和 11 可以共用一个 UART，主机用同一端口 `0x0001` 分别查询两者的设备信息。[第一次运行](quickstart.md)展示带路由板的拓扑，本章先复现这条路径，再用可执行的串口程序把主机直连终端。
 
 ## 选档位和工作区
 
@@ -61,10 +61,33 @@
 ```sh
 cmake --preset host
 cmake --build --preset host
-ctest --preset host -R '^(behavior.bindings|integration.heterogeneous-rpc)$' --no-tests=error
+ctest --preset host -R '^(behavior[.](bindings|posix)|integration[.](heterogeneous-rpc|uart-pty))$' --no-tests=error
 ./build/host/examples/xlink_network
 ```
 
 期望输出为 `remote=1 local=1 CAN frames=19 serial packets=2`。其中两份串行网络包是请求和回复。本地 RPC 直接在终端设备内排队交付。绑定测试另外将接收回调置忙，随后只用零个新字节重新投递，并逐字节验证 COBS 输入。[示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/flagship/network.c) · [绑定测试](https://github.com/X-Gen-Lab/xgen-link/blob/main/tests/behavior/test_bindings.c)
 
-把两端串口接线后，用逻辑分析仪核对波特率、帧尾零字节及请求和回复的实际时序。占住一个发送槽，确认驱动归还后再发出的包完整且只交付一次。停机时先停止新提交，按产品策略排空或取消在途发送，随后关闭外设事件源并撤回 IRQ/DMA。等到最后一次硬件访问和回调退出后再释放存储。[板级验收与实测](qualification.md) · [公开接口](api.md)
+(uart-reference)=
+## 用同一个入口从 PTY 切到外接串口
+
+`integration.uart-pty` 创建两对 Linux 伪终端，用两个进程分别打开从端设备。测试程序在主端之间每次转发至多 7 B，字节经过内核 tty、生产 COBS 解码器、Runtime 和 Messenger。应答端先在同一 Runtime 内完成 10 → 11 的本地 RPC，然后主机 1 分别查询 10 和 11。两端停机，在原路径用新会话重启，再做一轮。另一次查询连接到静默对端，必须以超时失败退出。[串口程序](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/flagship/uart.c) · [PTY 验收](https://github.com/X-Gen-Lab/xgen-link/blob/main/tests/integration/test_uart.py)
+
+将两只 USB–UART 接到 Linux 做电气环回时，分别选两只适配器的设备路径。在两个终端先启动应答端，看到本地查询结果后再启动查询端。接自有 MCU 时，在板上实现相同的两个节点和设备信息服务，只在主机运行 `query` 命令。
+
+```sh
+./build/host/examples/xlink_uart serve /dev/ttyUSB1 201
+./build/host/examples/xlink_uart query /dev/ttyUSB0 301
+```
+
+| 首次接线 | 约定与可观察结果 |
+| --- | --- |
+| 物理连接 | 使用电平匹配的逻辑 UART，交叉 TX/RX 并共地。每个 tty 交给一个进程独占。 |
+| 串口配置 | 两端均为 115200 bit/s、8 数据位、无奇偶校验、1 停止位，无软硬件流控。主机打开 raw 非阻塞 tty，完整 Wire 包上限为 144 B。 |
+| 路由与服务 | 主机的节点 1 使用链路站 2，终端的节点 10 和 11 共享链路站 3。两端通过接口 0 选择对面站号。设备信息端口 `0x0001` 接受空请求，回复为 36 B。 |
+| 应答与关停 | 参考应答端打印 `local node=11 session=201 instance=11`。主机依次打印 `remote node=10 session=201 instance=10` 和节点 11 的结果。按 Ctrl-C 关闭应答端。自有板返回自己配置的会话和实例号。 |
+
+`SESSION` 是产品为该次启动分配的非零 32 位十进制数。参考部署以两端协同重启更换会话。若仅一端重启，仍在线的一端需要从可信配置取得新会话，再用 {c:func}`xlink_messaging_bind_peer` 更新关联。设备路径、波特率、两端会话及设备信息结果可以随板级运行记录留存。
+
+`behavior.posix` 把两帧放在同一次 tty 读取中。第一帧受到背压时，适配器保存已解码的包和第二帧的字节。零预算重投第一帧后，再逐字节消费后缀。另一条测试在生产 RS-485 发送器下模拟延迟的 DMA 最后读取和线路空闲，实际把槽内字节写入 PTY。它在新一轮发送中注入上一次启动的完成事件，验证旧事件和重复通知都无法提前归还槽。[端口行为测试](https://github.com/X-Gen-Lab/xgen-link/blob/main/tests/behavior/test_posix.c)
+
+参考程序收到 SIGINT 或 SIGTERM 后停止新输入和重试，推进 Runtime 里已排队的工作，把已接纳的串口帧写完，调用 `tcdrain()` 后恢复 termios 并关闭描述符。实板上用逻辑分析仪记录帧尾零字节、最后一个停止位和回复时序。使用 DMA 或 RS-485 时另外核对 DMA 最后读、IRQ 撤回、DE 释放和重启后的首帧。PTY 实测覆盖内核字节通路，电气波形、控制器排空和这些硬件事件需在选定板卡上采集。[板级验收与实测](qualification.md) · [公开接口](api.md)

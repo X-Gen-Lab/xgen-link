@@ -1,6 +1,6 @@
 # 中断后继续一次签名升级
 
-更新进行到第 53 字节时，设备重启了。管理端需要确认暂存的是哪份映像、哪些字节已经持久化。XLink 用非零 `transfer_id` 标识这次升级，用 `committed` 记录连续写好的字节数。RPC 序号只标识其中一次请求。{ref}`升级端口 <service-ports>` · [RPC 事务](messaging.md)
+首块 53 B 已经确认，测试强制终止了承载设备端点的 C 进程。重新连接时，管理端需要确认暂存的是哪份映像、哪些字节已经持久化。XLink 用非零 `transfer_id` 标识这次升级，用 `committed` 记录连续写好的字节数。RPC 序号只标识其中一次请求。{ref}`升级端口 <service-ports>` · [RPC 事务](messaging.md)
 
 ## 在主机上复现
 
@@ -20,6 +20,31 @@ ctest --preset host -R '^integration\.signed-ota-cli$' --no-tests=error --output
 | 下一份映像签名错误 | 设备拒绝验签，先前选择的映像 42 仍是启动目标 |
 
 通过时 CTest 显示 `integration.signed-ota-cli ... Passed`。用例逐字节检查暂存映像以及状态文件里的启动选择。文件后端用 `fsync` 和同目录原子替换保存进度。[集成用例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/tests/integration/test_ota_cli.py) · [软件与板级验证](qualification.md)
+
+(ota-checkpoints)=
+### 十个检查点中断位置
+
+另一组用例先选中内容不同的旧映像 41，再升级到 42。下表每行有两个中断位置。提交前，临时检查点已经写入并 `fsync`，正式文件仍是旧记录。提交后，`renameat` 已替换正式文件，目录的 `fsync` 已成功。两次都在 RPC 回复前用 `SIGKILL` 终止进程。终止后直接读回正式记录、暂存字节和启动选择。新进程再通过 UDP 报告进度并接收同一个操作的重试。
+
+| 操作 | 提交前重启 | 提交后重启 |
+| --- | --- | --- |
+| `BEGIN 42` | 启动映像 41 仍被选中，暂存文件 42 已准备好 | 42 进入 WRITING，偏移为 0，启动选择仍为 41 |
+| `WRITE 42`，首块 53 B | 暂存文件内已有这 53 B，进度仍为 0，同块在原偏移重写 | 进度为 53，重发同块按已有字节核对。不同内容返回 `XLINK_CORRUPT` |
+| `FINISH 42` | 464 B 齐全，阶段仍是 WRITING，重试会重新验签 | 42 已 VERIFIED，启动选择仍为 41 |
+| `ACTIVATE 42` | 42 已 VERIFIED，启动选择为 41 | 同一条持久记录同时给出 SELECTED 和启动选择 42 |
+| `ABORT 43` | 下一次传输 43 仍在 WRITING，启动选择为 42 | 43 已 ABORTED，同一 ID 无法再开始，旧启动选择和字节保留 |
+
+提交后丢失回复的五种操作还会在新会话中各重复一次。每次都能收到成功回复，期间再次写入检查点会使测试失败。
+
+### 同一执行者能停顿多久
+
+夹具可在准备、写块、验签三个同步回调内暂停执行者。这时从同一个 UDP 套接字排入一笔独立的 `DEVICE_INFO` 查询。每个回调默认保持 50 ms，期间两笔请求均无回复。放行后必须收到升级请求的成功回复以及 36 B 设备信息。可在仓库根目录更改等待时间，单位为毫秒。
+
+```sh
+python3 tests/integration/test_ota_cli.py build/host/tests/xlink_ota_peer --hold-ms 100
+```
+
+输出中的 `held_ms` 是探针发出后观察到的停顿，`release_to_both_replies_ms` 是放行到主机收到并解析两份回复的时间。这组数值来自本机 UDP、文件系统和进程调度。产品要用板卡测量擦除、编程及验签占用执行者的最长时间，再与控制请求的时限及接收缓冲容量核对。[单一执行者与驱动](porting.md)
 
 ## 一次写块在什么时候完成
 

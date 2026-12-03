@@ -60,3 +60,5 @@ ctest --preset host --no-tests=error --output-on-failure
 ```
 
 接入实际串口时按[设备移植指南](porting.md)约定 MTU、驱动缓冲和 IRQ/DMA 的所有权。实现独立端点时从[Wire 字节向量](wire.md)开始。需要解释重试、超时或读写同一服务时，参见[消息与可靠交付](messaging.md)和[标准服务端口](services.md)。
+
+主链丢失时，可用同一程序复验单出口和备用路由的恢复时间，或通过 Linux 内核的虚拟 CAN 与 PTY 运行两笔 RPC。{ref}`参考部署验收 <reference-deployment>`

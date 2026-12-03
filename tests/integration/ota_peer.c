@@ -31,7 +31,26 @@ typedef struct {
     uint32_t staging;
     uint32_t selected;
     uint8_t public_key[32];
+    const char* pause_operation;
+    const char* pause_boundary;
 } storage_t;
+
+/* Only the fixture's owner stops here. The test can SIGKILL that process or
+ * send a newline to let this one callback finish normally. */
+static void pause_at(storage_t* storage, const char* operation,
+                     const char* boundary) {
+    if (storage->pause_operation == NULL ||
+        strcmp(storage->pause_operation, operation) != 0 ||
+        strcmp(storage->pause_boundary, boundary) != 0) {
+        return;
+    }
+    printf("PAUSED %s %s\n", operation, boundary);
+    fflush(stdout);
+    if (getchar() != '\n') {
+        _exit(EXIT_FAILURE);
+    }
+    storage->pause_operation = NULL;
+}
 
 /* The fixture owns its on-disk checkpoint format independently of C layouts. */
 static uint32_t get_u32(const uint8_t* p) {
@@ -108,6 +127,23 @@ static xlink_status_t load_checkpoint(void* context,
 static xlink_status_t save_checkpoint(void* context,
                                       const xlink_update_state_t* state) {
     storage_t* storage = context;
+    const char* operation;
+    switch (state->phase) {
+        case XLINK_UPDATE_WRITING:
+            operation = state->committed == 0U ? "begin" : "write";
+            break;
+        case XLINK_UPDATE_VERIFIED:
+            operation = "finish";
+            break;
+        case XLINK_UPDATE_SELECTED:
+            operation = "activate";
+            break;
+        case XLINK_UPDATE_ABORTED:
+            operation = "abort";
+            break;
+        default:
+            return XLINK_INVALID;
+    }
     uint8_t raw[17] = {state->phase};
     put_u32(raw + 1, state->id);
     put_u32(raw + 5, state->total);
@@ -121,12 +157,16 @@ static xlink_status_t save_checkpoint(void* context,
         return XLINK_IO;
     }
     xlink_status_t err = write_at(fd, raw, sizeof(raw), 0);
-    if (close(fd) != 0 || err != XLINK_OK ||
-        renameat(storage->directory, ".new", storage->directory,
+    if (close(fd) != 0 || err != XLINK_OK) {
+        return XLINK_IO;
+    }
+    pause_at(storage, operation, "before");
+    if (renameat(storage->directory, ".new", storage->directory,
                  "checkpoint") != 0 ||
         fsync(storage->directory) != 0) {
         return XLINK_IO;
     }
+    pause_at(storage, operation, "after");
     return XLINK_OK;
 }
 
@@ -150,6 +190,7 @@ static xlink_status_t prepare_image(void* context, uint32_t id,
     if (fd < 0) {
         return XLINK_IO;
     }
+    pause_at(storage, "begin", "work");
     bool saved = fsync(fd) == 0;
     if (close(fd) != 0 || !saved || fsync(storage->directory) != 0) {
         return XLINK_IO;
@@ -164,6 +205,7 @@ static xlink_status_t write_image(void* context, uint32_t offset,
     if (fd < 0) {
         return XLINK_IO;
     }
+    pause_at(storage, "write", "work");
     xlink_status_t err = write_at(fd, data, size, offset);
     return close(fd) == 0 ? err : XLINK_IO;
 }
@@ -185,6 +227,7 @@ static xlink_status_t verify_image(void* context, uint32_t id, uint32_t size) {
     if (id != storage->staging) {
         return XLINK_INVALID;
     }
+    pause_at(storage, "finish", "work");
     return xlink_image_verify_ed25519(read_image, context, size,
                                       storage->public_key, 0x1234U, 7U);
 }
@@ -359,8 +402,12 @@ done:
 
 int main(int argc, char** argv) {
     storage_t storage = {0};
-    if (argc != 4 || !hex_key(argv[2], storage.public_key)) {
+    if ((argc != 4 && argc != 6) || !hex_key(argv[2], storage.public_key)) {
         return 2;
+    }
+    if (argc == 6) {
+        storage.pause_operation = argv[4];
+        storage.pause_boundary = argv[5];
     }
     char* end;
     errno = 0;
