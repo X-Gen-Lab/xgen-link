@@ -1,0 +1,105 @@
+{
+  "mcu": "cortex-m0",
+  "source_sha256": "bf25a59d314d2435c03a5eb9d06b0a8bf446c5de02a1c29c13246b83541363a2",
+  "toolchain": {
+    "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
+    "linker": "GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616",
+    "library_sha256": {
+      "libgcc.a": "c822b64c0f5c5e345de2e16e7c19ce90afa6eba66d44c83199063b22a83c6bda",
+      "libc.a": "8f7ef1234c214684d3e0ec33f1b39e07dd74af8d948c2e372c839342f5cb860b"
+    },
+    "simulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+  },
+  "optimization": "-Os -DNDEBUG -fno-lto",
+  "cases": {
+    "router": {
+      "linked": true,
+      "linked_api": [
+        "xlink_canonical_decode",
+        "xlink_canonical_forward",
+        "xlink_canonical_inspect",
+        "xlink_canonical_size",
+        "xlink_crc32c_value",
+        "xlink_get32",
+        "xlink_put32",
+        "xlink_router_ingress",
+        "xlink_router_init",
+        "xlink_router_next",
+        "xlink_router_step",
+        "xlink_router_stop"
+      ],
+      "text": 7176,
+      "data": 136,
+      "bss": 168,
+      "flash_span": 7312,
+      "static_span": 304,
+      "sram_symbols": {
+        "s_group_offers": 1,
+        "s_local_adoptions": 1,
+        "s_unicast_offers": 1,
+        "s_node": 24,
+        "s_router": 24,
+        "s_seen": 32,
+        "s_states": 32,
+        "s_slots": 80,
+        "s_buffers": 102,
+        "alignment_and_gaps": 7
+      },
+      "stack_top": 536887296,
+      "lowest_sp": 536886884,
+      "stack_bytes": 412,
+      "instructions_reset_to_exit_trap": 58290,
+      "remaining_sram": 15668
+    },
+    "gateway": {
+      "linked": true,
+      "linked_api": [
+        "xlink_delivery_cancel",
+        "xlink_delivery_close",
+        "xlink_delivery_ingress",
+        "xlink_delivery_init",
+        "xlink_delivery_resolve",
+        "xlink_delivery_step",
+        "xlink_delivery_submit",
+        "xlink_gateway_check_edges",
+        "xlink_gateway_close",
+        "xlink_gateway_complete",
+        "xlink_gateway_init",
+        "xlink_gateway_receive",
+        "xlink_gateway_step",
+        "xlink_messaging_claim"
+      ],
+      "text": 8847,
+      "data": 232,
+      "bss": 144,
+      "flash_span": 9079,
+      "static_span": 376,
+      "sram_symbols": {
+        "s_authorizations": 1,
+        "s_requests": 1,
+        "s_results": 1,
+        "s_association_bytes": 2,
+        "s_pending_bytes": 2,
+        "s_request_bytes": 2,
+        "s_result_bytes": 2,
+        "s_now": 8,
+        "s_down_peer": 16,
+        "s_up_peer": 16,
+        "s_down_ids": 24,
+        "s_downstream": 24,
+        "s_gateway": 24,
+        "s_up_ids": 24,
+        "s_upstream": 24,
+        "s_pending": 56,
+        "s_association": 72,
+        "s_history": 72,
+        "alignment_and_gaps": 5
+      },
+      "stack_top": 536887296,
+      "lowest_sp": 536886600,
+      "stack_bytes": 696,
+      "instructions_reset_to_exit_trap": 11486,
+      "remaining_sram": 15312
+    }
+  }
+}

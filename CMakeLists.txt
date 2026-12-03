@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(XLink VERSION 2.1.0 LANGUAGES C)
+project(XLink VERSION 2.2.0 LANGUAGES C)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -20,6 +20,26 @@ option(
 )
 if(XLINK_BUILD_MESSAGING AND NOT XLINK_BUILD_CODEC)
     message(FATAL_ERROR "XLINK_BUILD_MESSAGING requires XLINK_BUILD_CODEC")
+endif()
+option(
+    XLINK_BUILD_NETWORK
+    "Build static routing and group distribution"
+    ${XLINK_BUILD_CODEC}
+)
+set(gateway_default OFF)
+if(XLINK_BUILD_NETWORK AND XLINK_BUILD_MESSAGING)
+    set(gateway_default ON)
+endif()
+option(
+    XLINK_BUILD_GATEWAY
+    "Build the authorized RPC gateway"
+    ${gateway_default}
+)
+if(XLINK_BUILD_NETWORK AND NOT XLINK_BUILD_CODEC)
+    message(FATAL_ERROR "XLINK_BUILD_NETWORK requires XLINK_BUILD_CODEC")
+endif()
+if(XLINK_BUILD_GATEWAY AND NOT XLINK_BUILD_MESSAGING)
+    message(FATAL_ERROR "XLINK_BUILD_GATEWAY requires XLINK_BUILD_MESSAGING")
 endif()
 option(XLINK_BUILD_TESTS "Build behavioral and integration tests" OFF)
 option(XLINK_BUILD_EXAMPLES "Build executable deployments" OFF)
@@ -92,6 +112,28 @@ if(XLINK_BUILD_MESSAGING)
         DESTINATION "${public_include}/messaging"
     )
 endif()
+if(XLINK_BUILD_NETWORK OR (XLINK_BUILD_TRANSPORT AND XLINK_BUILD_CODEC))
+    install(
+        FILES include/xlink/base/requirements.h
+        DESTINATION "${public_include}/base"
+    )
+endif()
+if(XLINK_BUILD_NETWORK)
+    xlink_component(network src/network/router.c)
+    target_link_libraries(xlink_network PUBLIC xlink::codec)
+    install(
+        FILES include/xlink/network/router.h
+        DESTINATION "${public_include}/network"
+    )
+endif()
+if(XLINK_BUILD_GATEWAY)
+    xlink_component(gateway src/network/gateway.c)
+    target_link_libraries(xlink_gateway PUBLIC xlink::messaging)
+    install(
+        FILES include/xlink/network/gateway.h
+        DESTINATION "${public_include}/network"
+    )
+endif()
 if(XLINK_BUILD_TRANSPORT)
     xlink_component(transport
         src/bindings/can/frame.c
@@ -117,10 +159,6 @@ if(XLINK_BUILD_TRANSPORT)
             PUBLIC xlink::kernel xlink::codec xlink::transport
         )
         install(
-            FILES include/xlink/base/requirements.h
-            DESTINATION "${public_include}/base"
-        )
-        install(
             FILES include/xlink/runtime/endpoint.h
             DESTINATION "${public_include}/runtime"
         )
@@ -138,6 +176,17 @@ if(XLINK_BUILD_TRANSPORT)
         install(
             FILES include/xlink/messaging/can.h
             DESTINATION "${public_include}/messaging"
+        )
+    endif()
+    if(XLINK_BUILD_NETWORK)
+        xlink_component(network_can src/network/can.c)
+        target_link_libraries(
+            xlink_network_can
+            PUBLIC xlink::network xlink::transport
+        )
+        install(
+            FILES include/xlink/network/can.h
+            DESTINATION "${public_include}/network"
         )
     endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

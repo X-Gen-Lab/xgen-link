@@ -2,12 +2,13 @@
   "version": 3,
   "configurePresets": [
     {"name":"host","displayName":"Native SDK and contracts","generator":"Ninja","binaryDir":"${sourceDir}/build/${presetName}","cacheVariables":{"CMAKE_BUILD_TYPE":"Debug","CMAKE_EXPORT_COMPILE_COMMANDS":"ON","XLINK_BUILD_TESTS":"ON"}},
-    {"name":"kernel","displayName":"Local runtime only","inherits":"host","cacheVariables":{"XLINK_BUILD_TRANSPORT":"OFF","XLINK_BUILD_CODEC":"OFF","XLINK_BUILD_MESSAGING":"OFF"}},
+    {"name":"kernel","displayName":"Local runtime only","inherits":"host","cacheVariables":{"XLINK_BUILD_TRANSPORT":"OFF","XLINK_BUILD_CODEC":"OFF","XLINK_BUILD_MESSAGING":"OFF","XLINK_BUILD_NETWORK":"OFF","XLINK_BUILD_GATEWAY":"OFF"}},
     {"name":"codec","displayName":"Independent codec and local runtime","inherits":"kernel","cacheVariables":{"XLINK_BUILD_CODEC":"ON"}},
     {"name":"messaging","displayName":"Reliable delivery and streams without a network driver","inherits":"codec","cacheVariables":{"XLINK_BUILD_MESSAGING":"ON"}},
-    {"name":"can","displayName":"Raw CAN transport without codecs","inherits":"host","cacheVariables":{"XLINK_BUILD_CODEC":"OFF","XLINK_BUILD_MESSAGING":"OFF"}},
+    {"name":"network","displayName":"Static routing and groups without a network driver","inherits":"codec","cacheVariables":{"XLINK_BUILD_NETWORK":"ON"}},
+    {"name":"can","displayName":"Raw CAN transport without codecs","inherits":"host","cacheVariables":{"XLINK_BUILD_CODEC":"OFF","XLINK_BUILD_MESSAGING":"OFF","XLINK_BUILD_NETWORK":"OFF","XLINK_BUILD_GATEWAY":"OFF"}},
     {"name":"asan","displayName":"Address and undefined behavior sanitizers","inherits":"host","cacheVariables":{"CMAKE_C_FLAGS":"-fsanitize=address,undefined -fno-omit-frame-pointer","CMAKE_CXX_FLAGS":"-fsanitize=address,undefined -fno-omit-frame-pointer","CMAKE_EXE_LINKER_FLAGS":"-fsanitize=address,undefined -no-pie"}}
   ],
-  "buildPresets":[{"name":"host","configurePreset":"host"},{"name":"kernel","configurePreset":"kernel"},{"name":"codec","configurePreset":"codec"},{"name":"messaging","configurePreset":"messaging"},{"name":"can","configurePreset":"can"},{"name":"asan","configurePreset":"asan"}],
-  "testPresets":[{"name":"host","configurePreset":"host","output":{"outputOnFailure":true}},{"name":"kernel","configurePreset":"kernel","output":{"outputOnFailure":true}},{"name":"codec","configurePreset":"codec","output":{"outputOnFailure":true}},{"name":"messaging","configurePreset":"messaging","output":{"outputOnFailure":true}},{"name":"can","configurePreset":"can","output":{"outputOnFailure":true}},{"name":"asan","configurePreset":"asan","output":{"outputOnFailure":true}}]
+  "buildPresets":[{"name":"host","configurePreset":"host"},{"name":"kernel","configurePreset":"kernel"},{"name":"codec","configurePreset":"codec"},{"name":"messaging","configurePreset":"messaging"},{"name":"network","configurePreset":"network"},{"name":"can","configurePreset":"can"},{"name":"asan","configurePreset":"asan"}],
+  "testPresets":[{"name":"host","configurePreset":"host","output":{"outputOnFailure":true}},{"name":"kernel","configurePreset":"kernel","output":{"outputOnFailure":true}},{"name":"codec","configurePreset":"codec","output":{"outputOnFailure":true}},{"name":"messaging","configurePreset":"messaging","output":{"outputOnFailure":true}},{"name":"network","configurePreset":"network","output":{"outputOnFailure":true}},{"name":"can","configurePreset":"can","output":{"outputOnFailure":true}},{"name":"asan","configurePreset":"asan","output":{"outputOnFailure":true}}]
 }

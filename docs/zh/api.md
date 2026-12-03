@@ -89,6 +89,33 @@
 ```{public-header} messaging/can.h
 ```
 
+(api-network)=
+
+## 静态路由与组播
+
+链接 `xlink::network`。部署提供 Flow、路由、组和调用方缓冲。路由器固定每条已接纳记录的出口及期限，并先预留组播所需的分支槽和去重项。[路由装配](specification/m5-network.md)
+
+```{public-header} network/router.h
+```
+
+(api-network-can)=
+
+## 路由器的 CAN 适配器
+
+链接 `xlink::network_can`，按已安装的通道和代次连接路由器。原始发送接口保留路由器给出的信封。起点适配器给新业务消息配置初始跳数。[逐跳传输](specification/m5-network.md)
+
+```{public-header} network/can.h
+```
+
+(api-gateway)=
+
+## 跨域 RPC 网关
+
+链接 `xlink::gateway`。安装完整代理图、明确的业务授权和独立的 M4 绑定。调用方提供关联槽及回复所需缓冲。[代理授权与结算](specification/m5-network.md)
+
+```{public-header} network/gateway.h
+```
+
 (api-socketcan)=
 
 ## Linux SocketCAN 端口

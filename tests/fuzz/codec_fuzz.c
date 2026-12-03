@@ -50,8 +50,44 @@ static void inspect_canonical(const uint8_t* bytes, size_t size) {
     free(encoded);
 }
 
+static void inspect_transit(const uint8_t* bytes, size_t size) {
+    xlink_canonical_hop_t hop = {.serial = UINT64_MAX, .size = 1U};
+    unsigned char before[sizeof(hop)];
+    memcpy(before, &hop, sizeof(hop));
+    if (xlink_canonical_inspect(bytes, size, &hop) != XLINK_OK) {
+        if (memcmp(before, &hop, sizeof(hop))) {
+            abort();
+        }
+        return;
+    }
+    if (size < 5U || hop.size != size || hop.remaining_hops != bytes[0]) {
+        abort();
+    }
+    uint8_t* forwarded = malloc(size);
+    if (!forwarded) {
+        abort();
+    }
+    memcpy(forwarded, bytes, size);
+    xlink_status_t result = xlink_canonical_forward(forwarded, size, &hop);
+    if (hop.remaining_hops == 0U) {
+        if (result != XLINK_DENIED || memcmp(bytes, forwarded, size)) {
+            abort();
+        }
+    } else {
+        xlink_canonical_hop_t next;
+        if (result != XLINK_OK ||
+            xlink_canonical_inspect(forwarded, size, &next) != XLINK_OK ||
+            next.remaining_hops != hop.remaining_hops - 1U ||
+            memcmp(bytes + 1U, forwarded + 1U, size - 5U)) {
+            abort();
+        }
+    }
+    free(forwarded);
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t* bytes, size_t size) {
     inspect_canonical(bytes, size);
+    inspect_transit(bytes, size);
     xlink_compact_sample_t sample = {.sequence = UINT32_MAX, .payload = bytes};
     xlink_status_t result = xlink_compact_decode(bytes, size, &sample);
     if (size == XLINK_COMPACT_RECORD_SIZE) {

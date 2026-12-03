@@ -93,17 +93,17 @@ python3 tests/integration/transport/measure.py all --output build/m3-transport
 | 独立镜像 | Flash（B） | 静态 SRAM（B） | 观测栈（B） | 扣除静态区和观测栈后 SRAM（B） |
 | --- | ---: | ---: | ---: | ---: |
 | ATtiny85 · Compact 发布 | 1,498 | 58 | 122 | 332 |
-| ATtiny85 · Compact 直交接收 | 7,902 | 187 | 237 | 88 |
+| ATtiny85 · Compact 直交接收 | 7,910 | 187 | 237 | 88 |
 | ATmega328P · 双 Classic 通道 | 15,338 | 816 | 191 | 1,041 |
 | ATmega328P · 双 FD 通道 | 15,334 | 928 | 191 | 929 |
-| ATmega328P · Compact 接收 | 15,314 | 253 | 294 | 1,501 |
+| ATmega328P · Compact 接收 | 15,336 | 253 | 294 | 1,501 |
 | Cortex-M0 · 双 Classic 通道 | 8,988 | 664 | 332 | 15,388 |
 | Cortex-M0 · 双 FD 通道 | 8,996 | 776 | 332 | 15,276 |
 | Cortex-M0 · Compact 接收 | 9,072 | 172 | 496 | 15,716 |
 
 用相同工具链和负载对比 SDK 2.0，SDK 2.1 的 Canonical 记录大小检查支持更多类型。它使 ATtiny85 直交接收增加 80 B Flash，ATmega328P 和 Cortex-M0 的完整 Compact 接收分别增加 86 B 和 72 B Flash。三个接收镜像的静态 SRAM 与观测栈保持原值。ATtiny85 固定发布和两种目标的双通道镜像均复现原资源数据。[SDK 2.0 测量](https://github.com/X-Gen-Lab/xgen-link/blob/5b006bcf9bb7b502c87fd691eeb4e4de95696d88/docs/specification/m3-transport.md)
 
-**512 B 叶节点。** 发布镜像计入驱动的 8 B 邮箱，验证陈旧代次被拒、忙后用原序号重试、复用输入后邮箱仍有正确帧。观测栈距离 128 B 栈分配只有 6 B。余下 332 B，扣除应用预留 128 B 和余量 144 B 后还有 60 B。直交接收镜像校验规范化的输入帧，交给 Compact 端点并运行延迟的 M2 回调，余下 88 B，达不到这组预留。完整 RX 状态机和 Compact 端点一起链接时，超出 ATtiny85 的 8 KiB Flash 上限 5,222 B。这些镜像采用 `-Os -fno-lto -mcall-prologues`。[发布固件](../../tests/integration/transport/publisher.c) · [接收固件](../../tests/integration/transport/compact.c)
+**512 B 叶节点。** 发布镜像计入驱动的 8 B 邮箱，验证陈旧代次被拒、忙后用原序号重试、复用输入后邮箱仍有正确帧。观测栈距离 128 B 栈分配只有 6 B。余下 332 B，扣除应用预留 128 B 和余量 144 B 后还有 60 B。直交接收镜像校验规范化的输入帧，交给 Compact 端点并运行延迟的 M2 回调，余下 88 B，达不到这组预留。完整 RX 状态机和 Compact 端点一起链接时，超出 ATtiny85 的 8 KiB Flash 上限 5,230 B。这些镜像采用 `-Os -fno-lto -mcall-prologues`。[发布固件](../../tests/integration/transport/publisher.c) · [接收固件](../../tests/integration/transport/compact.c)
 
 **16 KiB Cortex-M0。** 按 M0 参考分配再保留 6,144 B 应用和 3,072 B 余量，扣除观测栈后，双通道 Classic/FD 镜像分别还余 6,172/6,060 B。夹具覆盖选定代码和模拟驱动，叠加其他节点、业务回调和中断嵌套须重新核算。2 KiB ATmega328P 表中列出可供产品继续分配的实测剩余值。[M0 资源分配](011-resource-model.md)
 

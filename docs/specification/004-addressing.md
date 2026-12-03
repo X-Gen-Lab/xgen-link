@@ -13,7 +13,7 @@
 | Flow | 部署作用域内的 `flow_id:u32` | 绑定通信双方、端点、语义、Schema、资源和允许的路径。Flow ID 上线或按通道隐含由表示决定。 |
 | 相邻站 | `(runtime, interface, link_address)` | Binding 解释链路地址；同一站号或 Channel ID 可在另一条链路复用。 |
 
-例如 `1/0x0101/0x0040` 发往 `1/0x0102/0x0041`，部署可以把两节点放在同一 Runtime，也可以把后者映射为 CAN 上的相邻站。对发送方可见的身份与业务完成条件相同。换用新路径时重新核对时限、MTU 和信任边界。M1 的 Canonical 基头候选仅编码同域单播；组目的需要定义能恢复目的类别的表示。[Canonical 候选](007-canonical-encoding.md)
+例如 `1/0x0101/0x0040` 发往 `1/0x0102/0x0041`，部署可以把两节点放在同一 Runtime，也可以把后者映射为 CAN 上的相邻站。对发送方可见的身份与业务完成条件相同。换用新路径时重新核对时限、MTU 和信任边界。M1 的 Canonical 向量编码同域单播。M5 组 SAMPLE 和组 EVENT 用独立类型恢复目的类别。[Canonical 候选](007-canonical-encoding.md)
 
 ## 单播查找与转发
 
@@ -43,4 +43,4 @@
 | 同一组消息由两条边到达，同域环形拓扑存在错误路由 | 命中去重项的副本不产生新分支；即使单播路由成环，合法 Router 的转发次数仍受初始 hops 限制。 |
 | 同一逻辑节点从旧板迁到新板；收到指向旧目标代次的执行请求 | 新端点没有业务副作用；新代次重新准入成功的请求才可交付。 |
 
-运行 `python3 docs/specification/vectors/check_contracts.py` 复算 ROUTE-ADMISSION。M5 在有损多跳配置上分别记录每跳余量、选择的出口、去重表和业务交付次数。[合同向量](vectors/contracts.json)
+运行 `python3 docs/specification/vectors/check_contracts.py` 复算 ROUTE-ADMISSION。M5 的生产夹具在有损多跳和静态组分发工作负载上验证逐跳余量、所选出口、重复抑制和业务交付次数。[生产装配与复验](m5-network.md)[合同向量](vectors/contracts.json)

@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [host, kernel, codec, messaging, can, asan]
+        preset: [host, kernel, codec, messaging, network, can, asan]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -32,7 +32,7 @@ jobs:
           cmake --install build/host --prefix "$XLINK_SDK_DIR"
           cargo test --offline --locked --manifest-path bindings/rust/Cargo.toml
           cargo test --offline --locked --release --manifest-path bindings/rust/Cargo.toml
-      - name: Deliver Canonical, Compact, reliable EVENT and RPC over Linux vcan
+      - name: Deliver single-hop and routed records over Linux vcan
         if: matrix.preset == 'host'
         shell: bash
         run: |
@@ -47,7 +47,12 @@ jobs:
             build/host/tests/xlink_transport_socketcan xlink-ci
             build/host/examples/xlink_messaging_can_demo classic xlink-ci
             build/host/examples/xlink_messaging_can_demo fd xlink-ci
-            exec build/host/examples/xlink_messaging_can_demo event xlink-ci
+            build/host/examples/xlink_messaging_can_demo event xlink-ci
+            ip link add xlink-mid type vcan
+            ip link set xlink-mid mtu 72 up
+            ip link add xlink-last type vcan
+            ip link set xlink-last mtu 72 up
+            exec build/host/examples/xlink_routed_rpc xlink-ci xlink-mid xlink-last
           '
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -115,6 +120,8 @@ jobs:
           done
       - name: Execute reliable delivery and Stream workloads on the target ABI
         run: python3 tests/integration/messaging/measure.py ${{ matrix.arch }} --output build/m4-messaging
+      - name: Execute routing workloads on the target ABI
+        run: python3 tests/integration/network/measure.py ${{ matrix.arch }} --output build/m5-network
       - name: Keep firmware images, link maps and measured budgets together
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -124,6 +131,7 @@ jobs:
             build/m2-kernel/
             build/m3-transport/
             build/m4-messaging/
+            build/m5-network/
             build/m3-msp430/m3-*.elf
             build/m3-msp430/m3-*.map
             build/m2-msp430/m2-leaf.elf

@@ -41,6 +41,7 @@ def messaging_envelopes():
     data = b"\x86\x11" + struct.pack("<QIIB", 0x60, 17, 0, 2)
     for name, kind, details, payload in (
         ("event", 0xA2, b"", b"evt"),
+        ("group-event", 0xA8, b"", b"evt"),
         ("terminal-response", 0xA4, transaction + b"\x84\x01\x02", b""),
         ("ack", 0xA5, ack, b""),
         ("stream-data", 0xA6, data, b"1024"),
@@ -54,11 +55,16 @@ def messaging_envelopes():
 
 def write_corpus(output):
     output.mkdir(parents=True, exist_ok=True)
-    for name, pdu in canonical_pdus().items():
+    pdus = canonical_pdus()
+    for name, pdu in pdus.items():
         (output / name).write_bytes(envelope(pdu))
+    (output / "group-sample").write_bytes(mutate(pdus["sample4"], 0, 0xA7))
     for name, record in messaging_envelopes():
         (output / name).write_bytes(record)
     vectors = json.loads((ROOT / "docs/specification/vectors/encoding.json").read_text())
+    transit = next(row for row in vectors["hop"] if row["case"] == "opaque-to-router")
+    (output / "opaque-transit").write_bytes(bytes.fromhex(transit["ingress"]))
+    (output / "zero-hops").write_bytes(bytes.fromhex(transit["egress"]))
     sample = next(row for row in vectors["compact"] if row["case"] == "motion")
     (output / "compact").write_bytes(bytes.fromhex(sample["data"]))
 

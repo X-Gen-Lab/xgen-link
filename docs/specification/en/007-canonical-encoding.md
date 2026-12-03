@@ -14,12 +14,12 @@ All multibyte integers are little-endian, without padding. A record with an esta
 
 | Byte offset | Encoding | Candidate A meaning |
 | --- | --- | --- |
-| 0 | u8 | Canonical A marker in the high nibble. Kind octets are `0xA1` SAMPLE, `0xA2` EVENT, `0xA3` REQUEST, `0xA4` RESPONSE, `0xA5` ACK and `0xA6` STREAM |
+| 0 | u8 | Canonical A marker in the high nibble. Kind octets are `0xA1` SAMPLE, `0xA2` EVENT, `0xA3` REQUEST, `0xA4` RESPONSE, `0xA5` ACK, `0xA6` STREAM, `0xA7` GROUP_SAMPLE and `0xA8` GROUP_EVENT |
 | 1 | u8 | Flags. Send zero and reject any nonzero value |
 | 2 | u8 | Claimed traffic class. 0 Critical, 1 Realtime, 2 Transactional, 3 Background. Deployment checks the admitted class for the flow |
 | 3 | u8 | `H`, the offset of the first payload byte, including base header and all TLVs |
 | 4–5 | u16 | `P`, application payload length only, possibly zero |
-| 6–7 / 8–9 | Two u16 | Source and destination unicast node IDs |
+| 6–7 / 8–9 | Two u16 | Source unicast node ID and a destination node ID or group ID selected by kind |
 | 10–11 / 12–13 | Two u16 | Source and destination endpoint IDs |
 | 14–15 | u16 | Common domain ID |
 | 16 up to H | TLVs | Zero or more structurally, with required entries checked by message kind |
@@ -37,8 +37,8 @@ Each entry is `tag:u8, value_bytes:u8, value[value_bytes]`. A set high bit requi
 
 | Tag | Little-endian value | Message kind |
 | --- | --- | --- |
-| `0x81` | Source Generation:u64, target Generation:u64, Sample Sequence:u32 | Required in SAMPLE |
-| `0x82` | Source Generation:u64, source Message ID:u64, expected target Generation:u64 | EVENT, REQUEST, RESPONSE, ACK and STREAM required |
+| `0x81` | Source Generation:u64, target Generation:u64, Sample Sequence:u32 | Required in SAMPLE and GROUP_SAMPLE |
+| `0x82` | Source Generation:u64, source Message ID:u64, expected target Generation:u64 | EVENT, REQUEST, RESPONSE, ACK, STREAM and GROUP_EVENT required |
 | `0x83` | Requester Generation:u64, requester Transaction ID:u64 | Required in REQUEST and RESPONSE |
 | `0x84` | Outcome:u8. Zero means success. Values 1–255 are declared by the service | RESPONSE required |
 | `0x85` | Referenced Message ID:u64, Stage:u8 (`1` RECEIVED, `2` DELIVERED) | ACK required |
@@ -66,9 +66,13 @@ Codec validation covers representation and field geometry. Deployment-specific c
 
 The public C record gains an outcome and stream operation byte. On AVR, `sizeof(xlink_canonical_record_t)` grows from 57 to 58 bytes. Recompile C consumers against the SDK headers they link with. The fixed M1 wire records still compare byte for byte.
 
+## M5 group destinations
+
+`0xA7` GROUP_SAMPLE reuses the Sample TLV and interprets the target generation as the group deployment generation. `0xA8` GROUP_EVENT reuses the Message TLV. Both interpret the destination as a group ID, with a namespace separate from Node IDs. With the required TLVs the full envelopes use 47 or 51 bytes respectively, plus application payload. Static group flows control destination, ingress, group generation and duplicate history. GROUP_EVENT uses best-effort delivery. [Group forwarding and resources](m5-network.md)
+
 ## Router mutation boundary
 
-The bounded, single-hop research record is `remaining_hops:u8 || immutable_pdu || outer_crc32c_le:u32`. The outer CRC covers the first two parts. The PDU retains its own CRC. The record cap is the configured PDU cap plus five bytes, with checked addition at configuration. A router checks inner and outer lengths, checksums, the routable base and TLV boundaries, then selects the egress by local route policy. It preserves end-to-end extensions it need not interpret, including an unknown entry marked critical for its destination.
+The hop record is `remaining_hops:u8 || immutable_pdu || outer_crc32c_le:u32`. The outer CRC covers the first two parts. The PDU retains its own CRC. The record cap is the configured PDU cap plus five bytes, with checked addition at configuration. `xlink_canonical_inspect` checks inner and outer lengths, checksums, the routable base and TLV boundaries. After selecting an egress, the router calls `xlink_canonical_forward` on its own byte-identical copy of the checked input. It preserves end-to-end extensions it need not interpret, including an unknown entry marked critical for its destination.
 
 - A local destination permits allowance zero and still performs all endpoint checks.
 - Drop and account for a nonlocal packet with zero allowance. Otherwise decrement once and recompute the outer CRC. Backpressure retries of the same forwarding operation reuse the already decremented envelope.
