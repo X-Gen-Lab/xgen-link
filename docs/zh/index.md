@@ -1,18 +1,18 @@
 # XGen Link 开发手册
 
-一台主机怎样通过 CAN 和串行链路查询另一块板上的节点？同一块 MCU 上的两个节点又怎样交换消息？从这两次设备查询开始，认识 XGen Link 的 C11 运行时、Wire v1 和端到端交付。
+一块 MCU 上的两个节点可以通过本地槽交换样本。接到 CAN 总线的节点可以用同一份业务数据组成一帧 Compact 样本，或将 Canonical 记录逐帧发送给相邻节点。两条路径都由应用选择何时推进。
 
-```{figure} figures/network.svg
-:alt: 节点 1 经 Classic CAN、中继和串行链路查询节点 10。节点 10 另经本地队列查询同一设备上的节点 11。
+```{figure} figures/delivery.svg
+:alt: 同一份四字节速度样本在本地复制到 Flow 槽，或经 Classic CAN 或 CAN FD 的单跳绑定交给相邻节点的内核。
 :figclass: network-home
 
-两次独立 RPC 共用设备信息端口。绿色实线经过物理接口模型，橙色虚线在一个 Runtime 内投递。
+本地投递在下一次步进调用端点。跨设备投递先经过接收方的通道校验，再进入它的本地队列。
 ```
 
 ```{container} entry-paths
-- [第一次运行](quickstart.md) 在主机上发起两次 RPC，对照输出数一数链路帧。
-- [接入我的设备](porting.md) 选择能力档位，装配端口、工作区和执行者。
-- [查询 Wire 与 API](wire.md) 按字节解读报文，查找对应的 C 接口合同。
+- [运行两个示例](quickstart.md) 查看同芯片投递的四个字节，再观察总线上哪一个控制帧先发。
+- [接入 CAN 端口](porting.md) 给 MCU 的复制邮箱或 Linux 的 SocketCAN 套接字接上有界传输。
+- [查阅 C API](api.md) 按组件查找头文件、返回值、缓冲区的最后使用时刻。
 ```
 
 ## 手册目录
@@ -22,54 +22,20 @@
 :caption: 开始使用
 
 quickstart
+porting
 ```
 
 ```{toctree}
 :maxdepth: 1
-:caption: 理解架构
+:caption: 当前 SDK
 
 architecture
-deployment
-runtime
-topology
-next
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: 协议与 API 参考
-
-wire
-messaging
-security
 api
 ```
 
 ```{toctree}
 :maxdepth: 1
-:caption: 平台与链路接入
+:caption: 规范与验证
 
-porting
-bindings
-compact-can
-shared-memory
-os
-tiny-leaf
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: 服务与工具
-
-services
-ota
-ecosystem
-rust
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: 资源与验证
-
-qualification
+next
 ```

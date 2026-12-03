@@ -30,23 +30,22 @@ def load_inputs(arch):
     inputs = [HERE / name for name in ("CMakeLists.txt", "interleaved.c", "compact.c", "vectors.py", "measure.py")]
     if arch == "avr":
         inputs.append(HERE / "publisher.c")
-    inputs += [ROOT / path for path in ("CMakeLists.txt", "cmake/Transport.cmake", "include/xlink/status.h",
-                                        "include/xlink/kernel.h", "src/codec/bytes.h", "src/codec/crc32c.h",
-                                        "docs/specification/vectors/encoding.json",
+    inputs += [ROOT / path for path in ("CMakeLists.txt", "docs/specification/vectors/encoding.json",
                                         "research/m1/codec/workloads.json", "research/m1/transport/vectors.json")]
     inputs += [Path(m1.__file__), Path(m2.__file__)]
-    inputs += sorted((ROOT / "include/xlink").glob("transport*.h"))
-    inputs += sorted((ROOT / "src/transport").glob("*.[ch]")) + sorted((ROOT / "src/kernel").glob("*.[ch]"))
+    # The target images link the portable kernel, codecs and CAN transport.
+    # Linux descriptor handling has its own target and cannot affect these images.
+    for part in ("base", "runtime", "codec", "transport", "bindings/can"):
+        inputs.extend((ROOT / "include/xlink" / part).rglob("*.h"))
+    for part in ("runtime", "codec", "transport", "bindings/can"):
+        inputs.extend((ROOT / "src" / part).rglob("*.[ch]"))
     if arch == "avr":
         inputs += [m1.FIRMWARE / "avr_stack.c", ROOT / "cmake/toolchains/avr.cmake",
                    ROOT / "cmake/toolchains/attiny85.cmake"]
     else:
         inputs += [m1.FIRMWARE / "cortex_m0.c", m1.FIRMWARE / "cortex-m0.ld",
                    ROOT / "cmake/toolchains/cortex-m0.cmake", ROOT / "scripts/ci/firmware.py"]
-    digest = hashlib.sha256()
-    for path in inputs:
-        digest.update(path.relative_to(ROOT).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
-    return digest.hexdigest()
+    return m2.source_digest(inputs)
 
 
 def optimization(mcu):
@@ -55,7 +54,7 @@ def optimization(mcu):
 
 
 def build(build_dir, images, mcu=None):
-    command = ["cmake", "-S", HERE, "-B", build_dir, "-G", "Ninja", "-DXLINK_BUILD_WIRE=OFF",
+    command = ["cmake", "-S", HERE, "-B", build_dir, "-G", "Ninja",
                "-DCMAKE_BUILD_TYPE=MinSizeRel", "-DCMAKE_C_FLAGS_MINSIZEREL=" + optimization(mcu)]
     if mcu:
         command.append(f"-DCMAKE_TOOLCHAIN_FILE={ROOT}/cmake/toolchains/{TARGETS[mcu][0]}.cmake")
@@ -101,7 +100,8 @@ def measure_image(build_dir, output, mcu, name, workload):
     names = m1.symbols(prefix + "nm", image)
     forbidden = m2.HEAP.intersection(names) | {sym for sym in names if sym.startswith("xlink_wire_")}
     m1.require(not forbidden, f"{name}: unexpected linked features {sorted(forbidden)}")
-    symbols = sorted(sym for sym in names if sym.startswith(("xlink_transport_", "xlink_kernel_")))
+    symbols = sorted(sym for sym in names if sym.startswith(("xlink_transport_", "xlink_kernel_",
+                                                             "xlink_canonical_", "xlink_compact_")))
     row = {"mcu": mcu, "toolchain": tool_versions(mcu), "optimization": optimization(mcu),
            "linked_api": symbols, "workload": workload,
            **m2.image_sections(prefix, image, flash, origin, names)}
@@ -141,13 +141,16 @@ def validate_record(row, name, mcu, host):
                    "incorrect 16-KiB reference reservation")
     if name in ("classic", "fd"):
         required = {"xlink_transport_tx_submit", "xlink_transport_tx_step", "xlink_transport_rx_feed"}
+        m1.require(not any(sym.startswith(("xlink_kernel_", "xlink_canonical_", "xlink_compact_",
+                                           "xlink_transport_compact_", "xlink_transport_endpoint_"))
+                           for sym in row["linked_api"]), f"{name}: raw transport pulled endpoint or codec code")
         mtu = 8 if name == "classic" else 64
         for symbol, size in (("s_tx_payload", host["tx_peak_bytes"]), ("s_rx_payload", host["rx_peak_reserved_bytes"]),
                              ("s_frame_data", mtu), ("s_mailbox_data", mtu)):
             m1.require(row["sram_symbols"].get(symbol) == size, f"{mcu}: {symbol} reservation")
     elif name == "publisher":
         required = {"xlink_transport_compact_publish", "xlink_transport_barrier_ready"}
-        m1.require(not any(sym.startswith(("xlink_transport_rx_", "xlink_transport_tx_", "xlink_kernel_"))
+        m1.require(not any(sym.startswith(("xlink_transport_rx_", "xlink_transport_tx_", "xlink_kernel_", "xlink_canonical_"))
                            for sym in row["linked_api"]), "telemetry publisher pulled a general runtime")
     else:
         required = {"xlink_transport_compact_accept", "xlink_kernel_ingress", "xlink_kernel_step"}

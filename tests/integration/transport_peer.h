@@ -6,8 +6,11 @@
 #ifndef TEST_TRANSPORT_PEER_H
 #define TEST_TRANSPORT_PEER_H
 
+#include <stdlib.h>
 #include <string.h>
-#include <xlink/transport_endpoint.h>
+#include <xlink/runtime/endpoint.h>
+
+enum { TEST_MAX_PAYLOAD = 256 };
 
 typedef struct {
     uint32_t id;
@@ -34,14 +37,17 @@ typedef struct {
     xlink_transport_map_t map;
     xlink_transport_endpoint_t port;
     uint64_t now, expiry;
-    uint8_t copy[256];
+    uint8_t copy[TEST_MAX_PAYLOAD];
     unsigned calls;
     bool matched;
 } test_peer_t;
 
-static inline xlink_kernel_message_t test_message(const xlink_kernel_flow_t* f,
-                                                  xlink_kernel_rpc_t* rpc,
-                                                  uint8_t* bytes) {
+static inline xlink_kernel_message_t
+test_message(const xlink_kernel_flow_t* f, xlink_kernel_rpc_t* rpc,
+             uint8_t bytes[static TEST_MAX_PAYLOAD]) {
+    if (f->size > TEST_MAX_PAYLOAD) {
+        abort();
+    }
     xlink_kernel_message_t m = {
         .source_generation = f->source == 0x101 ? 7U : 9U,
         .target_generation = f->destination == 0x101 ? 7U : 9U,
@@ -72,7 +78,7 @@ static inline void test_observe(void* context, const xlink_kernel_flow_t* f,
                                 const xlink_kernel_message_t* m) {
     test_peer_t* peer = context;
     xlink_kernel_rpc_t rpc;
-    uint8_t bytes[256];
+    uint8_t bytes[TEST_MAX_PAYLOAD];
     xlink_kernel_message_t expected = test_message(&peer->flow, &rpc, bytes);
     ++peer->calls;
     peer->matched =
@@ -95,6 +101,9 @@ static inline uint64_t test_clock(void* context) {
 static inline xlink_status_t
 test_peer_init(test_peer_t* p, const test_schema_t* s, uint8_t mode,
                bool publisher, const xlink_transport_freshness_t* freshness) {
+    if (!publisher && s->size > sizeof(p->copy)) {
+        return XLINK_NO_SPACE;
+    }
     bool response = s->kind == XLINK_KERNEL_RESPONSE;
     uint16_t source = response ? 0x102 : 0x101,
              destination = response ? 0x101 : 0x102;

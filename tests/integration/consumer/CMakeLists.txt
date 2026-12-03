@@ -1,95 +1,76 @@
 cmake_minimum_required(VERSION 3.21)
-if(CONSUMER_LANGUAGE)
-    project(ExternalXLink LANGUAGES ${CONSUMER_LANGUAGE})
-else()
-    project(ExternalXLink LANGUAGES C CXX)
-endif()
+project(ExternalXLink LANGUAGES ${CONSUMER_LANGUAGE})
+
+set(package_path PATHS "${SDK_PREFIX}" NO_DEFAULT_PATH)
 if(REJECT_COMPONENT)
     find_package(
         XLink
-        1
+        2
         CONFIG
         REQUIRED
-        COMPONENTS "${REJECT_COMPONENT}"
-        PATHS "${SDK_PREFIX}"
-        NO_DEFAULT_PATH
+        COMPONENTS ${REJECT_COMPONENT} ${package_path}
     )
-    message(FATAL_ERROR "Package unexpectedly accepted ${REJECT_COMPONENT}")
+    message(FATAL_ERROR "Unexpectedly accepted ${REJECT_COMPONENT}")
 endif()
-if(CONSUMER_LANGUAGE)
+if(REJECT_MAJOR)
+    find_package(XLink ${REJECT_MAJOR} CONFIG REQUIRED ${package_path})
+    message(FATAL_ERROR "Unexpectedly accepted package major ${REJECT_MAJOR}")
+endif()
+
+string(REPLACE "," ";" present "${EXPECTED_COMPONENTS}")
+if(COMPONENT STREQUAL "default")
+    find_package(XLink 2 CONFIG REQUIRED ${package_path})
+    set(expected_targets ${present})
+    set(library kernel)
+else()
     find_package(
         XLink
-        1
+        2
         CONFIG
         REQUIRED
-        COMPONENTS "${COMPONENT}"
-        PATHS "${SDK_PREFIX}"
-        NO_DEFAULT_PATH
+        COMPONENTS ${COMPONENT}
+        OPTIONAL_COMPONENTS unavailable_test_component ${package_path}
     )
-    if(
-        NOT TARGET xlink::${COMPONENT}
-        OR (COMPONENT STREQUAL "kernel" AND TARGET xlink::transport)
-        OR TARGET xlink::xlink
-        OR TARGET OpenSSL::Crypto
-    )
+    if(XLink_unavailable_test_component_FOUND)
         message(
             FATAL_ERROR
-            "Standalone ${COMPONENT} component imported an unexpected SDK or target"
+            "Unexpectedly enabled an unavailable optional component"
         )
     endif()
-    set(source "${COMPONENT}.c")
-    if(COMPONENT STREQUAL "socketcan_transport")
-        set(source transport.c)
+    set(expected_targets ${COMPONENT})
+    if(COMPONENT STREQUAL "endpoint")
+        list(APPEND expected_targets kernel codec transport)
     endif()
-    add_executable(consumer "${source}")
     if(COMPONENT STREQUAL "socketcan_transport")
-        target_compile_definitions(consumer PRIVATE XLINK_TEST_SOCKETCAN_PORT=1)
+        list(APPEND expected_targets transport)
     endif()
-    set_source_files_properties(
-        "${source}"
-        PROPERTIES LANGUAGE "${CONSUMER_LANGUAGE}"
-    )
-    set_target_properties(
-        consumer
-        PROPERTIES
-            C_STANDARD 11
-            C_STANDARD_REQUIRED YES
-            C_EXTENSIONS OFF
-            CXX_STANDARD 17
-            CXX_STANDARD_REQUIRED YES
-            CXX_EXTENSIONS OFF
-    )
-    target_link_libraries(consumer PRIVATE xlink::${COMPONENT})
-    enable_testing()
-    add_test(NAME installed.${COMPONENT} COMMAND consumer)
-    return()
+    set(library ${COMPONENT})
 endif()
-string(REPLACE "," ";" expected "${EXPECTED_COMPONENTS}")
-find_package(
-    XLink
-    1
-    CONFIG
-    REQUIRED
-    COMPONENTS ${expected}
-    PATHS "${SDK_PREFIX}"
-    NO_DEFAULT_PATH
-)
-list(SORT expected)
+get_property(imported DIRECTORY PROPERTY IMPORTED_TARGETS)
+list(FILTER imported INCLUDE REGEX "^xlink::")
+list(TRANSFORM expected_targets PREPEND "xlink::")
+list(SORT expected_targets)
+list(SORT imported)
+list(SORT present)
 list(SORT XLink_CAPABILITIES)
 if(
-    NOT XLink_PROFILE STREQUAL EXPECTED_PROFILE
-    OR NOT "${XLink_CAPABILITIES}" STREQUAL "${expected}"
+    NOT "${expected_targets}" STREQUAL "${imported}"
+    OR NOT "${present}" STREQUAL "${XLink_CAPABILITIES}"
+    OR DEFINED XLink_PROFILE
+    OR TARGET OpenSSL::Crypto
 )
     message(
         FATAL_ERROR
-        "Package reports '${XLink_PROFILE}: ${XLink_CAPABILITIES}', expected '${EXPECTED_PROFILE}: ${expected}'"
+        "Request for '${COMPONENT}' imported '${imported}' and reported '${XLink_CAPABILITIES}'"
     )
 endif()
 
-# Each header is the first and only include in a distinct translation unit.
-# Keep the translation unit valid even for a header disabled by this profile.
-file(GLOB_RECURSE headers RELATIVE "${SDK_HEADERS}" "${SDK_HEADERS}/*.h")
-add_executable(consumer main.cpp packet.c)
+set(source "${library}.c")
+add_executable(consumer "${source}")
+set_source_files_properties(
+    "${source}"
+    PROPERTIES LANGUAGE ${CONSUMER_LANGUAGE}
+)
 set_target_properties(
     consumer
     PROPERTIES
@@ -100,16 +81,23 @@ set_target_properties(
         CXX_STANDARD_REQUIRED YES
         CXX_EXTENSIONS OFF
 )
-target_link_libraries(consumer PRIVATE xlink::xlink)
-foreach(header IN LISTS headers)
-    foreach(ext c cpp)
-        set(source "${CMAKE_CURRENT_BINARY_DIR}/headers/${header}.${ext}")
+target_link_libraries(consumer PRIVATE xlink::${library})
+if(COMPONENT STREQUAL "default")
+    # Every installed header must be self-contained in either language.
+    if(CONSUMER_LANGUAGE STREQUAL "C")
+        set(ext c)
+    else()
+        set(ext cpp)
+    endif()
+    file(GLOB_RECURSE headers RELATIVE "${SDK_HEADERS}" "${SDK_HEADERS}/*.h")
+    foreach(header IN LISTS headers)
+        set(probe "${CMAKE_CURRENT_BINARY_DIR}/headers/${header}.${ext}")
         file(
-            WRITE "${source}"
+            WRITE "${probe}"
             "#include <xlink/${header}>\ntypedef int xlink_header_compiles;\n"
         )
-        target_sources(consumer PRIVATE "${source}")
+        target_sources(consumer PRIVATE "${probe}")
     endforeach()
-endforeach()
+endif()
 enable_testing()
-add_test(NAME installed.consumer COMMAND consumer)
+add_test(NAME installed.${COMPONENT} COMMAND consumer)

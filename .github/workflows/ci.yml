@@ -1,4 +1,4 @@
-name: Flagship contracts
+name: SDK contracts
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -8,33 +8,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [host, tiny, standard, advanced, asan]
+        preset: [host, kernel, codec, can, asan]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: python -m pip install -r dependencies/environment-tools.txt cryptography
-      - run: cmake --preset ${{ matrix.preset }}
+      - run: python -m pip install -r dependencies/environment-tools.txt
+      - run: cmake --preset ${{ matrix.preset }} -DXLINK_TEST_GTEST=${{ matrix.preset == 'host' && 'ON' || 'OFF' }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error --output-junit ctest.xml
-      - name: Build and consume the standalone M2 kernel
-        if: matrix.preset == 'host'
-        run: |
-          cmake -S . -B build/kernel-only -G Ninja -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
-          cmake --build build/kernel-only --parallel 4
-          ctest --test-dir build/kernel-only --no-tests=error --output-on-failure --output-junit ctest.xml
-      - name: Build and consume the standalone M3 transport
-        if: matrix.preset == 'host'
-        run: |
-          cmake -S . -B build/transport-only -G Ninja -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
-          cmake --build build/transport-only --parallel 4
-          ctest --test-dir build/transport-only --no-tests=error --output-on-failure --output-junit ctest.xml
       - name: Reproduce the XLink Next M1 protocol experiments
         if: matrix.preset == 'host'
         shell: bash
-        run: python3 research/m1/check.py | tee build/host/m1-research.txt
-      - name: Exchange local and routed RPCs through Linux vcan and a PTY
+        run: |
+          python -m pip install cryptography
+          python3 research/m1/check.py | tee build/host/m1-research.txt
+      - name: Consume the installed Compact codec from Rust
+        if: matrix.preset == 'host'
+        run: |
+          export XLINK_SDK_DIR="$PWD/build/sdk"
+          export CARGO_TARGET_DIR="$PWD/build/cargo"
+          cmake --install build/host --prefix "$XLINK_SDK_DIR"
+          cargo test --offline --locked --manifest-path bindings/rust/Cargo.toml
+          cargo test --offline --locked --release --manifest-path bindings/rust/Cargo.toml
+      - name: Deliver Canonical and Compact records over Linux vcan
         if: matrix.preset == 'host'
         shell: bash
         run: |
@@ -46,7 +44,6 @@ jobs:
           sudo unshare --net -- bash -eu -c '
             ip link add xlink-ci type vcan
             ip link set xlink-ci mtu 72 up
-            build/host/examples/xlink_network --linux xlink-ci
             exec build/host/tests/xlink_transport_socketcan xlink-ci
           '
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -64,16 +61,10 @@ jobs:
       matrix:
         include:
           - arch: avr
-            toolchain: avr
             packages: gcc-avr avr-libc simavr libsimavr-dev
-            compiler: avr-gcc
           - arch: msp430
-            toolchain: msp430
-            compiler: msp430-elf-gcc
           - arch: arm
-            toolchain: cortex-m0
             packages: gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
-            compiler: arm-none-eabi-gcc
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install CPU tools from the runner distribution
@@ -96,31 +87,6 @@ jobs:
           "$bin/msp430-elf-gcc" --version
           test -x "$bin/msp430-elf-run"
           printf '%s\n' "$bin" >> "$GITHUB_PATH"
-      - run: cmake -S . -B build/cpu -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/${{ matrix.toolchain }}.cmake -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_PROFILE=tiny -DXLINK_BUILD_EXAMPLES=ON
-      - run: cmake --build build/cpu --target xlink_tiny_endpoint --parallel 4
-      - name: Measure the endpoint image and its observed stack
-        shell: bash
-        run: |
-          ${{ matrix.compiler }} --version > build/cpu/compiler.txt
-          python3 scripts/ci/firmware.py ${{ matrix.arch }} build/cpu/examples/xlink_tiny_endpoint --stack | tee build/cpu/endpoint.txt
-      - name: Measure three workloads on the same Cortex-M0 configuration
-        if: matrix.arch == 'arm'
-        shell: bash
-        run: |
-          cmake -S . -B build/roles -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/cortex-m0.cmake -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_PROFILE=tiny -DXLINK_HAS_ROUTING=ON -DXLINK_BUILD_EXAMPLES=ON
-          cmake --build build/roles --parallel 4 --target xlink_leaf_probe xlink_tiny_endpoint xlink_router_probe
-          for image in xlink_leaf_probe xlink_tiny_endpoint xlink_router_probe; do
-            python3 scripts/ci/firmware.py arm "build/roles/examples/$image" --stack | tee "build/roles/$image.txt"
-          done
-      - name: Exercise a 512-byte leaf through its simulated SPI pins
-        if: matrix.arch == 'avr'
-        shell: bash
-        run: |
-          cmake -S . -B build/attiny -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/attiny85.cmake -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_PROFILE=tiny -DXLINK_BUILD_EXAMPLES=ON
-          cmake --build build/attiny --target xlink_tiny_telemetry
-          avr-size build/attiny/examples/xlink_tiny_telemetry
-          cc -std=c11 -Iinclude -Ibuild/attiny/generated tests/integration/firmware/attiny85_spi.c src/codec/wire.c src/bindings/datagram.c -lsimavr -o build/attiny/observe
-          build/attiny/observe build/attiny/examples/xlink_tiny_telemetry | tee build/attiny/telemetry.txt
       - name: Compare M1 memory layouts and codec costs on the target ABI
         if: matrix.arch == 'avr' || matrix.arch == 'arm'
         run: python3 research/m1/memory/check.py --targets ${{ matrix.arch }} --output build/m1-memory
@@ -133,13 +99,13 @@ jobs:
       - name: Run the M2 leaf on the 16-bit MSP430 simulator
         if: matrix.arch == 'msp430'
         run: |
-          cmake -S tests/integration/kernel -B build/m2-msp430 -G Ninja -DXLINK_BUILD_WIRE=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
+          cmake -S tests/integration/kernel -B build/m2-msp430 -G Ninja -DXLINK_BUILD_TRANSPORT=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
           cmake --build build/m2-msp430 --target m2_leaf
           msp430-elf-run build/m2-msp430/m2-leaf.elf
       - name: Run Classic, FD and Compact transport on the 16-bit MSP430 simulator
         if: matrix.arch == 'msp430'
         run: |
-          cmake -S tests/integration/transport -B build/m3-msp430 -G Ninja -DXLINK_BUILD_WIRE=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
+          cmake -S tests/integration/transport -B build/m3-msp430 -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
           cmake --build build/m3-msp430 --target m3_classic m3_fd m3_compact
           for mode in classic fd compact; do
             msp430-elf-run "build/m3-msp430/m3-$mode.elf"
@@ -149,13 +115,6 @@ jobs:
         with:
           name: resources-${{ matrix.arch }}
           path: |
-            build/cpu/compiler.txt
-            build/cpu/endpoint.txt
-            build/cpu/examples/xlink_tiny_endpoint*
-            build/attiny/telemetry.txt
-            build/attiny/examples/xlink_tiny_telemetry*
-            build/roles/xlink_*.txt
-            build/roles/examples/xlink_*
             build/m1-memory/
             build/m2-kernel/
             build/m3-transport/
@@ -168,8 +127,9 @@ jobs:
         run: |
           export XLINK_SDK_DIR="$PWD/build/arm-sdk"
           export XLINK_CMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/cortex-m0.cmake"
-          cmake --build build/cpu --target xlink_kernel xlink_transport
-          cmake --install build/cpu --prefix "$XLINK_SDK_DIR"
+          cmake -S . -B build/arm-objects -G Ninja -DCMAKE_TOOLCHAIN_FILE="$XLINK_CMAKE_TOOLCHAIN_FILE" -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_CODEC=ON
+          cmake --build build/arm-objects --parallel 4
+          cmake --install build/arm-objects --prefix "$XLINK_SDK_DIR"
           rustup target add thumbv6m-none-eabi
           python3 bindings/rust/tests/test_cortex_m0.py --sdk "$XLINK_SDK_DIR"
   freertos:
@@ -182,7 +142,7 @@ jobs:
           repository: FreeRTOS/FreeRTOS-Kernel
           ref: 0adc196d4bd52a2d91102b525b0aafc1e14a2386
           path: build/kernel
-      - run: cmake -S examples/os/freertos -B build/freertos -G Ninja -DFREERTOS_KERNEL_PATH="$PWD/build/kernel"
+      - run: cmake -S examples/multi_node/freertos -B build/freertos -G Ninja -DFREERTOS_KERNEL_PATH="$PWD/build/kernel"
       - run: cmake --build build/freertos --parallel 4
       - name: Run the two-node FreeRTOS deployment
         shell: bash
@@ -204,7 +164,7 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y device-tree-compiler gperf
       - run: python -m pip install -r build/zephyr-src/scripts/requirements-base.txt
-      - run: ZEPHYR_BASE="$PWD/build/zephyr-src" ZEPHYR_TOOLCHAIN_VARIANT=host cmake -S examples/os/zephyr -B build/zephyr -G Ninja -DBOARD=native_sim/native/64
+      - run: ZEPHYR_BASE="$PWD/build/zephyr-src" ZEPHYR_TOOLCHAIN_VARIANT=host cmake -S examples/multi_node/zephyr -B build/zephyr -G Ninja -DBOARD=native_sim/native/64
       - run: cmake --build build/zephyr --parallel 4
       - name: Run the two-node Zephyr deployment
         shell: bash
@@ -221,30 +181,9 @@ jobs:
       - run: python -m pip install -r dependencies/development-tools.txt
       - run: python scripts/ci/style_gate.py --all
       - run: python scripts/ci/lint_workflows.py --install build/ci/actionlint
-  ecosystem:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y tshark
-      - run: python3 tests/integration/test_wireshark.py
-      - run: docker run --rm --network none -e ROS_DOMAIN_ID=61 -e ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST -v "$PWD:/project:ro" ros:jazzy-ros-core@sha256:7b9ccba83ab1c6128fb4c168b6ec4a46f805b509f3169fc1bc3d3b3087be7d77 python3 /project/tests/integration/test_ros2_bridge.py
-  interop:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |
-          for profile in tiny full; do
-            cmake -S . -B "build/$profile" -G Ninja -DXLINK_PROFILE="$profile" -DXLINK_BUILD_TESTS=ON -DXLINK_TEST_GTEST=OFF -DXLINK_BUILD_DAEMON=OFF -DCMAKE_BUILD_TYPE=Release
-            cmake --build "build/$profile" --target xlink_profile_peer
-          done
-          python3 tests/integration/test_profiles.py --full-peer build/full/tests/xlink_profile_peer --tiny-peer build/tiny/tests/xlink_profile_peer
-      - name: Call the installed SDK from Rust and exchange C and Python fixtures
+      - name: Exercise the instrumented SDK codecs with the M1 corpus
         run: |
-          export XLINK_SDK_DIR="$PWD/build/sdk"
-          export CARGO_TARGET_DIR="$PWD/build/cargo"
-          cmake --build build/full --target xlink_wire_peer xlink_transport xlink_socketcan_transport
-          cmake --install build/full --prefix "$XLINK_SDK_DIR"
-          cargo test --offline --locked --manifest-path bindings/rust/Cargo.toml --all-features
-          cargo test --offline --locked --release --manifest-path bindings/rust/Cargo.toml --no-default-features
-          cargo build --offline --locked --manifest-path bindings/rust/Cargo.toml --example wire_peer
-          python3 bindings/rust/tests/cross_language.py --rust-peer "$CARGO_TARGET_DIR/debug/examples/wire_peer" --c-peer build/full/examples/xlink_wire_peer
+          CC=clang cmake -S . -B build/fuzz -G Ninja -DXLINK_BUILD_TESTS=ON -DXLINK_BUILD_FUZZER=ON -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_CODEC=ON
+          cmake --build build/fuzz --parallel 4 --target xlink_fuzz
+          python3 tests/integration/test_transport_endpoint.py --write-corpus build/fuzz-corpus
+          build/fuzz/tests/xlink_fuzz -seed=7 -runs=5000 build/fuzz-corpus

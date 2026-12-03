@@ -1,14 +1,10 @@
 # XLink Next · M0 architecture baseline
 
-**M0 is complete and the entry conditions for M1 protocol research are met.** This milestone adopts the object model, communication semantics, resource and ownership rules, execution and time boundaries, and 16 architectural decisions. Independent prototypes can exercise these contracts and compare outcomes. The 16-byte Canonical header, Compact CAN identifier allocation, counter widths and resource examples are identified experimental inputs. M1 selects candidate encodings. Physical deadlines require subsequent board qualification. [中文](../README.md) · [Architecture decision records](../../adr/en/README.md)
+The default C11 SDK can deliver a sample between two nodes on one chip or send a single-hop record over Classic CAN or CAN FD. Applications can use the local kernel, codec or transport independently. An application delivering a remote record to a local flow links the endpoint component. On Linux, the SocketCAN port depends only on the transport. [Source modules and dependencies](002-architecture.md) · [Local example and image costs](m2-kernel.md) · [CAN transport and timing budgets](m3-transport.md) · [中文](../README.md)
 
-M1 is complete. The [M1 protocol research results](m1-results.md) record the selected encodings, AVR and Cortex-M0 measurements, and the implementation handoff to M2.
+The 15 M0 chapters and 16 architectural decisions define the system contracts. M1 compared encodings, memory layouts and scheduling parameters. M2 and M3 implement the selected Canonical A, Compact and Local representations. M4 covers reliable transactions and streams. M5 covers routing and gateways. [M1 research results](m1-results.md) · [Architecture decision records](../../adr/en/README.md)
 
-For static configuration, local delivery between nodes, stop and rebind, and linked image costs, see the [M2 local communication kernel](m2-kernel.md).
-
-M3 attaches endpoints to Classic CAN and CAN FD with C interfaces for frame scheduling, backpressure, reassembly and drain, plus an executable admission calculation. [M3 single-hop transport](m3-transport.md)
-
-The current C11 SDK and Wire v1 comparison baseline is [PR #8 at 4e8576f](https://github.com/X-Gen-Lab/xgen-link/commit/4e8576f467bdc73e6e266ad009e8689cc4cbcac7). The heap-free workspace, lost-response replay, sibling isolation and cross-architecture measurement methods carry over. Frame codes, C structures, profiles and observed stacks belong to that implementation. The symbols and state tables here specify XLink Next.
+Pinned Git revisions preserve the Wire v1 format, APIs, tools and deployment results. Use PR #8 to reproduce the original comparison and the M3 merge commit to reproduce the release that shipped both stacks. [PR #8 comparison baseline](https://github.com/X-Gen-Lab/xgen-link/tree/4e8576f467bdc73e6e266ad009e8689cc4cbcac7) · [Historical M3 snapshot](https://github.com/X-Gen-Lab/xgen-link/tree/60d20e55f128695ca25a5b47bcb42e168e936283)
 
 ## Follow a business operation to an observable outcome
 

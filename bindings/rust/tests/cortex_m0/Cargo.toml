@@ -1,6 +1,6 @@
 [package]
 name = "xlink-rust-probe"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 publish = false
 
@@ -8,7 +8,7 @@ publish = false
 crate-type = ["staticlib"]
 
 [dependencies]
-xlink-wire = { path = "../..", default-features = false }
+xlink-codec = { path = "../..", default-features = false }
 
 [profile.release]
 panic = "abort"

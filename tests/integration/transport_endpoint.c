@@ -62,9 +62,9 @@ static int admissions(void) {
                                          1) == XLINK_DENIED);
     xlink_kernel_message_t msg;
     xlink_kernel_rpc_t rpc;
-    uint8_t payload[4], wire[8];
+    uint8_t wire[8];
     uint64_t expiry = 1000;
-    msg = test_message(&tx.flow, &rpc, payload);
+    msg = test_message(&tx.flow, &rpc, tx.copy);
     msg.expires_us = &expiry;
     uint16_t n = 123;
     VERIFY(xlink_kernel_submit(&rx.kernel, rx.flow.id, &msg) == XLINK_DENIED);
@@ -126,6 +126,33 @@ static int admissions(void) {
     return 0;
 }
 
+static int maximum_canonical_record(void) {
+    /* The independent two-byte M1 REQUEST vector occupies 71 bytes. The CAN
+     * binding must account for the 69 remaining bytes before narrowing. */
+    const uint16_t sizes[] = {UINT16_MAX - 69U, UINT16_MAX - 68U, UINT16_MAX};
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
+        test_schema_t schema = test_schemas[4];
+        schema.size = sizes[i];
+        test_peer_t tx = {0};
+        VERIFY(test_peer_init(&tx, &schema, XLINK_TRANSPORT_SEGMENT_FD, true,
+                              NULL) == XLINK_NO_SPACE);
+        VERIFY(tx.kernel.config == &tx.config);
+        tx.lane.max_record = UINT16_MAX;
+        xlink_transport_endpoint_t port = {.interface_id = 99};
+        xlink_status_t result =
+            xlink_transport_endpoint_init(&port, &tx.kernel, 23, &tx.map, 1);
+        if (i == 0) {
+            VERIFY(result == XLINK_OK && port.kernel == &tx.kernel &&
+                   port.interface_id == 23 && port.count == 1);
+        } else {
+            VERIFY(result == XLINK_NO_SPACE && port.kernel == NULL &&
+                   port.maps == NULL && port.interface_id == 99 &&
+                   port.count == 0);
+        }
+    }
+    return 0;
+}
+
 /* Both ends retain their own binding leases. Stop either identity after a
  * real REQUEST reaches a local slot and before the eventual callback. */
 static int timed_canonical_stop(bool stop_source) {
@@ -136,9 +163,9 @@ static int timed_canonical_stop(bool stop_source) {
                           true, &timing) == XLINK_OK);
     VERIFY(test_peer_init(&rx, &test_schemas[4], XLINK_TRANSPORT_SEGMENT_FD,
                           false, &timing) == XLINK_OK);
-    uint8_t data[2], wire[80];
+    uint8_t wire[80];
     xlink_kernel_rpc_t rpc;
-    xlink_kernel_message_t m = test_message(&tx.flow, &rpc, data);
+    xlink_kernel_message_t m = test_message(&tx.flow, &rpc, tx.copy);
     uint64_t expires = 5000;
     m.expires_us = &expires;
     uint16_t written;
@@ -185,13 +212,14 @@ static int timed_canonical_stop(bool stop_source) {
 int main(int argc, char** argv) {
     if (argc == 1) {
         VERIFY(admissions() == 0);
+        VERIFY(maximum_canonical_record() == 0);
         VERIFY(timed_canonical_stop(true) == 0);
         return timed_canonical_stop(false);
     }
     VERIFY(argc == 4 && strlen(argv[1]) == 1);
     int index = digit(argv[1][0]);
     VERIFY(index >= 0 && index < 6);
-    uint8_t input[512], out[512], payload[256];
+    uint8_t input[512], out[512];
     size_t hex = strlen(argv[2]);
     VERIFY(hex % 2 == 0 && hex / 2 <= sizeof(input));
     for (size_t i = 0; i < hex / 2; ++i) {
@@ -207,7 +235,7 @@ int main(int argc, char** argv) {
                           XLINK_TRANSPORT_SEGMENT_CLASSIC, false,
                           NULL) == XLINK_OK);
     xlink_kernel_rpc_t rpc;
-    xlink_kernel_message_t m = test_message(&tx.flow, &rpc, payload);
+    xlink_kernel_message_t m = test_message(&tx.flow, &rpc, tx.copy);
     uint16_t written = 0;
     VERIFY(xlink_transport_endpoint_encode(&tx.port, tx.lane.can_id, 11, &m, 1,
                                            0, out, sizeof(out),

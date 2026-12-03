@@ -1,29 +1,43 @@
 # Contributing to XGen Link
 
-Use an independent build directory for each target ABI, capability selection and sanitizer. Use English Conventional Commits. Changes to wire bytes, callbacks, memory lifetime or service outcomes need tests through the consuming interface and updated reference text.
+Use a separate build directory for each target ABI, component selection and sanitizer. Use English Conventional Commits. Changes to bytes, resource ownership, scheduling or completion require a failing contract on the previous behavior, a passing test through the consuming interface and updated documentation in both languages.
+
+## Build and test
+
+A production checkout builds with C11 and CMake 3.21 or newer. The test presets also require Ninja, Python 3.10 or newer and a C++17 compiler. The installed consumer tests run both C and C++ applications from a relocated SDK prefix.
 
 ```sh
 python -m pip install -r requirements.txt
 pre-commit install --install-hooks
 cmake --preset host
-cmake --build --preset host
+cmake --build --preset host --parallel 4
 ctest --preset host --no-tests=error
 python scripts/ci/style_gate.py --all
 ```
 
-The host test configuration locates GoogleTest 1.16.0 or fetches the exact revision in `dependencies/googletest.lock.json`. Set `GTest_DIR` to an installed package for offline builds. Firmware builds need a C11 compiler and CMake. Crypto-enabled native builds use OpenSSL. Optional Python AEAD interoperability requires the `cryptography` package.
+The `kernel` preset builds the local runtime. The `codec` preset also builds the independent byte codecs. The `can` preset exercises raw frames with the codec disabled. The `host` and `asan` presets also build the endpoint that connects the runtime, codec and transport. Linux builds include a SocketCAN port. A clean production build with `-DXLINK_BUILD_TRANSPORT=OFF` selects just the kernel. Add `-DXLINK_BUILD_CODEC=ON` to that configuration to consume the codec separately. [Module ownership](docs/specification/en/002-architecture.md) · [Quick start](README.md)
 
-To build XLink Next, set `-DXLINK_BUILD_WIRE=OFF`. The transport guide runs the scheduling example, the host contracts and the target resource measurements. For a local-kernel-only SDK also set `-DXLINK_BUILD_TRANSPORT=OFF`. [M3 single-hop transport](docs/specification/en/m3-transport.md) · [M2 local kernel](docs/specification/en/m2-kernel.md)
+The optional `XLINK_TEST_GTEST` configuration exercises a C++17 codec consumer with GoogleTest 1.16.0. CMake uses an installed matching package or the locked source revision. Clang builds can enable `XLINK_BUILD_FUZZER` alongside tests and codecs to run the M1 corpus through instrumented production decoders. CI records the configure and run commands.
+
+## Reproduce the evidence
+
+```sh
+python3 docs/specification/vectors/check.py
+python3 research/m1/check.py
+python3 research/m1/memory/check.py --targets all --output build/m1-memory
+python3 tests/integration/kernel/measure.py all --output build/m2-kernel
+python3 tests/integration/transport/measure.py all --output build/m3-transport
+```
+
+M0 runs fixed conformance vectors. The M1 host comparisons also use the Python `cryptography` package. Target runs need AVR GCC, Arm GNU, simavr and QEMU. The measurement scripts inspect linked ELF images and observe the executed stack. A source or toolchain change can move the result. Rebuild and rerun the target before updating a ledger. [Tool requirements](docs/specification/en/m1-results.md) · [Runtime measurements](docs/specification/en/m2-kernel.md) · [Transport measurements](docs/specification/en/m3-transport.md)
+
+CI also runs the MSP430 simulator, Rust against the installed Cortex-M0 codec, and the FreeRTOS and Zephyr examples. On Linux, the host job exchanges records through two CAN_RAW descriptors in a vcan network namespace. [CI commands](.github/workflows/ci.yml)
 
 ## Build the handbook
 
-The Chinese MyST pages in `docs/zh/` define the handbook. Update the corresponding English catalogues in `docs/locale/en/LC_MESSAGES/` with reviewed text, including figure captions, alternatives and navigation labels. The build checks each page against Sphinx's gettext template and treats unresolved references and build warnings as errors. Architecture prose and tutorials link to generated C functions with the MyST C-domain role, as in the [Wire reference](docs/zh/wire.md).
+The Chinese chapters in `docs/zh/` and English gettext catalogues share the handbook navigation. The specifications and architecture decisions have full English manuscripts in their adjacent `en/` directories. Public API documentation comes from the headers of the default installed SDK. Quick start examples and qualification data are checked against the implementation.
 
-XLink Next specifications and decision records have full manuscripts in `docs/specification/` and `docs/adr/`. Each English chapter has the same filename in its adjacent `en/` directory. Use relative Markdown links so both the checkout and the published handbook resolve the same sources. Run `python3 docs/specification/vectors/check.py` to compare candidate bytes, state transitions and budgets with their expected results. The handbook build also runs this check.
-
-Run `python3 research/m1/check.py` from a checkout with a C11 host compiler and the Python `cryptography` package to reproduce the M1 protocol comparisons. To relink AVR and Cortex-M0 images and observe their stacks in simulation, run `python3 research/m1/memory/check.py --targets all --output build/m1-memory` with the target tools on PATH. The AVR and Arm CI jobs retain their linked images and measurements. [Research results and prerequisites](docs/specification/en/m1-results.md)
-
-On x86-64 Linux, install the locked Python 3.12 documentation environment. The public API build also uses CMake, a C11 compiler and OpenSSL development headers. This command downloads Doxygen 1.14.0, verifies the release archive against the existing tool lock and builds both editions.
+On x86-64 Linux, use the locked Python 3.12 documentation environment and Doxygen 1.14.0. The installer verifies the release archive.
 
 ```sh
 python -m pip install --require-hashes -r dependencies/docs-python-linux-cp312.txt
@@ -32,17 +46,13 @@ export XLINK_DOXYGEN="$PWD/build/ci/doxygen"
 python -m http.server 8000 --directory build/site
 ```
 
-Open `http://localhost:8000/` to select a language, or go directly to `/zh/` or `/en/`. GitHub Pages publishes the two verified editions and their language entry point. Subsequent builds can run `python scripts/ci/docs.py --output build/site` with the locked Doxygen binary on PATH or in `XLINK_DOXYGEN`. Use a dedicated output directory. A failed build preserves the last successful editions.
+Open `http://localhost:8000/zh/` or `http://localhost:8000/en/`. For later builds use `python scripts/ci/docs.py --output build/site` with the verified Doxygen on PATH or in `XLINK_DOXYGEN`. GitHub Pages publishes the verified editions.
 
-The API reference comes from the public headers and the configuration generated by a separate Full Linux CMake build. Breathe imports the same Doxygen XML into both editions. Public C declarations and their comments are maintained in the headers. To update the catalogues, extract the authored messages with `python -m sphinx -b gettext docs/zh build/gettext`. Sphinx extracts figure alternative text and treats figure paths as shared assets.
-
-The staged gate checks the actual index, runs the complete documentation build and executes the native test inventory. Set `XLINK_DOCS_PYTHON` to an absolute path when using a separate documentation interpreter. Prepare the locked workflow checker once and leave its path available to the hook.
+The commit hook validates the staged tree, including workflows, native contracts and both handbook editions. Set `XLINK_DOCS_PYTHON` to an absolute path when documentation uses a separate interpreter.
 
 ```sh
 python scripts/ci/lint_workflows.py --install build/ci/actionlint
 export XLINK_ACTIONLINT="$PWD/build/ci/actionlint"
 ```
 
-For standalone Doxygen output, configure the host preset and run `doxygen Doxyfile`. Set `XLINK_DOC_CONFIG_DIR` to the absolute `generated` directory to document another SDK configuration.
-
-C and C++ use four spaces, attached braces, type-side pointer stars and backslash Doxygen tags. Use clang-format 14.0.6 for C/C++ and gersemi 0.29.2 for CMake. Keep buffer ownership, budgets, failure propagation and completion points explicit. Validate Quick Start commands and installed consumers before changing public contracts.
+Use clang-format 14.0.6 and gersemi 0.29.2. Document borrower lifetimes, resource limits, units and failure outcomes at the interface that owns them. [Repository rules](AGENTS.md)

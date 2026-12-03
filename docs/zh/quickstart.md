@@ -1,64 +1,66 @@
-# 在主机上运行两次 RPC
+# 从同芯片投递到 CAN 单跳
 
-让节点 1 查询节点 10，再让节点 10 查询同一设备上的节点 11。两个请求都访问端口 `0x0001`（DEVICE_INFO）。示例在一台 Linux 主机中模拟三个设备的物理端口，实际运行 Wire 编解码、路由和可靠 RPC。
+先让一个 MCU 上的两个逻辑节点交换四字节速度样本，再让两份记录竞争同一个发送邮箱。两个主机示例使用 SDK 的实际内核和调度器，可直接在没有 CAN 硬件的开发机运行。
 
-## 构建主机示例
+## 构建并运行
 
-准备 C11 和 C++17 编译器、CMake 3.21 或更高版本、Ninja、Python 3.10 或更高版本和 OpenSSL 开发头文件。首次运行时，从准备存放工程的目录开始。已有检出可直接在仓库根目录执行 CMake 命令。host 预设启用测试与示例。首次配置会查找 GoogleTest 1.16.0，或下载仓库锁定的版本。离线构建可通过 `GTest_DIR` 指向已安装的对应包。
+准备 C11 编译器和 CMake 3.21 或以上版本。在新检出中启用示例，构建默认 SDK。
 
 ```sh
 git clone https://github.com/X-Gen-Lab/xgen-link.git
 cd xgen-link
-cmake --preset host
-cmake --build --preset host --target xlink_network
-./build/host/examples/xlink_network
+cmake -S . -B build/first -DXLINK_BUILD_EXAMPLES=ON
+cmake --build build/first
+./build/first/examples/xlink_kernel_local
+./build/first/examples/xlink_transport_schedule
 ```
+
+## 跟随四个字节
 
 ```text
-remote=1 local=1 CAN frames=19 serial packets=2
+flow=70001 sequence=16909060 linear=-123 mm/s angular=45 mrad/s
 ```
 
-## 跟随请求到目的地
+本地示例把两个节点绑定到同一内核。源端点将 `85 ff 2d 00` 提交给 Flow 70001，随即清空原缓冲。内核持有自己的四字节副本。稍后的步进调用目标端点，按小端序读出线速度 −123 mm/s 和角速度 45 mrad/s。序号 `0x01020304` 打印成十进制 16909060。[本地示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/multi_node/main.c) · [本地槽的寿命](specification/m2-kernel.md)
 
-```{figure} figures/network.svg
-:alt: 路径 A 从节点 1 到 10，中间经过一个零业务节点的路由器。路径 B 从节点 10 到 11，两个节点共享一个运行时。
-
-路径 A 和 B 是独立发起的事务。箭头标记请求方向，回复分别与各自请求关联。
-```
-
-| 观察点 | 路径 A · 远程查询 | 路径 B · 本地查询 |
-| --- | --- | --- |
-| 请求 | 节点 1 调用节点 10 的设备信息服务 | 节点 10 调用节点 11 的同一服务 |
-| 交付 | Classic CAN 绑定按单跳 MTU 分段。中继还原网络包、选择出口并送入 COBS 串行链路 | 两个节点共享 Runtime。明文单播把内容复制到包槽，在后续 poll 中投递 |
-| 完成 | 端点返回 36 B 设备信息。调用方核对回复来源、类型、长度和实例号后计入 `remote` | 独立回调做同样的核对，成功计入 `local` |
-
-`CAN frames` 统计示例两个 CAN 端口实际发出的链路帧。`serial packets` 统计串行绑定发送的网络包。本次普通运行的 19 帧和 2 个包涵盖远端请求及回复。本地业务也完成一次，两条物理链路的计数都来自路径 A。
-
-## 再运行一次端到端保护
-
-```sh
-./build/host/examples/xlink_network --secure
-```
+## 观察发送顺序
 
 ```text
-remote=1 local=1 CAN frames=31 serial packets=2
+contexts=1 frames=BBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCC control_latency_us=4960
+contexts=2 frames=BCCCCCCCCCCCCCBBBBBBBBBBBBBBBBBB control_latency_us=2080
+compact channel_us=480 adoption_us=2380 slack_us=2620
 ```
 
-端口、目标节点和业务数据相同。安全扩展与认证标签增大了请求和回复，Classic CAN 需要更多物理帧。保护策略也应用到本地查询。示例自带互操作测试密钥，设备部署时由产品配置可信关联。这里的帧数取决于此示例的消息、绑定和配置。可从[源码中的两个请求](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/flagship/network.c)追到同一服务处理器。
+B 表示后台回复，C 表示控制记录。每个字符占用一个按 160 µs 建模的 Classic CAN 帧。双上下文允许控制记录在首个后台帧后立即参与仲裁，同一份记录从释放到传完由 4,960 µs 缩短到 2,080 µs。最后一行是另一条单帧 Compact Flow 的预算计算，2,380 µs 包含源处理、链路、目的投递和应用采用。[调度示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/realtime_control/main.c) · [逐帧时间线与假设](specification/m3-transport.md)
 
-## 核对构建与接入
-
-| 现象 | 检查 |
-| --- | --- |
-| CMake 找不到 Ninja、OpenSSL 或 GoogleTest | 安装生成器和开发包，或用 `-DGTest_DIR=/path/to/GTest` 给出精确版本的包目录 |
-| 只有普通模式可运行 | 确认构建选用 Full 并启用主机 OpenSSL 提供者，重新配置并构建示例 |
-| 需要核验整套 SDK | 执行下列命令构建并测试完整 host 预设，其中包含独立安装目录的 C/C++ 消费测试 |
+## 从独立工程使用安装包
 
 ```sh
-cmake --build --preset host
-ctest --preset host --no-tests=error --output-on-failure
+cmake --install build/first --prefix "$PWD/build/first-sdk"
+mkdir -p build/consumer
+cp examples/multi_node/main.c build/consumer/main.c
 ```
 
-接入实际串口时按[设备移植指南](porting.md)约定 MTU、驱动缓冲和 IRQ/DMA 的所有权。实现独立端点时从[Wire 字节向量](wire.md)开始。需要解释重试、超时或读写同一服务时，参见[消息与可靠交付](messaging.md)和[标准服务端口](services.md)。
+将下面内容保存为 `build/consumer/CMakeLists.txt`。应用源码包含 `<xlink/runtime/kernel.h>`，CMake 从安装前缀查找所需的内核组件。
 
-主链丢失时，可用同一程序复验单出口和备用路由的恢复时间，或通过 Linux 内核的虚拟 CAN 与 PTY 运行两笔 RPC。{ref}`参考部署验收 <reference-deployment>`
+```cmake
+cmake_minimum_required(VERSION 3.21)
+project(Controller LANGUAGES C)
+find_package(XLink 2 CONFIG REQUIRED COMPONENTS kernel)
+add_executable(controller main.c)
+target_link_libraries(controller PRIVATE xlink::kernel)
+```
+
+```sh
+cmake -S build/consumer -B build/consumer-out -DCMAKE_PREFIX_PATH="$PWD/build/first-sdk"
+cmake --build build/consumer-out
+./build/consumer-out/controller
+```
+
+运行开发机验收还需 Python 3.10 或以上和 C++17 编译器。下列命令也会从另一个工程验证安装后的 C11 与 C++17 接口。[SDK 组件](architecture.md) · [公开函数](api.md)
+
+```sh
+cmake -S . -B build/check -DXLINK_BUILD_TESTS=ON
+cmake --build build/check
+ctest --test-dir build/check --no-tests=error --output-on-failure
+```

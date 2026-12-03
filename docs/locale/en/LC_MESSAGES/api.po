@@ -1,9 +1,9 @@
-# XGen Link English reference.
+# XGen Link developer handbook.
 msgid ""
 msgstr ""
-"Project-Id-Version: XGen Link 1.0\n"
+"Project-Id-Version: XGen Link 2.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 10:22+0800\n"
+"POT-Creation-Date: 2026-12-03 22:32+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: X-Gen Lab\n"
 "Language: en\n"
@@ -17,124 +17,73 @@ msgstr ""
 msgid "C SDK 接口参考"
 msgstr "C SDK reference"
 
-msgid "同一执行域内的静态 Flow 使用 `xlink::kernel`。XLink Next 的 CAN 单跳传输使用 `xlink::transport`。Wire v1 网络和设备服务使用 `xlink::xlink`，安装包的 `xlink/config.h` 列出 Wire 能力。下方声明、参数、单位和缓冲区寿命来自公开头文件。"
-msgstr "Use `xlink::kernel` for static flows within one execution domain and `xlink::transport` for single-hop XLink Next CAN traffic. Wire v1 networking and device services use `xlink::xlink`. The installed `xlink/config.h` lists the Wire capabilities. The public headers provide the declarations, units and buffer lifetimes below."
-
-msgid "我要做的事"
-msgstr "Task"
-
-msgid "从这里开始"
-msgstr "Entry points"
-
-msgid "装配节点、分配包槽、接收网络包"
-msgstr "Register nodes, reserve packet slots and receive packets"
-
-#, python-brace-format
-msgid "{c:func}`xlink_runtime_requirements`、{c:func}`xlink_runtime_init`、{c:func}`xlink_runtime_ingress`"
+msgid ""
+"这里的类型、返回值和缓冲区约束取自默认 Linux 安装包的公开 C 头文件。独立工程通过 `find_package(XLink 2 CONFIG REQUIRED COMPONENTS …)` "
+"选择组件。Linux SocketCAN 端口单独链接。"
 msgstr ""
-"{c:func}`xlink_runtime_requirements`, {c:func}`xlink_runtime_init`, "
-"{c:func}`xlink_runtime_ingress`"
+"These declarations, return values and buffer contracts come from the public C headers of the "
+"default Linux installation. A downstream CMake project selects components with `find_package(XLink "
+"2 CONFIG REQUIRED COMPONENTS …)`. The Linux SocketCAN port has its own link target."
 
-msgid "建立 RPC、处理回复、推进定时器"
-msgstr "Submit RPC, accept its response and drive timers"
+msgid "状态与绑定要求"
+msgstr "Status and binding requirements"
 
-#, python-brace-format
-msgid "{c:func}`xlink_messaging_init`、{c:func}`xlink_request_async`、{c:func}`xlink_executor_step`"
+msgid "`xlink/base/status.h` 提供各组件共用的结果类型。`xlink/base/requirements.h` 定义静态映射的信任、认证和源时标要求。组件在其消费入口检查能够兑现的合同。"
 msgstr ""
-"{c:func}`xlink_messaging_init`, {c:func}`xlink_request_async`, "
-"{c:func}`xlink_executor_step`"
+"`xlink/base/status.h` provides a common result type. `xlink/base/requirements.h` defines the trust,"
+" authentication and source-clock requirements of a static mapping. Components check the contracts "
+"they can satisfy at their consuming entry points."
 
-msgid "独立解析或编码网络包"
-msgstr "Decode or encode a network packet independently"
-
-#, python-brace-format
-msgid "{c:func}`xlink_wire_decode`、{c:func}`xlink_wire_encode`"
-msgstr "{c:func}`xlink_wire_decode`, {c:func}`xlink_wire_encode`"
-
-msgid "接入驱动、设备服务或拓扑"
-msgstr "Connect a driver, device service or topology manager"
-
-msgid "[移植端口](porting.md)、[标准服务](services.md)、[有租期的路由](topology.md)"
-msgstr ""
-"[Port a driver](porting.md), [device services](services.md), [leased "
-"routes](topology.md)"
-
-msgid "版本、状态与消息描述符"
-msgstr "Versions, status and message descriptors"
-
-msgid "`xlink/status.h` 定义 SDK 共用的状态值。`xlink/xlink.h` 提供 Wire v1 的 Runtime、Messaging 和 Executor 入口。`xlink/config.h` 的能力宏取 0 或 1。`xlink/types.h` 定义 Wire 消息种类和含借用数据的描述符。示例见[第一次运行](quickstart.md)。"
-msgstr "`xlink/status.h` defines the shared SDK status values. `xlink/xlink.h` exposes the Wire v1 Runtime, Messaging and Executor. Capability macros in `xlink/config.h` are 0 or 1. `xlink/types.h` defines Wire message kinds and descriptors with borrowed data. See [first run](quickstart.md)."
-
-msgid "逐帧调度 Classic CAN 或 CAN FD，检查邮箱交接和实时预算"
-msgstr "Schedule Classic CAN or CAN FD one frame at a time and check mailbox handoff and time budgets"
-
-msgid "[M3 单跳传输](specification/m3-transport.md)"
-msgstr "[M3 single-hop transport](specification/m3-transport.md)"
-
-msgid "M3 单跳传输与实时准入"
-msgstr "M3 single-hop transport and real-time admission"
-
-msgid "下方依次列出帧表示、发送调度、接收重组、端点、固定遥测发布、准入计算与 Linux SocketCAN 接口。驱动交接后的字节寿命、上层忙时的消费状态以及预算算例见 [M3 传输指南](specification/m3-transport.md)。"
-msgstr "The headers below cover frame representation, TX scheduling, RX reassembly, endpoints, the fixed telemetry publisher, admission analysis and the Linux SocketCAN adapter. The [M3 transport guide](specification/m3-transport.md) explains lifetime after driver handoff, byte consumption under backpressure and the timing example."
-
-msgid "Runtime 与 Executor"
-msgstr "Runtime and Executor"
+msgid "本地运行时"
+msgstr "Local runtime"
 
 msgid ""
-"用 `xlink_runtime_requirements()` 取得当前目标 ABI "
-"的字节数和对齐，再初始化工作区。绑定、业务和驱动分别持有的存储及可释放时机见[多节点运行时](runtime.md)。"
+"链接 `xlink::kernel`，包含 "
+"`<xlink/runtime/kernel.h>`。部署持有节点表、Flow、缓冲和时钟。内核接纳后持有一份副本，执行者控制回调的发生时刻。[本地交付与生命周期](specification/m2-kernel.md)"
 msgstr ""
-"Call `xlink_runtime_requirements()` to obtain the byte count and alignment for the "
-"target ABI before initializing the workspace. The [multi-node runtime](runtime.md) "
-"identifies the storage held by each binding, application and driver, and when it can be"
-" released."
+"Link `xlink::kernel` and include `<xlink/runtime/kernel.h>`. The deployment owns the nodes, flows, "
+"storage and clock. On admission the kernel holds a copy, and the owner decides when callbacks run. "
+"[Local delivery and lifecycle](specification/m2-kernel.md)"
 
-msgid "消息与可靠事务"
-msgstr "Messaging and reliable transactions"
-
-msgid "一个 Messenger 持有一个本地节点的在途事务和回复历史。调用者按对端、载荷与回复容量提供工作区。重试和会话耗尽的处理见[可靠交付](messaging.md)。"
-msgstr ""
-"Each Messenger owns a local node’s pending transactions and cached responses. The "
-"caller supplies workspace for its configured peers, payloads and replies. See [reliable"
-" delivery](messaging.md) for retry and session-exhaustion behavior."
-
-msgid "Wire 编解码"
-msgstr "Wire codec"
-
-msgid "解码成功后视图借用输入字节。查看[报文字段和测试向量](wire.md)可将以下调用的结果逐字节与线上表示核对。"
-msgstr ""
-"A decoded view borrows its input bytes. Compare the result of each call with the "
-"[packet fields and reference vector](wire.md) byte for byte."
-
-msgid "链路与操作系统端口"
-msgstr "Link and OS ports"
+msgid "Canonical 与 Compact 编解码"
+msgstr "Canonical and Compact codecs"
 
 msgid ""
-"绑定在单跳交接完整网络包。字节流、总线、数据报和共享内存的边界及背压见[链路绑定](bindings.md)。POSIX、SocketCAN、紧凑 CAN "
-"和共享内存的可用性由安装包能力宏决定。"
+"链接 `xlink::codec`。Canonical A 处理一份完整的逐跳记录及其内外两层 CRC。Compact 按固定布局处理一个八字节样本。两者均可在没有运行时或 CAN "
+"驱动的程序中使用。[表示选择与向量](specification/m1-results.md)"
 msgstr ""
-"Bindings hand off complete network packets at each hop. See [link "
-"bindings](bindings.md) for frame boundaries and backpressure on byte streams, buses, "
-"datagrams and shared memory. The installed capability flags identify POSIX, SocketCAN, "
-"compact CAN and shared-memory support."
+"Link `xlink::codec`. Canonical A handles a complete hop record and its two CRCs. Compact processes "
+"a fixed eight-byte sample. Both work without a runtime or a CAN driver. [Representations and test "
+"vectors](specification/m1-results.md)"
 
-msgid "安全、设备服务与拓扑"
-msgstr "Security, device services and topology"
+msgid "单跳 CAN 传输与预算"
+msgstr "Single-hop CAN transport and budgets"
 
-msgid "端点的密钥与计数状态、服务后端、邻接快照分别有自己的所有者。涉及设备持久化、启动选择和复位的调用，请结合[升级流程](ota.md)核对产品责任。"
+msgid ""
+"链接 `xlink::transport`。输入是已经成形的记录或 CAN 帧。该组件负责帧映射、逐通道调度、接收重组和实时准入计算，可单独用于 MCU "
+"端口或主机工具。[发送、重组与最后访问](specification/m3-transport.md)"
 msgstr ""
-"Endpoint keys and counters, service backends and adjacency snapshots have distinct "
-"owners. The [update procedure](ota.md) identifies the product responsibilities for "
-"persistence, boot selection and restart."
+"Link `xlink::transport` to send prebuilt records or receive CAN frames. It handles frame mapping, "
+"per-lane scheduling, receive reassembly and timing admission. MCU ports and host tools can use it "
+"on its own. [Transmission, reassembly and last access](specification/m3-transport.md)"
 
-msgid "在同一芯片上的节点间排队投递，或独立停止其中一个节点"
-msgstr "Queue work between nodes on one chip or stop a single node"
+msgid "本地 Flow 与单跳端点"
+msgstr "Local flows and single-hop endpoints"
 
-msgid "[M2 本地内核](specification/m2-kernel.md)"
-msgstr "[M2 local kernel](specification/m2-kernel.md)"
+msgid ""
+"链接 `xlink::endpoint`。端点组合 kernel、codec 和 transport，验证静态 Flow 并将已接纳记录送入本地槽。固定发布端还可把一帧 Compact "
+"遥测交给同步复制驱动。[端点接入与工作区](porting.md)"
+msgstr ""
+"Link `xlink::endpoint`. The endpoint joins the kernel, codec and transport to validate static flows"
+" and admit received records into local slots. A fixed publisher can hand one Compact telemetry "
+"frame to a synchronous copying driver. [Endpoint integration and workspace](porting.md)"
 
-msgid "M2 本地通信内核"
-msgstr "M2 local communication kernel"
+msgid "Linux SocketCAN 端口"
+msgstr "Linux SocketCAN port"
 
-msgid "包含 `xlink/kernel.h`，通过 `xlink::kernel` 链接。调用方提供表、状态和载荷存储，单一执行者推进投递。端点回调使用只读视图直至回调返回。[本地内核接入与测量](specification/m2-kernel.md)"
-msgstr "Include `xlink/kernel.h` and link `xlink::kernel`. The caller supplies tables, mutable state and payload storage. One executor advances delivery. The endpoint borrows a read-only view until its callback returns. [Local kernel guide and measurements](specification/m2-kernel.md)"
+msgid ""
+"链接 `xlink::socketcan_transport`，包含 "
+"`<xlink/ports/linux/socketcan.h>`。非阻塞读写使用调用方已打开的文件描述符。[端口装配与验证](porting.md)"
+msgstr ""
+"Link `xlink::socketcan_transport` and include `<xlink/ports/linux/socketcan.h>`. Nonblocking I/O "
+"uses a descriptor opened by the caller. [Port configuration and verification](porting.md)"

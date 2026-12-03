@@ -10,6 +10,10 @@ M1 已复核 29 位 CAN 标识符、32 位 SAMPLE 序号和单槽本地 COPY。�
 
 ## 八个数据字节如何恢复完整采样
 
+`xlink::codec` 独立编解码 8 B 数据区。输入为 u32 序号与已经按 Schema 编码的 4 B 业务值。解码视图借用原始输入，产品的静态绑定负责恢复源、目的、Schema 和两端代次。在一条受信通道上发布样本时，`xlink::endpoint` 的固定 CAN 发布端核对绑定状态后向驱动交接。[Compact 接口](../../include/xlink/codec/compact.h) · [固定 CAN 发布端](../../include/xlink/bindings/can/publisher.h)
+
+Rust 的 `no_std` 绑定调用同一个 C Codec。解码结果的载荷借用输入数组，Rust 类型把视图的有效期限制在该数组的借用期内。[Rust 绑定与互操作测试](../../bindings/rust)
+
 | 位置 | 编码与单位 |
 | --- | --- |
 | 扩展 CAN ID，位 28..26 | 3 位静态仲裁优先级，0 最高。其值由已准入的 Flow 配置产生 |

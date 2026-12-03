@@ -29,7 +29,7 @@ fn main() {
     ] {
         println!("cargo:rerun-if-env-changed={name}");
     }
-    for item in ["CMakeLists.txt", "wire_ffi.c", "build.rs"] {
+    for item in ["CMakeLists.txt", "compact_ffi.c", "build.rs"] {
         println!("cargo:rerun-if-changed={item}");
     }
     let sdk = PathBuf::from(
@@ -89,7 +89,7 @@ fn main() {
     let mut paths = archives.lines();
     let shim = Path::new(paths.next().expect("missing adapter library"));
     let core = Path::new(paths.next().expect("missing target SDK library"));
-    for (name, archive) in [("xlink_rust_wire", shim), ("xlink", core)] {
+    for (name, archive) in [("xlink_rust_codec", shim), ("xlink_codec", core)] {
         assert!(archive.is_file(), "missing library {}", archive.display());
         println!(
             "cargo:rustc-link-search=native={}",
@@ -100,6 +100,14 @@ fn main() {
     println!("cargo:rerun-if-changed={}", core.display());
     println!(
         "cargo:rerun-if-changed={}",
-        sdk.join("include/xlink").display()
+        paths.next().expect("missing installed package config")
     );
+    for include in paths {
+        for header in ["xlink/codec/compact.h", "xlink/base/status.h"] {
+            println!(
+                "cargo:rerun-if-changed={}",
+                Path::new(include).join(header).display()
+            );
+        }
+    }
 }

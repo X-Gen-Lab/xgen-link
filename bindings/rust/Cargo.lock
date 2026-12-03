@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "xlink-wire"
-version = "1.0.0"
+name = "xlink-codec"
+version = "2.0.0"

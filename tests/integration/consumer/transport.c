@@ -6,25 +6,10 @@
  * \date            2026-12-03
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/transport_budget.h>
-#include <xlink/transport_endpoint.h>
-#include <xlink/transport_frame.h>
-#include <xlink/transport_leaf.h>
-#include <xlink/transport_rx.h>
-#include <xlink/transport_tx.h>
-#ifdef XLINK_TEST_SOCKETCAN_PORT
-#include <xlink/transport_socketcan.h>
-#endif
+#include <xlink/bindings/can/frame.h>
+#include <xlink/transport/budget.h>
 
 int main(void) {
-#ifdef XLINK_TEST_SOCKETCAN_PORT
-    uint8_t incoming[XLINK_TRANSPORT_FD_MTU];
-    xlink_transport_frame_t received;
-    if (xlink_transport_socketcan_read(-1, incoming, &received) !=
-        XLINK_INVALID) {
-        return 4;
-    }
-#endif
     const uint8_t data[] = {1, 2, 3, 4, 5};
     uint8_t frame[8], size = 0;
     uint16_t next = 0;

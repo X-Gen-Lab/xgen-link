@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "xlink-rust-probe"
-version = "1.0.0"
-dependencies = [
- "xlink-wire",
-]
+name = "xlink-codec"
+version = "2.0.0"
 
 [[package]]
-name = "xlink-wire"
-version = "1.0.0"
+name = "xlink-rust-probe"
+version = "2.0.0"
+dependencies = [
+ "xlink-codec",
+]

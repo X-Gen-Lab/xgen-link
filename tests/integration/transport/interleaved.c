@@ -8,8 +8,8 @@
  */
 #include "m3_vectors.h"
 #include <string.h>
-#include <xlink/transport_rx.h>
-#include <xlink/transport_tx.h>
+#include <xlink/transport/rx.h>
+#include <xlink/transport/tx.h>
 #if __STDC_HOSTED__
 #include <stdio.h>
 #endif

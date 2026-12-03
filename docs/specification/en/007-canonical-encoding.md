@@ -1,12 +1,12 @@
 # 007 · Canonical representation and hop envelope
 
-M1 selected A for the general implementation. The [M1 results](m1-results.md) compare the 12-byte alternative, prefix rejection cost and measured target decoding costs.
+The production `xlink::codec` component reads and writes Canonical A, the layout selected in M1. It processes complete hop envelopes using caller-provided fields and storage. When an application admits the record to a flow, `xlink::endpoint` checks deployment bindings, generations and authorization. [Codec interface](../../../include/xlink/codec/canonical.h) · [Endpoint adapter](../../../src/runtime/endpoint.c) · [M1 comparison](m1-results.md)
 
 [简体中文](../007-canonical-encoding.md)
 
 **M0 contract.** An endpoint encodes the logical Message as an immutable PDU. A router forwards on the same-domain destination and owns the mutable hop envelope. A binding maps the entire envelope to link records and reassembles segments on that hop when needed. The endpoints own business stream offsets and commit progress. [Addressing](004-addressing.md) · [Transport](009-transport.md)
 
-**M1 research input.** Candidate A provides bytes that independent implementations can compare. It covers same-domain unicast SAMPLE, REQUEST and successful RESPONSE with statically bound services, flows and schemas. The research discriminator, type numbers, TLV assignments, 16-byte header and checksum remain subjects for M1 comparison. The following bytes identify this candidate only.
+**M1 encoding baseline.** The layout below covers same-domain unicast SAMPLE, REQUEST and successful RESPONSE. It provides byte-level inputs for independent implementations using statically bound services, flows and schemas. The C decoder returns a payload view into the supplied envelope. Keep those bytes alive and stable through their last use.
 
 ## Immutable PDU
 
@@ -26,6 +26,8 @@ All multibyte integers are little-endian, without padding. A record with an esta
 | Starting at H | P bytes, then 4 bytes | Payload interpreted by the application schema, followed by CRC32C |
 
 Every address field is nonzero. Cross-domain and group destinations require their own contract and representation. The field widths allow `16 ≤ H ≤ 255` and `0 ≤ P ≤ 65535`, giving a geometric maximum of 65,794 bytes. Configure a lower PDU cap per path. The vectors use 128 bytes. On a target with 16-bit `size_t`, check `20 ≤ n ≤ max_pdu`, then `16 ≤ H ≤ n−4` and `P == n−4−H`. Trailing bytes invalidate the record. Input length is a validation operand and cannot authorize unbounded allocation.
+
+The payload length is a u16. The standalone codec reports the complete envelope size as `size_t`, including five hop-envelope bytes. On a host able to represent the result, SAMPLE, REQUEST and successful RESPONSE can each carry a 65,535-byte payload. With just their required TLVs the complete envelopes occupy 65,582, 65,604 and 65,607 bytes respectively. `xlink_canonical_size` returns `XLINK_NO_SPACE` if the result exceeds the target's `SIZE_MAX`. The M3 CAN binding separately limits the **complete record** to 65,535 bytes. That leaves at most 65,488, 65,466 or 65,463 payload bytes, respectively. A deployment can impose a smaller channel limit. [C codec contract](../../../include/xlink/codec/canonical.h)
 
 CRC32C covers offset zero through the last payload byte, including skipped extensions. Use reflected Castagnoli polynomial `0x82F63B78`, initial register and final XOR `0xFFFFFFFF`, processing the least significant bit first in each byte. ASCII `123456789` gives `0xE3069283`, stored as `83 92 06 e3`.
 
@@ -65,4 +67,11 @@ a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00
 
 The envelope with allowance 1 ends in `0a 0a e3 22`. After one router the allowance is zero and the outer check is `56 0d eb 6d`, with identical intervening 46 bytes. A second pair exchanges a two-byte request and a two-byte response in 66-byte and 69-byte PDUs. Requester transaction ID is 64. Request and response message IDs are 32 and 136 respectively.
 
-Run `python3 docs/specification/vectors/check_encoding.py`. The encoding checker returns a reconstructed logical descriptor. The [messaging](005-message-semantics.md) and [time](013-time-model.md) contracts verify pending-operation matching, age checks and final endpoint use. Literal vectors cover damaged checksums on either layer, a truncated TLV with a valid CRC, transparent forwarding and endpoint refusal of an unknown critical entry, obsolete generations and response correlation. M1 compares the size distribution for deployed schemas, extension and security overhead, and target Flash, stack and decode costs before selecting the production layout. [Known-answer vectors](../vectors/encoding.json) · [Compact and Local](008-compact-encoding.md)
+An installed application can request just the codec. Here `capture` is an existing CMake application target.
+
+```cmake
+find_package(XLink 2 CONFIG REQUIRED COMPONENTS codec)
+target_link_libraries(capture PRIVATE xlink::codec)
+```
+
+Run `python3 docs/specification/vectors/check_encoding.py`. The encoding checker returns a reconstructed logical descriptor. The [messaging](005-message-semantics.md) and [time](013-time-model.md) contracts verify pending-operation matching, age checks and final endpoint use. Literal vectors cover damaged checksums on either layer, a truncated TLV with a valid CRC, transparent forwarding and endpoint refusal of an unknown critical entry, obsolete generations and response correlation. M1 compared layouts and target costs. M3 uses the same records to check single-hop delivery and the standalone production codec. [Known-answer vectors](../vectors/encoding.json) · [Compact and Local](008-compact-encoding.md)

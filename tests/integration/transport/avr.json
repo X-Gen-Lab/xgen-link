@@ -1,6 +1,6 @@
 {
   "arch": "avr",
-  "source_sha256": "9cfdb406ed68895dbf1dc9a4e0402f4811a2ed21de65f89a832edcf243b2bab7",
+  "source_sha256": "5071cd253d0b4a7c329d46af3b1072a8760c39d543492ad5bb6fd6a4acfa2b17",
   "classic": {
     "mcu": "atmega328p",
     "toolchain": {
@@ -176,6 +176,8 @@
     },
     "optimization": "-Os -DNDEBUG -fno-lto",
     "linked_api": [
+      "xlink_canonical_size",
+      "xlink_compact_decode",
       "xlink_kernel_bind",
       "xlink_kernel_deinit",
       "xlink_kernel_describe",
@@ -202,13 +204,14 @@
       "payload_bytes": 4,
       "record_bytes": 8
     },
-    "text": 14822,
-    "data": 220,
+    "text": 15004,
+    "data": 224,
     "bss": 29,
-    "flash_span": 15042,
-    "static_span": 249,
+    "flash_span": 15228,
+    "static_span": 253,
     "sram_symbols": {
       "s_adopted": 1,
+      "CSWTCH.13": 4,
       "s_payload": 4,
       "s_rx": 4,
       "s_kernel": 5,
@@ -226,11 +229,11 @@
       "anonymous_data_padding_and_gaps": 9
     },
     "stack_top": 2303,
-    "lowest_sp": 2015,
-    "stack_bytes": 288,
-    "cycles_main_to_exit": 17108,
-    "remaining_sram": 1511,
-    "after_128_byte_application": 1383
+    "lowest_sp": 2009,
+    "stack_bytes": 294,
+    "cycles_main_to_exit": 17119,
+    "remaining_sram": 1501,
+    "after_128_byte_application": 1373
   },
   "attiny85": {
     "publisher": {
@@ -291,6 +294,8 @@
       },
       "optimization": "-Os -DNDEBUG -fno-lto -mcall-prologues",
       "linked_api": [
+        "xlink_canonical_size",
+        "xlink_compact_decode",
         "xlink_kernel_bind",
         "xlink_kernel_deinit",
         "xlink_kernel_describe",
@@ -310,13 +315,14 @@
         "payload_bytes": 4,
         "record_bytes": 8
       },
-      "text": 7544,
-      "data": 166,
+      "text": 7652,
+      "data": 170,
       "bss": 17,
-      "flash_span": 7710,
-      "static_span": 183,
+      "flash_span": 7822,
+      "static_span": 187,
       "sram_symbols": {
         "s_adopted": 1,
+        "CSWTCH.13": 4,
         "s_payload": 4,
         "s_kernel": 5,
         "s_port": 7,
@@ -330,11 +336,11 @@
         "anonymous_data_padding_and_gaps": 9
       },
       "stack_top": 607,
-      "lowest_sp": 376,
-      "stack_bytes": 231,
-      "cycles_main_to_exit": 16393,
-      "remaining_sram": 98,
-      "after_128_byte_application": -30,
+      "lowest_sp": 370,
+      "stack_bytes": 237,
+      "cycles_main_to_exit": 16354,
+      "remaining_sram": 88,
+      "after_128_byte_application": -40,
       "fits_m0_leaf_budget": false
     },
     "compact": {
@@ -352,7 +358,7 @@
       },
       "optimization": "-Os -DNDEBUG -fno-lto -mcall-prologues",
       "flash_capacity": 8192,
-      "overflow_bytes": 5030
+      "overflow_bytes": 5142
     }
   }
 }

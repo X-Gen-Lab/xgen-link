@@ -9,7 +9,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
-#include <xlink/kernel.h>
+#include <xlink/runtime/kernel.h>
 
 typedef struct {
     const xlink_kernel_config_t* config;

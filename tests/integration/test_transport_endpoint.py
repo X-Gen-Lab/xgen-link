@@ -28,10 +28,23 @@ def mutate(pdu, offset, value):
     return envelope(body + crc32c(body))
 
 
-def main(peer):
+def canonical_pdus():
     rows = json.loads((ROOT / "research/m1/layout/vectors.json").read_text())["workloads"]
+    return {row["name"]: bytes.fromhex(row["a_pdu"]) for row in rows}
+
+
+def write_corpus(output):
+    output.mkdir(parents=True, exist_ok=True)
+    for name, pdu in canonical_pdus().items():
+        (output / name).write_bytes(envelope(pdu))
+    vectors = json.loads((ROOT / "docs/specification/vectors/encoding.json").read_text())
+    sample = next(row for row in vectors["compact"] if row["case"] == "motion")
+    (output / "compact").write_bytes(bytes.fromhex(sample["data"]))
+
+
+def main(peer):
     profiles = json.loads((ROOT / "research/m1/codec/workloads.json").read_text())["workloads"]
-    known = {r["name"]: bytes.fromhex(r["a_pdu"]) for r in rows}
+    known = canonical_pdus()
     names = ["sample0", "sample4", "sample8", "sample256", "request2", "response2"]
 
     def run(i, data, status):
@@ -68,5 +81,11 @@ def main(peer):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--peer", type=Path, required=True)
-    main(parser.parse_args().peer.resolve())
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--peer")
+    action.add_argument("--write-corpus", type=Path)
+    args = parser.parse_args()
+    if args.peer:
+        main(args.peer)
+    else:
+        write_corpus(args.write_corpus)

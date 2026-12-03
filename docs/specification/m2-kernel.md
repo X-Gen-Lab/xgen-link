@@ -6,10 +6,10 @@ XLink Next 的首个生产组件是可独立链接的 C11 库 `xlink::kernel`。
 
 ## 运行与接入
 
-在仓库根目录构建本地内核和主机示例。纯库构建需要 CMake 3.21 或以上和 C11 编译器。运行下列验收测试还需 Python 3.10 或以上，以及验证安装包所用的 C++17 编译器。[可运行的本地部署](../../examples/kernel_local.c)
+在仓库根目录构建本地内核和主机示例。纯库构建需要 CMake 3.21 或以上和 C11 编译器。运行下列验收测试还需 Python 3.10 或以上，以及验证安装包所用的 C++17 编译器。[可运行的本地部署](../../examples/multi_node/main.c)
 
 ```sh
-cmake -S . -B build/kernel -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
+cmake -S . -B build/kernel -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
 cmake --build build/kernel
 ./build/kernel/examples/xlink_kernel_local
 ctest --test-dir build/kernel --output-on-failure --no-tests=error
@@ -22,10 +22,10 @@ cmake --install build/kernel --prefix "$PWD/build/kernel-sdk"
 flow=70001 sequence=16909060 linear=-123 mm/s angular=45 mrad/s
 ```
 
-独立应用配置时将安装前缀传给 `CMAKE_PREFIX_PATH`。在源码中包含 `<xlink/kernel.h>`，使用下列 CMake 目标。需要跨链路 Wire v1 协议的应用可从完整 SDK 另行选用 `xlink::xlink`。[安装包配置](../../cmake/XLinkConfig.cmake.in)
+独立应用将安装前缀传给 `CMAKE_PREFIX_PATH`，在源码中包含 `<xlink/runtime/kernel.h>`，再链接本地内核。只申请 `kernel` 组件时，链接依赖止于本地投递。[安装包配置](../../cmake/XLinkConfig.cmake.in)
 
 ```cmake
-find_package(XLink 1 CONFIG REQUIRED COMPONENTS kernel)
+find_package(XLink 2 CONFIG REQUIRED COMPONENTS kernel)
 target_link_libraries(app PRIVATE xlink::kernel)
 ```
 
@@ -38,7 +38,7 @@ target_link_libraries(app PRIVATE xlink::kernel)
 | 提交者 | 源和目标的当前代次，以及符合 Flow 的身份和载荷。零长度 Schema 可以提交空指针 | `xlink_kernel_submit` 成功返回时即可复用输入。SAMPLE 可替换该 Flow 尚未投递的旧样本 |
 | 接收端 | 回调参数中已绑定的 Flow 与只读消息视图 | 保留至回调返回。跨任务使用时，先复制所需字节、身份和时限，在最终采用前再次检查时间 |
 
-`xlink_kernel_init` 先检查整份清单及各槽容量，全部通过后节点进入 UNBOUND。部署方统一分配 Flow ID，每个内核检查本表内 ID 唯一。提交按该 ID 寻址。同一对端点和同一操作可以配置多条 Flow，各有自己的 Schema、流量类别、额度和序号游标。[静态对象模型](003-object-model.md) · [头文件](../../include/xlink/kernel.h)
+`xlink_kernel_init` 先检查整份清单及各槽容量，全部通过后节点进入 UNBOUND。部署方统一分配 Flow ID，每个内核检查本表内 ID 唯一。提交按该 ID 寻址。同一对端点和同一操作可以配置多条 Flow，各有自己的 Schema、流量类别、额度和序号游标。[静态对象模型](003-object-model.md) · [头文件](../../include/xlink/runtime/kernel.h)
 
 产品用 `xlink_kernel_bind` 为各节点发布可信、非零且严格增加的代次。单个 Runtime 可直接初始化。发布多个 Runtime 时，部署方串行调用 `xlink_kernel_check_partition`，传入已有和拟加入的全部清单。同一地址域的节点 ID 重复时返回 `XLINK_DUPLICATE`，原实例继续工作。检查覆盖清单内预留的全部本地节点，包括 UNBOUND 节点。M3 清单末尾可显式声明远端引用，这些引用不取得本地地址所有权。[逻辑寻址](004-addressing.md) · [M3 对端接入](m3-transport.md)
 
@@ -48,11 +48,13 @@ target_link_libraries(app PRIVATE xlink::kernel)
 
 **REQUEST 与成功 RESPONSE。** 消息保留消息 ID、请求方代次和事务 ID。REQUEST 的请求方代次与源一致，RESPONSE 中该代次与目标一致，成功结果为零。RPC 槽已有待交付记录，或回调正持有该槽时，进一步提交收到 `XLINK_BUSY`。同一个业务可以使用独立的请求 Flow 和回复 Flow。服务执行、响应关联与结算属于事务所有者。[消息语义](005-message-semantics.md)
 
+主机主循环、FreeRTOS 任务和 Zephyr 线程可以各自持有同一种本地内核。两个 RTOS 示例各从自己的队列读取两个事件，由内核所属任务依次向对端发送 1 B 样本，每次步进一项，校验双向交付后停机。队列和唤醒归对应 OS。产品的中断和驱动完成由部署另行验证。[FreeRTOS 示例](../../examples/multi_node/freertos) · [Zephyr 示例](../../examples/multi_node/zephyr) · [共同的运行时所有者](../../examples/multi_node/owner.c)
+
 ## 步进与停机
 
 一次 `xlink_kernel_step` 最多消耗给定数量的工作项，并写回实际数量。一个工作项可以投递或丢弃一条记录，也可以把一个已排空的节点推进到 DRAINED。执行者轮转检查各槽和节点，端点从静态 Flow 读取 CRITICAL、REALTIME、TRANSACTIONAL 或 BACKGROUND 类别。产品为回调执行时间给出上界，才能把工作项数换算为主循环耗时。[执行合同](012-execution-model.md)
 
-设 F 为 Flow 数、N 为节点数。提交最多比较 F 个 ID，再复制固定长度的载荷。`xlink_kernel_ready` 最多检查 F + N 个位置。预算为 B 的一次步进最多检查 (B + 1) × (F + N) 个位置，零预算免扫描。回调中递归步进返回 `XLINK_BUSY`，工作数为零。在回调中向另一有空间的 Flow 提交工作时，下一端点仍由执行者在当前回调返回后调用。[执行器实现](../../src/kernel/kernel.c)
+设 F 为 Flow 数、N 为节点数。提交最多比较 F 个 ID，再复制固定长度的载荷。`xlink_kernel_ready` 最多检查 F + N 个位置。预算为 B 的一次步进最多检查 (B + 1) × (F + N) 个位置，零预算免扫描。回调中递归步进返回 `XLINK_BUSY`，工作数为零。在回调中向另一有空间的 Flow 提交工作时，下一端点仍由执行者在当前回调返回后调用。[执行器实现](../../src/runtime/kernel.c)
 
 | 节点阶段 | 运行时可观察到的行为 |
 | --- | --- |
@@ -61,7 +63,7 @@ target_link_libraries(app PRIVATE xlink::kernel)
 | QUIESCING → DRAINED | 执行者继续推进，直到该节点的在途本地槽和回调全部释放。其他活动节点的独立 Flow 仍可工作 |
 | DRAINED → UNBOUND | 用原代次调用 `xlink_kernel_unbind`。同址再次激活须给出更高的代次。所有节点解绑后方可释放 Runtime |
 
-从回调中请求停止也是合法的。先返回使借用结束，再继续步进，最后解绑。把节点置为 QUIESCING 后立即释放工作区会违反所有权合同。运行时销毁与重新初始化之间，产品隔离旧调用者，并保证新代次的唯一性。[生命周期](015-lifecycle.md) · [生产内核合同测试](../../tests/behavior/test_kernel.c)
+从回调中请求停止也是合法的。先返回使借用结束，再继续步进，最后解绑。把节点置为 QUIESCING 后立即释放工作区会违反所有权合同。运行时销毁与重新初始化之间，产品隔离旧调用者，并保证新代次的唯一性。[生命周期](015-lifecycle.md) · [生产内核合同测试](../../tests/contract/test_kernel.c)
 
 ## 目标资源与验证范围
 

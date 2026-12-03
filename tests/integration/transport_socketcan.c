@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <xlink/transport_socketcan.h>
+#include <xlink/ports/linux/socketcan.h>
 
 #define CHECK(expr)                                                            \
     do {                                                                       \

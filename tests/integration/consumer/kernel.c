@@ -6,7 +6,7 @@
  * \date            2026-12-03
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/kernel.h>
+#include <xlink/runtime/kernel.h>
 
 static xlink_kernel_t s_kernel;
 static xlink_kernel_node_t s_node;

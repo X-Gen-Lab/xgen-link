@@ -47,14 +47,31 @@
 
 部署描述输入节点、端点、接口、链路与 Flow 清单，每条 Flow 引用一个带版本的 Schema、资源额度、流量包络、时钟与信任假设。端点按负载选用固定布局、TLV、CBOR、Protobuf 或原始字节。生成器可以输出只读 C 装配表、Schema 编解码器、Linux 映射和每条信道的预算明细。地址或 CAN 通道冲突、两端 Schema 不同、缺少可靠反馈路径、有效载荷大于路径 MTU 且无法分段、资源或时限不能准入时，必须标出对应条目并拒绝生成可激活配置。目标 ABI 的链接结果、栈观测和板级参数由部署者回填；Micro Leaf 只需编译生成的常量。
 
-## 三条实际调用路径
+## 三条业务路径与交付阶段
 
-1. **同芯片取样。** 提交者按 COPY 合同提供数据，成功接纳后即可复用原缓冲。执行者在稍后的步骤中投递，接收端按原始年龄确认可采用；同一调用栈不会进入另一个节点。
-2. **跨链路配置 RPC。** Messaging 先预留在途槽和原请求身份，Network 选路，Codec 产生不可变 PDU，Transport 选择下一帧。返回方向独立准入。丢失回复时，接收端在有效历史内重放原业务结果。无资源时按反馈阶段区分拒绝与已接纳工作。
-3. **跨域代理。** 网关终止入站合同，经鉴权后为下游建立新的请求和身份关联。原目的端能得知代理声明的业务成败。普通中继只修改逐跳信封，不能把下一跳成功解释为端到端执行完成。
+1. **同芯片取样（M2 已交付）。** 提交者按 COPY 合同提供数据，成功接纳后即可复用原缓冲。执行者在稍后的步骤中投递，接收端按原始年龄确认可采用；同一调用栈不会进入另一个节点。
+2. **跨链路配置 RPC（M4 事务与 M5 选路）。** Messaging 先预留在途槽和原请求身份，Network 选路，Codec 产生不可变 PDU，Transport 选择下一帧。返回方向独立准入。丢失回复时，接收端在有效历史内重放原业务结果。无资源时按反馈阶段区分拒绝与已接纳工作。
+3. **跨域代理（M5 网关与 M6 安全）。** 网关终止入站合同，经鉴权后为下游建立新的请求和身份关联。原目的端能得知代理声明的业务成败。普通中继只修改逐跳信封，不能把下一跳成功解释为端到端执行完成。
 
-## 实现映射与验收
+## 当前源码、依赖与安装组件
 
-接口草案以具名操作区分最新值、可确认事件、请求/响应和流读写。可移植核心向所有者暴露提交、输入、推进和下次唤醒四类动作。具体 C 符号、结构体大小与目录在 M1/M2 由其消费方验证；宿主 ABI 不在线上传输。Nexus 可提供静态 ops 与 context，其他平台可实现相同合同。
+默认 SDK 2 有四个可移植安装组件。Linux 加上 SocketCAN 端口，共五个。M2/M3 验收覆盖本地投递、Canonical A 与 Compact 编解码、CAN 单跳及其端点接入。上图中的可靠 Messaging、Network 和管理能力是后续里程碑的设计边界。下表列出当前可从安装包调用的代码。[组件选择](../../cmake/XLinkConfig.cmake.in)
 
-验收须分别运行无 OS 单接口叶节点、同片两个节点、双接口纯中继。在拒绝一个配置、队列耗尽及撤下一节点后观察其余实例；核对堆分配、有限回调、归还次数和最终镜像的依赖。状态键见[对象模型](003-object-model.md)，CPU 预算见[执行模型](012-execution-model.md)，停止后的最后访问见[生命周期](015-lifecycle.md)。
+| 执行的操作 | 状态与职责 | 源码入口 |
+| --- | --- | --- |
+| 提交本地 Flow、撤下一节点 | `xlink::kernel` 校验静态部署，拥有节点、代次和本地槽的状态转换，通过后续步进投递 | [本地运行时](../../src/runtime/kernel.c) · [地址分区](../../src/runtime/partition.c) |
+| 独立编码或校验一份记录 | `xlink::codec` 只处理字段、输入长度与调用方缓冲。Canonical A 校验信封和 PDU 的 CRC，Compact 解释序号与 4 B 载荷。解码载荷借用输入 | [Canonical](../../src/codec/canonical/record.c) · [Compact](../../src/codec/compact/sample.c) |
+| 把一条远端记录接入本地 Flow | `xlink::endpoint` 的运行时端点适配器查找静态绑定，核对代次、权限与时效，调用 Codec，在入站接纳时将载荷复制进本地槽 | [端点适配](../../src/runtime/endpoint.c) · [公开接口](../../include/xlink/runtime/endpoint.h) |
+| 在帧边界调度、重组、计算阻塞 | `xlink::transport` 管理通道额度、TX 游标、RX 槽和驱动借用。它只需知道记录的地址和字节数 | [TX](../../src/transport/tx.c) · [RX](../../src/transport/rx.c) · [预算](../../src/transport/budget.c) |
+| 交接一帧 CAN 数据 | `xlink::transport` 的 CAN 绑定解释扩展 ID、合法 DLC、分段头和末帧填充。`xlink::endpoint` 的固定发布者核对受信绑定后将一个 Compact 样本交给同步复制端口 | [CAN 帧](../../src/bindings/can/frame.c) · [固定发布者](../../src/bindings/can/publisher.c) |
+| 在 Linux 上收发 CAN 帧 | `xlink::socketcan_transport` 将帧映射为非阻塞 CAN_RAW 读写。产品拥有文件描述符及其停止顺序 | [Linux 端口](../../ports/linux/socketcan.c) |
+
+安装包允许分别请求 `kernel`、`codec`、`transport`。这三个目标各自独立。`endpoint` 链接三者，`socketcan_transport` 仅链接 `transport`。要制作只提供本地内核、原始传输和可用系统端口的 SDK，可在新构建目录设置 `-DXLINK_BUILD_TRANSPORT=ON -DXLINK_BUILD_CODEC=OFF`。CI 把 SDK 安装到新前缀，用独立 C 和 C++ 工程逐个请求组件，检查实际导入目标、编译并运行应用。[安装包验收](../../tests/integration/install.cmake) · [组件隔离检查](../../tests/integration/consumer/CMakeLists.txt)
+
+每个安装组件从 `<xlink/base/status.h>` 取得操作结果。运行时端点和 CAN 发布者共用 `<xlink/base/requirements.h>` 的信任与时钟要求。[状态定义](../../include/xlink/base/status.h) · [端点要求](../../include/xlink/base/requirements.h)
+
+原设计第 48 节按职责组织源码，第 49 节规定依赖方向。当前由 `runtime` 一处实现本地节点生命周期与投递，按 TX、RX、预算组织单跳状态，在 `ports/linux` 实现 CAN_RAW 系统调用。FreeRTOS 与 Zephyr 的任务在 `examples/multi_node` 中装配本地内核。合同、跨组件和输入解析分别从独立测试入口复验。[多节点部署](../../examples/multi_node) · [实时控制示例](../../examples/realtime_control) · [合同测试](../../tests/contract) · [集成验证](../../tests/integration) · [解析器模糊测试](../../tests/fuzz/codec_fuzz.c)
+
+在同芯片的两个节点间发送样本时，应用只需包含 `<xlink/runtime/kernel.h>` 并链接 `xlink::kernel`。离线工具读取一份 CAN 上重组的 Canonical 记录时，只需链接 `xlink::codec`。只有实际接入远端节点的运行时才查找 Flow、判定代次和安排下一次回调。[本地示例](../../examples/multi_node/main.c) · [纯编解码合同](../../tests/contract/test_codec.c) · [端点集成验收](../../tests/integration/test_transport_endpoint.py)
+
+M3 可以在一跳上传输 REQUEST 和成功 RESPONSE 的字段。M4 的 Messaging 将管理确认、重试、事务历史和 Stream 信用，M5 的 Network 将管理多跳转发与网关授权。时间、安全与管理进入 M6，异构部署进入 M7。产品在 M8 用实板核对硬件最后访问、控制时限以及嵌套中断下的余量。[里程碑与验收](README.md) · [消息合同](005-message-semantics.md) · [单跳验收](m3-transport.md) · [生命周期](015-lifecycle.md)

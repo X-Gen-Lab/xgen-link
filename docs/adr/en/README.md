@@ -6,7 +6,7 @@ M0 adopts these sixteen decisions as constraints on implementation and deploymen
 
 **Make legacy compatibility a product choice**
 
-Use PR #8 as the comparison baseline. Binding the old frame and API to the new semantics would charge static flows for a common header and sequence space. Evaluate new representations independently. Products needing interoperability deploy a legacy endpoint or an explicit translating gateway.
+Use the pinned PR #8 revision to reproduce the original frames, APIs, tools and resource measurements. The default SDK build, installed components and examples on the main branch use the new architecture. A product that must interoperate with deployed devices can separately install the corresponding endpoint or an explicitly authorized translating gateway. [Archived Wire v1 baseline](https://github.com/X-Gen-Lab/xgen-link/tree/4e8576f467bdc73e6e266ad009e8689cc4cbcac7)
 
 Mixed deployments must verify both protocol endpoints and the mapping of failures. In M1 compare old and new costs for equal payloads and trust requirements. Revisit when a concrete installed base defines the required messages and migration cost. [Requirements and acceptance](../../specification/en/001-requirements.md)
 

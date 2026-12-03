@@ -7,7 +7,7 @@
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 
-#include <xlink/kernel.h>
+#include <xlink/runtime/kernel.h>
 
 #define FLOW_ID        UINT32_C(70001)
 #define NODE_ID        UINT16_C(0x0101)

@@ -1,8 +1,15 @@
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 
-add_executable(test_kernel behavior/test_kernel.c)
-target_link_libraries(test_kernel PRIVATE xlink::kernel)
-add_test(NAME behavior.kernel COMMAND test_kernel)
+function(xlink_contract name library)
+    add_executable("test_${name}" "contract/test_${name}.c")
+    target_link_libraries("test_${name}" PRIVATE "xlink::${library}")
+    add_test(NAME "contract.${name}" COMMAND "test_${name}")
+endfunction()
+
+xlink_contract(kernel kernel)
+if(TARGET xlink::codec)
+    xlink_contract(codec codec)
+endif()
 add_executable(xlink_kernel_vectors integration/kernel_vectors.c)
 target_link_libraries(xlink_kernel_vectors PRIVATE xlink::kernel)
 add_test(
@@ -12,16 +19,21 @@ add_test(
         "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_kernel_vectors.py" --peer
         "$<TARGET_FILE:xlink_kernel_vectors>"
 )
-if(TARGET xlink_transport)
-    add_executable(test_transport behavior/test_transport.c)
-    add_executable(test_transport_rx behavior/test_transport_rx.c)
-    add_executable(test_transport_budget behavior/test_transport_budget.c)
-    foreach(contract transport transport_rx transport_budget)
-        target_link_libraries(test_${contract} PRIVATE xlink::transport)
-        add_test(NAME behavior.${contract} COMMAND test_${contract})
-    endforeach()
+if(TARGET xlink::transport)
+    xlink_contract(transport transport)
+    xlink_contract(transport_rx transport)
+    xlink_contract(transport_budget transport)
+    if(TARGET xlink_transport_schedule)
+        add_test(
+            NAME integration.transport-schedule
+            COMMAND xlink_transport_schedule
+        )
+    endif()
+endif()
+if(TARGET xlink::endpoint)
+    xlink_contract(endpoint endpoint)
     add_executable(xlink_transport_vectors integration/transport_vectors.c)
-    target_link_libraries(xlink_transport_vectors PRIVATE xlink::transport)
+    target_link_libraries(xlink_transport_vectors PRIVATE xlink::endpoint)
     add_test(
         NAME integration.transport-vectors
         COMMAND
@@ -35,7 +47,7 @@ if(TARGET xlink_transport)
     )
     target_link_libraries(
         xlink_transport_endpoint_vectors
-        PRIVATE xlink::transport
+        PRIVATE xlink::endpoint
     )
     add_test(
         NAME integration.transport-endpoints
@@ -50,26 +62,17 @@ if(TARGET xlink_transport)
             "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/integration/transport/measure.py"
     )
-    if(TARGET xlink_transport_schedule)
-        add_test(
-            NAME integration.transport-schedule
-            COMMAND xlink_transport_schedule
-        )
-    endif()
-    if(TARGET xlink_socketcan_transport)
-        add_executable(
-            xlink_transport_socketcan
-            integration/transport_socketcan.c
-        )
-        target_link_libraries(
-            xlink_transport_socketcan
-            PRIVATE xlink::socketcan_transport
-        )
-        add_test(
-            NAME integration.transport-socketcan
-            COMMAND xlink_transport_socketcan
-        )
-    endif()
+endif()
+if(TARGET xlink::socketcan_transport AND TARGET xlink::endpoint)
+    add_executable(xlink_transport_socketcan integration/transport_socketcan.c)
+    target_link_libraries(
+        xlink_transport_socketcan
+        PRIVATE xlink::socketcan_transport xlink::endpoint
+    )
+    add_test(
+        NAME integration.transport-socketcan
+        COMMAND xlink_transport_socketcan
+    )
 endif()
 if(TARGET xlink_kernel_local)
     add_test(NAME integration.kernel-local COMMAND xlink_kernel_local)
@@ -84,13 +87,17 @@ add_test(
     NAME integration.installed-sdk
     COMMAND
         "${CMAKE_COMMAND}" "-DPARENT_BUILD=${PROJECT_BINARY_DIR}"
-        "-DSDK_TEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/consumer"
-        "-DSOURCE_HEADERS=${PROJECT_SOURCE_DIR}/include/xlink"
+        "-DSDK_TEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/consumer/$<CONFIG>"
         "-DINCLUDE_SUBDIR=${CMAKE_INSTALL_INCLUDEDIR}"
-        "-DWITH_WIRE=${XLINK_BUILD_WIRE}"
-        "-DWITH_TRANSPORT=${XLINK_BUILD_TRANSPORT}"
+        "-DLIB_SUBDIR=${CMAKE_INSTALL_LIBDIR}"
+        "-DBIN_SUBDIR=${CMAKE_INSTALL_BINDIR}"
+        "-DSTATIC_PREFIX=${CMAKE_STATIC_LIBRARY_PREFIX}"
+        "-DSTATIC_SUFFIX=${CMAKE_STATIC_LIBRARY_SUFFIX}"
+        "-DWITH_CODEC=$<TARGET_EXISTS:xlink_codec>"
+        "-DWITH_ENDPOINT=$<TARGET_EXISTS:xlink_endpoint>"
+        "-DWITH_TRANSPORT=$<TARGET_EXISTS:xlink_transport>"
         "-DWITH_SOCKETCAN_TRANSPORT=$<TARGET_EXISTS:xlink_socketcan_transport>"
-        "-DPROFILE=${XLINK_PROFILE}" "-DC_COMPILER=${CMAKE_C_COMPILER}"
+        "-DC_COMPILER=${CMAKE_C_COMPILER}"
         "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
         "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
         "-DGENERATOR_TOOLSET=${CMAKE_GENERATOR_TOOLSET}"
@@ -100,170 +107,15 @@ add_test(
         "-DLINK_FLAGS=${CMAKE_EXE_LINKER_FLAGS}" -P
         "${CMAKE_CURRENT_SOURCE_DIR}/integration/install.cmake"
 )
-if(NOT XLINK_BUILD_WIRE)
-    get_property(cases DIRECTORY PROPERTY TESTS)
-    set_tests_properties(${cases} PROPERTIES TIMEOUT 90)
-    return()
-endif()
-
-function(xlink_behavior name)
-    add_executable(test_${name} "behavior/test_${name}.c")
-    target_link_libraries(test_${name} PRIVATE xlink::xlink)
-    add_test(NAME "behavior.${name}" COMMAND test_${name})
-endfunction()
-
-foreach(
-    name
-    wire
-    runtime
-    messaging
-    control_load
-    bindings
-    services
-    executor
-)
-    xlink_behavior(${name})
-endforeach()
-if(XLINK_HAS_FRAGMENTATION)
-    xlink_behavior(classic_can_load)
-endif()
-if(XLINK_HAS_TOPOLOGY)
-    xlink_behavior(topology)
-endif()
-if(XLINK_HAS_POSIX)
-    xlink_behavior(posix)
-endif()
-if(XLINK_HAS_COMPACT_CAN)
-    xlink_behavior(compact_can)
-endif()
-if(XLINK_HAS_SHARED_MEMORY AND UNIX)
-    xlink_behavior(shared_memory)
-endif()
-if(XLINK_HAS_SECURITY AND XLINK_HAS_OPENSSL)
-    xlink_behavior(security)
-endif()
-if(XLINK_HAS_OPENSSL AND XLINK_HAS_OTA)
-    xlink_behavior(image)
-endif()
-add_executable(xlink_profile_peer integration/profile_peer.c)
-target_link_libraries(xlink_profile_peer PRIVATE xlink::xlink)
-add_executable(xlink_properties property/codec_properties.c)
-target_link_libraries(xlink_properties PRIVATE xlink::xlink)
-add_test(NAME property.protocol COMMAND xlink_properties)
-option(
-    XLINK_BUILD_FUZZER
-    "Build Clang libFuzzer harness for Wire and stream decoders"
-    OFF
-)
-if(XLINK_BUILD_FUZZER)
-    if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
-        message(FATAL_ERROR "XLINK_BUILD_FUZZER requires Clang")
-    endif()
-    # Compile the production decoders into this executable so instrumentation
-    # covers their branches and memory accesses without altering the SDK archive.
-    add_executable(
-        xlink_fuzz
-        fuzz/wire_fuzz.c
-        "${PROJECT_SOURCE_DIR}/src/codec/wire.c"
-        "${PROJECT_SOURCE_DIR}/src/bindings/stream.c"
-    )
-    target_compile_features(xlink_fuzz PRIVATE c_std_11)
-    set_target_properties(
-        xlink_fuzz
-        PROPERTIES C_STANDARD_REQUIRED YES C_EXTENSIONS OFF
-    )
-    target_include_directories(
-        xlink_fuzz
-        PRIVATE "$<TARGET_PROPERTY:xlink,INTERFACE_INCLUDE_DIRECTORIES>"
-    )
-    target_compile_options(
-        xlink_fuzz
-        PRIVATE
-            -fno-omit-frame-pointer
-            -fsanitize=fuzzer-no-link,address,undefined
-    )
-    target_link_options(xlink_fuzz PRIVATE -fsanitize=fuzzer,address,undefined)
-endif()
-if(TARGET xlink_tiny_endpoint)
-    add_test(NAME integration.tiny-endpoint COMMAND xlink_tiny_endpoint)
-endif()
-if(TARGET xlink_network)
-    add_test(NAME integration.heterogeneous-rpc COMMAND xlink_network)
-    add_test(
-        NAME integration.single-route-recovery
-        COMMAND xlink_network --outage
-    )
-    add_test(
-        NAME integration.alternate-route-rpc
-        COMMAND xlink_network --failover
-    )
-endif()
-if(TARGET xlink_uart)
-    add_test(
-        NAME integration.uart-pty
-        COMMAND
-            "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_uart.py"
-            "$<TARGET_FILE:xlink_uart>"
-    )
-endif()
-if(TARGET xlink_network AND XLINK_HAS_SECURITY AND XLINK_HAS_OPENSSL)
-    add_test(NAME integration.protected-multihop COMMAND xlink_network --secure)
-endif()
-if(UNIX AND XLINK_HAS_POSIX AND XLINK_HAS_OPENSSL AND XLINK_HAS_OTA)
-    add_executable(xlink_ota_peer integration/ota_peer.c)
-    target_link_libraries(xlink_ota_peer PRIVATE xlink::xlink)
-    add_test(
-        NAME integration.signed-ota-cli
-        COMMAND
-            "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_ota_cli.py"
-            "$<TARGET_FILE:xlink_ota_peer>"
-    )
-endif()
-if(XLINK_HAS_OPENSSL AND XLINK_HAS_SECURITY)
-    execute_process(
-        COMMAND
-            "${Python3_EXECUTABLE}" -c
-            "from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305"
-        RESULT_VARIABLE missing_crypto
-        ERROR_QUIET
-    )
-    if(NOT missing_crypto)
-        add_test(
-            NAME integration.python-aead
-            COMMAND
-                "${Python3_EXECUTABLE}"
-                "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_python_security.py"
-                --peer "$<TARGET_FILE:xlink_wire_peer>"
-        )
-    endif()
-endif()
-if(TARGET xlinkd)
-    add_test(
-        NAME integration.ipc-udp
-        COMMAND
-            "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_daemon.py"
-            "$<TARGET_FILE:xlinkd>"
-    )
-endif()
-add_test(
-    NAME integration.ecosystem
-    COMMAND
-        "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_ecosystem.py" --peer
-        "$<TARGET_FILE:xlink_wire_peer>" --cc "${CMAKE_C_COMPILER}"
-)
-get_property(cases DIRECTORY PROPERTY TESTS)
-set_tests_properties(${cases} PROPERTIES TIMEOUT 90)
-
 option(
     XLINK_TEST_GTEST
-    "Also exercise deployments through the independent C++ consumer"
-    ON
+    "Run the independent C++17 Canonical codec contract"
+    OFF
 )
 if(XLINK_TEST_GTEST)
+    if(NOT TARGET xlink::codec)
+        message(FATAL_ERROR "The C++ codec contract requires XLINK_BUILD_CODEC")
+    endif()
     enable_language(CXX)
     file(READ "${PROJECT_SOURCE_DIR}/dependencies/googletest.lock.json" lock)
     string(JSON version GET "${lock}" package_version)
@@ -281,16 +133,49 @@ if(XLINK_TEST_GTEST)
         )
         FetchContent_MakeAvailable(googletest)
     endif()
-    add_executable(xlink_contracts behavior/test_contracts.cpp)
-    target_compile_features(xlink_contracts PRIVATE cxx_std_17)
+    add_executable(xlink_cpp_contracts contract/test_codec.cpp)
+    target_compile_features(xlink_cpp_contracts PRIVATE cxx_std_17)
+    set_target_properties(xlink_cpp_contracts PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(
-        xlink_contracts
-        PRIVATE GTest::gtest_main xlink::xlink
+        xlink_cpp_contracts
+        PRIVATE GTest::gtest_main xlink::codec
     )
-    include(GoogleTest)
-    gtest_discover_tests(
-        xlink_contracts
-        TEST_PREFIX "deployment."
-        PROPERTIES TIMEOUT 30
-    )
+    add_test(NAME contract.cpp-codec COMMAND xlink_cpp_contracts)
 endif()
+
+option(
+    XLINK_BUILD_FUZZER
+    "Instrument the production codecs with Clang libFuzzer"
+    OFF
+)
+if(XLINK_BUILD_FUZZER)
+    if(NOT TARGET xlink::codec OR NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+        message(
+            FATAL_ERROR
+            "The codec fuzzer requires XLINK_BUILD_CODEC and Clang libFuzzer"
+        )
+    endif()
+    # Instrument the actual translation units. Other SDK consumers keep their
+    # normal ABI and link flags when building the optional fuzz target.
+    get_target_property(codec_sources xlink_codec SOURCES)
+    list(TRANSFORM codec_sources PREPEND "${PROJECT_SOURCE_DIR}/")
+    add_executable(xlink_fuzz fuzz/codec_fuzz.c ${codec_sources})
+    target_include_directories(
+        xlink_fuzz
+        PRIVATE "${PROJECT_SOURCE_DIR}/include"
+    )
+    target_compile_features(xlink_fuzz PRIVATE c_std_11)
+    set_target_properties(
+        xlink_fuzz
+        PROPERTIES C_STANDARD_REQUIRED YES C_EXTENSIONS OFF
+    )
+    target_compile_options(
+        xlink_fuzz
+        PRIVATE
+            -fno-omit-frame-pointer
+            -fsanitize=fuzzer-no-link,address,undefined
+    )
+    target_link_options(xlink_fuzz PRIVATE -fsanitize=fuzzer,address,undefined)
+endif()
+get_property(cases DIRECTORY PROPERTY TESTS)
+set_tests_properties(${cases} PROPERTIES TIMEOUT 90)

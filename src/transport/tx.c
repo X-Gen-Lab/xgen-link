@@ -2,13 +2,13 @@
  * \file            tx.c
  * \brief           Bounded per-interface admission, arbitration and drain
  * \author          X-Gen Lab
- * \version         1.0.0
+ * \version         2.0.0
  * \date            2026-12-03
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/transport_tx.h>
+#include <xlink/transport/tx.h>
 
-#include "frame_internal.h"
+#include "../bindings/can/frame_internal.h"
 
 #include <string.h>
 

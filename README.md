@@ -1,33 +1,55 @@
 # XGen Link
 
-XGen Link provides C11 communication libraries for mixed embedded systems. Its Wire v1 runtime connects network nodes through 16-bit service ports. Nodes on one MCU share interfaces, queues and routes while owning their own sessions and reliable transactions.
+XGen Link is a C11 SDK for communication between embedded nodes. Nodes on one chip share a runtime and exchange bounded, caller-owned records. On a CAN link, the sender can switch channels at each frame boundary. Applications choose the capabilities and storage they need at build time.
 
-**[中文开发手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English developer handbook](https://x-gen-lab.github.io/xgen-link/en/)**
+[中文开发手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English handbook](https://x-gen-lab.github.io/xgen-link/en/)
 
-XLink Next provides local and single-hop delivery. Link `xlink::kernel` for heap-free delivery within one execution domain. Link `xlink::transport` for single-hop Classic CAN and CAN FD. The M3 guide follows a control sample through competing frames and calculates whether a separate Compact flow can meet its 5 ms adoption deadline. [M3 单跳传输](docs/specification/m3-transport.md) · [M3 single-hop transport](docs/specification/en/m3-transport.md) · [M2 本地内核](docs/specification/m2-kernel.md) · [M2 local kernel](docs/specification/en/m2-kernel.md) · [Architecture](docs/specification/en/README.md)
+## Run two local nodes
 
-## Build and run
+A clean checkout needs CMake 3.21 or newer and a C compiler. Enable the examples, build and run the two-node deployment on a host.
 
 ```sh
-cmake --preset host
-cmake --build --preset host --target xlink_network
-./build/host/examples/xlink_network
+cmake -S . -B build/first -DXLINK_BUILD_EXAMPLES=ON
+cmake --build build/first
+./build/first/examples/xlink_kernel_local
 ```
 
-The host example sends one device query across Classic CAN and a COBS serial link. A second query travels between two nodes on the destination runtime. The expected output is `remote=1 local=1 CAN frames=19 serial packets=2`. The first-run guide explains each count and repeats the experiment with endpoint protection. [Run two RPCs](https://x-gen-lab.github.io/xgen-link/en/quickstart.html)
+The source node publishes a velocity sample and immediately reuses its input. A later runtime step delivers the copy to the destination. The example prints the following values.
 
-For Wire v1 firmware select `-DXLINK_PROFILE=tiny`, `standard`, `advanced` or `full` when building the library. The producer controls feature selection. A standalone application can install the resulting SDK and link it by name.
+```text
+flow=70001 sequence=16909060 linear=-123 mm/s angular=45 mrad/s
+```
+
+Run `./build/first/examples/xlink_transport_schedule` to see a control sample take the next Classic CAN frame while a background record is still in progress. The guide gives the frame sequence and the assumptions behind its timing. [Single-hop transport](docs/specification/en/m3-transport.md)
+
+## Consume the installed SDK
+
+```sh
+cmake --install build/first --prefix "$PWD/build/sdk"
+```
+
+Point the application's `CMAKE_PREFIX_PATH` at that directory and select its components. A codec consumer can encode a Canonical record or borrow a Compact payload without importing runtime state.
 
 ```cmake
-find_package(XLink 1 CONFIG REQUIRED COMPONENTS reliable rpc)
-target_link_libraries(device PRIVATE xlink::xlink)
+find_package(XLink 2 CONFIG REQUIRED COMPONENTS codec)
+target_link_libraries(device PRIVATE xlink::codec)
 ```
 
-## Integration and reference
+| SDK component | Responsibility |
+| --- | --- |
+| `xlink::kernel` | Local nodes, endpoint dispatch, generation checks and static storage |
+| `xlink::codec` | Canonical A and Compact bytes, integrity and borrowed decode views |
+| `xlink::transport` | Raw CAN frames, bounded TX/RX and scheduling budgets |
+| `xlink::endpoint` | Authorized runtime-to-CAN delivery and the fixed Compact publisher |
+| `xlink::socketcan_transport` | Nonblocking Linux CAN_RAW descriptor access |
 
-- Run the same two RPCs through Linux SocketCAN and a raw PTY. Drop the primary link in the deterministic deployment to compare single-route recovery with a serial backup. [Reference deployment](https://x-gen-lab.github.io/xgen-link/en/deployment.html#reference-deployment)
-- Bring up a UART port, select a profile and establish driver buffer ownership. [MCU porting guide](https://x-gen-lab.github.io/xgen-link/en/porting.html)
-- Decode a Wire v1 packet against a tested byte vector and look up C signatures, lifetimes and error returns. [Wire v1](https://x-gen-lab.github.io/xgen-link/en/wire.html) · [C API](https://x-gen-lab.github.io/xgen-link/en/api.html)
-- Compare measured resources for a 512-byte telemetry device and a reliable RPC endpoint, or reproduce a signed OTA recovery. [Resource measurements](https://x-gen-lab.github.io/xgen-link/en/qualification.html) · [OTA guide](https://x-gen-lab.github.io/xgen-link/en/ota.html)
+Public headers follow these responsibilities under `include/xlink/`. The architecture chapter maps them to their implementation directories. [Source map](docs/specification/en/002-architecture.md) · [C API](https://x-gen-lab.github.io/xgen-link/en/api.html)
 
-The portable library uses caller-owned workspaces. Products supply monotonic time, IRQ/DMA handling, key provisioning and durable storage. Build and validate contributions using the repository's locked tools. [Contributing](CONTRIBUTING.md)
+## Deployment and qualification
+
+- Run the same two-node ownership contract on FreeRTOS or Zephyr. The OS posts copied events and one task owns the protocol state. [FreeRTOS](examples/multi_node/freertos/) · [Zephyr](examples/multi_node/zephyr/)
+- Use the installed Compact codec from an allocation-free Rust application. [Rust binding](bindings/rust/)
+- Compare firmware Flash, static SRAM and observed stack on AVR and Cortex-M0, and distinguish simulator results from product timing. [Local runtime](docs/specification/en/m2-kernel.md) · [CAN qualification](docs/specification/en/m3-transport.md)
+- See the implementation boundary through M3 and the delivery, networking and system capabilities planned in M4–M8. [Milestones](docs/specification/en/README.md) · [Build and test](CONTRIBUTING.md)
+
+SDK 2 keeps the M1 record bytes. The previous Wire v1 product, its tools and handbook are available at their last integrated revision. [Historical source](https://github.com/X-Gen-Lab/xgen-link/tree/60d20e55f128695ca25a5b47bcb42e168e936283)

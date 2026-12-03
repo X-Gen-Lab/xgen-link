@@ -10,6 +10,10 @@ M1 verified the extended 29-bit CAN identifier, 32-bit SAMPLE sequence and a one
 
 ## Reconstructing a sample from eight data bytes
 
+The standalone `xlink::codec` component reads and writes the eight-byte data area. Its inputs are a u32 sequence and four payload bytes already encoded by the schema. The decoded view borrows the input. The product's static binding supplies the source, destination, schema and both generations. To transmit on a trusted link, the fixed CAN publisher in `xlink::endpoint` checks the binding before offering a frame to the driver. [Compact interface](../../../include/xlink/codec/compact.h) · [Fixed CAN publisher](../../../include/xlink/bindings/can/publisher.h)
+
+The `no_std` Rust binding calls the same C codec. The decoded payload borrows the input slice, and its Rust lifetime is tied to that slice. [Rust binding and interoperability tests](../../../bindings/rust)
+
 | Location | Encoding and units |
 | --- | --- |
 | Extended CAN ID bits 28..26 | Three-bit static arbitration priority, zero highest, selected by the admitted flow configuration |

@@ -1,6 +1,6 @@
 {
   "arch": "arm",
-  "source_sha256": "c64168776585391a4d719abf07259a75454963464e97d5fc3b0fc06cba3efeea",
+  "source_sha256": "b4a9304df0fd2f49cb9d1a254baecbbc67dfd098c19eb9e63e9d76aa5364d051",
   "classic": {
     "mcu": "cortex-m0",
     "toolchain": {
@@ -163,6 +163,8 @@
     },
     "optimization": "-Os -DNDEBUG -fno-lto",
     "linked_api": [
+      "xlink_canonical_size",
+      "xlink_compact_decode",
       "xlink_kernel_bind",
       "xlink_kernel_deinit",
       "xlink_kernel_describe",
@@ -189,10 +191,10 @@
       "payload_bytes": 4,
       "record_bytes": 8
     },
-    "text": 8780,
+    "text": 8872,
     "data": 128,
     "bss": 44,
-    "flash_span": 8908,
+    "flash_span": 9000,
     "static_span": 172,
     "sram_symbols": {
       "s_adopted": 1,
@@ -207,11 +209,11 @@
       "anonymous_data_padding_and_gaps": 3
     },
     "stack_top": 536887296,
-    "lowest_sp": 536886816,
-    "stack_bytes": 480,
-    "instructions_reset_to_exit_trap": 7009,
-    "remaining_sram": 15732,
-    "after_128_byte_application": 15604,
-    "after_6144_byte_application_and_3072_byte_margin": 6516
+    "lowest_sp": 536886800,
+    "stack_bytes": 496,
+    "instructions_reset_to_exit_trap": 7022,
+    "remaining_sram": 15716,
+    "after_128_byte_application": 15588,
+    "after_6144_byte_application_and_3072_byte_margin": 6500
   }
 }

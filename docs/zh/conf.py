@@ -8,8 +8,6 @@ from docutils import nodes
 
 project = "XGen Link"
 author = "X-Gen Lab"
-release = "1.0.0"
-version = release
 extensions = ["myst_parser", "breathe"]
 source_suffix = {".md": "markdown"}
 root_doc = "index"
@@ -29,10 +27,9 @@ breathe_projects = {
 }
 breathe_domain_by_extension = {"h": "c"}
 breathe_show_include = False
-# These C library/POSIX names and forward declarations belong outside the SDK index.
+# Standard C typedefs come from the target compiler.
 nitpick_ignore = [("c:identifier", name) for name in (
-    "size_t", "int32_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "uintptr_t", "sockaddr", "socklen_t",
-    "xlink_runtime", "xlink_messenger", "xlink_topology",
+    "size_t", "int32_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "uintptr_t",
 )]
 
 
