@@ -1,5 +1,7 @@
 # 008 · Compact 静态通道与 Local 投递
 
+M1 已复核 29 位 CAN 标识符、32 位 SAMPLE 序号和单槽本地 COPY。成本、前提与跨表示互操作数据见 [M1 实验结果](m1-results.md)。
+
 [English](en/008-compact-encoding.md)
 
 **M0 合同。** 发送方从 Flow 的端点、Schema、消息语义、授权、时间和资源合同选择表示。接收方须从记录和已经接纳的上下文唯一恢复这些语义。部署拒绝有歧义的映射、超出 MTU 的记录以及无法兑现的能力。[对象模型](003-object-model.md) · [流量准入](010-qos.md)

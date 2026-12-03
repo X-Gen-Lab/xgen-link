@@ -1,0 +1,84 @@
+{
+  "rfc8439_section_2_8_2": {
+    "key": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+    "nonce": "070000004041424344454647",
+    "aad": "50515253c0c1c2c3c4c5c6c7",
+    "text": "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.",
+    "ciphertext": "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116",
+    "tag": "1ae10b594f09e26a7e902ecbd0600691"
+  },
+  "associations": {
+    "hop_first": {"scope": 209, "id": 17, "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", "prefix": 286331153},
+    "hop_second": {"scope": 209, "id": 18, "key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f", "prefix": 572662306},
+    "end": {"scope": 210, "id": 19, "key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f", "prefix": 858993459}
+  },
+  "expected_records": {
+    "clear": "01a10001260400010102014000410001008114070000000000000009000000000000000403020185ff2d0081aa86f30a0ae322",
+    "hop": "01d1110000000a00000000000000a100012604000101020140004100010081140700000000000000090000000000000004030201f6d8368bd89e2bc0b8266979dc093446fcd5df5bc670d7813f2f6475",
+    "end": "01d2130000000a00000000000000a100012604000101020140004100010081140700000000000000090000000000000004030201c4fbd5bd0bc1a8961d8d50fc347b12ad6e7e85d937ab653286c6b823",
+    "timed_end": "01d2130000000b00000000000000a100013404000101020140004100010081140700000000000000090000000000000004030201050c07000000204e00000000000066b4e990fe43f7f6c0ec2d178a81e8beb6a7173b3179d7f7d514781e",
+    "end_forwarded": "00d2130000000a00000000000000a100012604000101020140004100010081140700000000000000090000000000000004030201c4fbd5bd0bc1a8961d8d50fc347b12ad6e7e85d937ab6532bef8304e",
+    "hop_resealed": "00d1120000000000000000000000a100012604000101020140004100010081140700000000000000090000000000000004030201ea69b8fe5cc2326a66c15833caf7db6a52ceaadf7ea363c69e5a8f74"
+  },
+  "record_budget": {
+    "clear": [51, 77, 81],
+    "hop": [80, 48, 52],
+    "end": [80, 48, 52]
+  },
+  "lease_workload": [
+    {"lease": 1, "operations": 100, "writes": 100, "persisted_limit": 100},
+    {"lease": 8, "operations": 100, "writes": 13, "persisted_limit": 104},
+    {"lease": 64, "operations": 100, "writes": 2, "persisted_limit": 128},
+    {"lease": 256, "operations": 100, "writes": 1, "persisted_limit": 256}
+  ],
+  "exchange": {
+    "stamps": [10000, 12800, 12820, 11020],
+    "epoch": 7,
+    "pair_error": 0,
+    "relative_ppm": 0,
+    "forward": [700, 900],
+    "reverse": [100, 300],
+    "valid_us": 100000
+  },
+  "clock_cases": [
+    {"name": "RTT only, fresh physical sample cannot be certified", "mode": "rtt", "interval": [1800, 2800], "sample": 20000, "now": 26850, "expect": [4050, 5050, false]},
+    {"name": "directional bound certifies the same sample", "mode": "directed", "interval": [1900, 2100], "sample": 20000, "now": 26850, "expect": [4750, 4950, true]},
+    {"name": "asymmetry makes a midpoint falsely fresh", "mode": "rtt", "sample": 20000, "now": 27100, "expect": [4300, 5300, false]},
+    {"name": "endpoint rejects true age of 5100", "mode": "directed", "sample": 20000, "now": 27100, "expect": [5000, 5200, false]},
+    {"name": "one microsecond of slack", "mode": "directed", "sample": 20000, "now": 26899, "expect": [4799, 4999, true]},
+    {"name": "equal to deadline", "mode": "directed", "sample": 20000, "now": 26900, "expect": [4800, 5000, false]},
+    {"name": "reading errors consume remaining slack", "mode": "directed", "sample": 20000, "now": 26850, "reading_error": 50, "expect": [4700, 5000, false]},
+    {"name": "pair precision enlarges the calibration interval", "mode": "directed", "exchange": {"pair_error": 5}, "interval": [1895, 2105], "sample": 20000, "now": 26850, "expect": [4745, 4955, true]},
+    {"name": "bounded holdover including drift", "mode": "directed", "exchange": {"relative_ppm": 100}, "sample": 20000, "now": 26850, "quality": "holdover", "hold_us": 14031, "expect": [4748, 4952, true]},
+    {"name": "drift can consume the last microsecond", "mode": "directed", "exchange": {"relative_ppm": 100}, "sample": 20000, "now": 26899, "expect": [4797, 5001, false]},
+    {"name": "holdover horizon equality", "mode": "directed", "sample": 20000, "now": 26850, "quality": "holdover", "hold_us": 14030, "expect": "no_evidence"},
+    {"name": "lock loss lacks a horizon", "mode": "directed", "sample": 20000, "now": 26850, "quality": "holdover", "expect": "no_evidence"},
+    {"name": "holdover has no relative drift bound", "mode": "directed", "exchange": {"relative_ppm": null}, "sample": 20000, "now": 26850, "quality": "holdover", "hold_us": 20000, "expect": "no_evidence"},
+    {"name": "clock epoch changed", "mode": "directed", "sample": 20000, "now": 26850, "epoch": 8, "expect": "no_evidence"},
+    {"name": "new source sample predates calibration", "mode": "directed", "sample": 10000, "now": 26850, "expect": "no_evidence"},
+    {"name": "target source-age upper is negative", "mode": "directed", "sample": 20000, "now": 21850, "expect": "no_evidence"},
+    {"name": "causal interval crosses zero", "mode": "directed", "sample": 20000, "now": 21970, "expect": [0, 70, true]},
+    {"name": "inconsistent directional contract", "mode": "directed", "exchange": {"reverse": [500, 600]}, "sample": 20000, "now": 26850, "expect": "no_evidence"},
+    {"name": "no directed limit", "mode": "directed", "exchange": {"forward": null}, "sample": 20000, "now": 26850, "expect": "no_evidence"},
+    {"name": "missing directional bounds still allow RTT evidence", "mode": "rtt", "exchange": {"forward": null, "reverse": null}, "sample": 20000, "now": 26850, "expect": [4050, 5050, false]},
+    {"name": "expired calibration", "mode": "directed", "sample": 20000, "now": 140000, "expect": "no_evidence"}
+  ],
+  "t2": [
+    [1380, 12000, 13000, 0, 5000, [2380, true]],
+    [null, 12000, 13000, 0, 5000, "no_evidence"],
+    [1380, 12000, 15619, 0, 5000, [4999, true]],
+    [1380, 12000, 15620, 0, 5000, [5000, false]],
+    [1380, 12000, 15619, 1, 5000, [5000, false]],
+    [1380, 12000, 11999, 0, 5000, "no_evidence"],
+    [18446744073709551615, 0, 1, 0, 5000, "no_evidence"]
+  ],
+  "gates": [
+    {"name": "500 us RTT-only reservation", "mode": "rtt", "start": 20000, "width": 500, "check_at": 13000, "frame": 160, "expect": [535, 535, 0, false]},
+    {"name": "500 us directed reservation", "mode": "directed", "start": 20000, "width": 500, "check_at": 13000, "frame": 160, "expect": [135, 135, 230, true]},
+    {"name": "record exactly fills window", "mode": "directed", "start": 20000, "width": 430, "check_at": 13000, "frame": 160, "expect": [135, 135, 160, true]},
+    {"name": "record one microsecond too long", "mode": "directed", "start": 20000, "width": 429, "check_at": 13000, "frame": 160, "expect": [135, 135, 159, false]},
+    {"name": "bounded drift during gate", "mode": "directed", "exchange": {"relative_ppm": 100}, "start": 20000, "width": 500, "check_at": 13000, "frame": 160, "expect": [136, 136, 228, true]},
+    {"name": "holdover fails before end of slot", "mode": "directed", "start": 20000, "width": 500, "check_at": 13000, "frame": 160, "quality": "holdover", "hold_us": 9815, "expect": "no_evidence"},
+    {"name": "missed gate opening", "mode": "directed", "start": 20000, "width": 500, "check_at": 22000, "frame": 160, "expect": "no_evidence"}
+  ]
+}

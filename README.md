@@ -4,7 +4,7 @@ XGen Link is a C11 communication runtime for mixed embedded networks. Applicatio
 
 **[中文开发手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English developer handbook](https://x-gen-lab.github.io/xgen-link/en/)**
 
-XLink Next M0 defines the proposed runtime's behavior and resource contracts. The specification includes reproducible encoding, lifecycle and timing vectors. [中文架构规范](docs/specification/README.md) · [English architecture specification](docs/specification/en/README.md)
+XLink Next defines a shared communication model for local, compact and routed messages. M0 specifies the contracts. M1 compares encodings, transport and transaction behavior, and measures memory on AVR and Cortex-M0. [中文架构规范](docs/specification/README.md) · [English architecture specification](docs/specification/en/README.md) · [M1 研究结果](docs/specification/m1-results.md) · [M1 results](docs/specification/en/m1-results.md)
 
 ## Build and run
 

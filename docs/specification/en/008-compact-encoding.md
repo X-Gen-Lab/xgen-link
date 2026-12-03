@@ -1,5 +1,7 @@
 # 008 · Compact static channels and Local delivery
 
+M1 verified the extended 29-bit CAN identifier, 32-bit SAMPLE sequence and a one-slot local COPY. The [M1 results](m1-results.md) give costs, conditions and cross-representation evidence.
+
 [简体中文](../008-compact-encoding.md)
 
 **M0 contract.** The sender selects a representation from the flow's endpoints, schema, message semantics, authorization, time and resource contracts. The receiver must reconstruct the same semantics uniquely from the record and admitted context. Reject ambiguous mappings, records beyond the MTU and capabilities the deployment cannot provide. [Object model](003-object-model.md) · [Flow admission](010-qos.md)

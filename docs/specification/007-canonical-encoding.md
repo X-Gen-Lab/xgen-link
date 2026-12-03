@@ -1,5 +1,7 @@
 # 007 · Canonical 表示与逐跳信封
 
+M1 已将 A 选为通用实现基线。另一种 12 B 头的帧数、串行入口的超限拒绝位置和目标解码成本见 [M1 实验结果](m1-results.md)。
+
 [English](en/007-canonical-encoding.md)
 
 **M0 合同。** 端点将逻辑 Message 编成不可变 PDU。Router 根据同域目的地址转发，逐跳信息归信封所有。Binding 将整个信封映射到链路记录，必要的分段只在该跳重组。业务 Stream 的偏移和提交进度归端点所有。[寻址](004-addressing.md) · [传输](009-transport.md)
