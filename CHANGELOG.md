@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0
+
+M6 adds bounded clock mapping, source-age evidence, D1/D2 security envelopes, directional nonce and replay state, and authorization snapshots. D2 permits opaque unicast forwarding with the authenticated body intact. The optional Linux security port uses OpenSSL 3 and a file-backed durable counter. [M6 contracts and evidence](docs/specification/en/m6-assurance.md)
+
 ## 2.2.0
 
 M5 adds same-domain static routing with bounded forwarding queues, multicast distribution with duplicate suppression, and authorized RPC proxying across domains. `xlink::network` depends on the codec. `xlink::network_can` connects the router to raw CAN transfer, and `xlink::gateway` runs on the existing Messaging engines. Canonical A adds group SAMPLE and best-effort group EVENT types. [M5 implementation and evidence](docs/specification/en/m5-network.md)

@@ -1,6 +1,6 @@
 # 014 信任边界、安全关联与恢复
 
-产品为每条 Flow 指定可信主体、允许的操作、所需保护和失效策略。M0 冻结关联作用域、重放状态和释放顺序。候选编码、密码套件、标签长度、计数宽度及供应商实现进入 M1 比较，M6 验证完整安全服务。[身份](006-identity.md) · [English](en/014-security-model.md)
+产品为每条 Flow 指定可信主体、允许的操作、所需保护和失效策略。M0 冻结关联作用域、重放状态和释放顺序。M1 比较候选编码、密码套件、标签长度和计数宽度。M6 提供 D1/D2 保护、安全会话、受权快照和可选 Linux 密码与持久化端口。[身份](006-identity.md) · [M6 装配](m6-assurance.md) · [English](en/014-security-model.md)
 
 ## 准入合同
 
@@ -53,4 +53,4 @@
 | 带认证的 Flow 主链断开，唯一备用为静态明文 Compact；期间动态发现报告同名新设备 | 数据面保持拒绝。受信配置更新并重新准入前不切换，也不自动绑新主体。 |
 | 撤销写权限后，读端点仍获授权；一个旧写请求正在排队，硬件作业尚未回调 | 按新策略拒绝尚未交付的写请求，读授权独立有效。旧缓冲在作业最后完成前保持有效。 |
 
-运行 `python3 docs/specification/vectors/check_contracts.py` 复算 SECURITY-LEASE。M6 用实际密码与持久化提供者检查同样的重启和重放边界，M8 在目标板确认保存和排空的硬件保证。[合同向量](vectors/contracts.json)
+运行 `python3 docs/specification/vectors/check_contracts.py` 复算 SECURITY-LEASE。M6 的 Linux 提供者验证应用进程重新打开计数状态后的租约恢复。M8 在目标板确认存储掉电和硬件排空的保证。[合同向量](vectors/contracts.json) · [Linux 验收](m6-assurance.md)

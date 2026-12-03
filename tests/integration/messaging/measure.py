@@ -53,6 +53,7 @@ def configure(build, mcu=None):
     command = ["cmake", "-S", HERE, "-B", build, "-G", "Ninja",
                "-DXLINK_BUILD_MESSAGING=ON", "-DXLINK_BUILD_CODEC=ON", "-DXLINK_BUILD_TRANSPORT=OFF",
                "-DXLINK_BUILD_NETWORK=OFF", "-DXLINK_BUILD_GATEWAY=OFF",
+               "-DXLINK_BUILD_TIME=OFF", "-DXLINK_BUILD_SECURITY=OFF",
                "-DCMAKE_BUILD_TYPE=MinSizeRel", "-DCMAKE_C_FLAGS_MINSIZEREL=" + optimization(mcu)]
     if toolchain:
         command.append(f"-DCMAKE_TOOLCHAIN_FILE={ROOT}/cmake/toolchains/{toolchain}.cmake")

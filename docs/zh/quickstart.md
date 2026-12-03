@@ -58,6 +58,20 @@ domains=1->2 downstream_transactions=1 calls=1 completions=1 result=42
 
 网关示例使用双方的本地复制邮箱。网关在域 1 终止上游请求，在域 2 新建一笔请求。上游丢回复后从自己的历史获得结果，下游事务仍为一笔。[跨域示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/gateway/main.c) · [M5 资源与验收](specification/m5-network.md)
 
+## 采用一条经过认证的样本
+
+在 Linux 上安装 OpenSSL 3 开发头文件，再用独立的示例构建启用安全端口。示例验证受保护的样本，并在采用前执行当前策略。[可信样本与计数恢复](specification/m6-assurance.md)
+
+```sh
+cmake -S . -B build/trusted -DXLINK_BUILD_SECURITY_LINUX=ON -DXLINK_BUILD_EXAMPLES=ON
+cmake --build build/trusted
+./build/trusted/examples/xlink_trusted_sample
+```
+
+```text
+sample adopted=1 replay_rejected=1 expired=1 revoked=1 resumed_counter=8
+```
+
 ## 从独立工程使用安装包
 
 ```sh

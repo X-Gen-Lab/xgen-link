@@ -1,6 +1,6 @@
 # 014 Trust boundaries, security associations and recovery
 
-The product specifies the trusted principals, permitted operations, required protection and failure policy for each flow. M0 fixes the scope of associations, replay state and release ordering. Candidate encodings, suites, tag lengths, counter widths and providers enter M1 evaluation. M6 verifies the complete security service. [Identity](006-identity.md) · [中文](../014-security-model.md)
+The product specifies trusted principals, permitted operations, required protection and failure policy for each Flow. M0 fixes association scope, replay state and release ordering. M1 compares encodings, suites, tag lengths and counter widths. M6 provides D1/D2 protection, security sessions, authorized snapshots and the optional Linux cryptographic and persistence port. [Identity](006-identity.md) · [M6 deployment](m6-assurance.md) · [中文](../014-security-model.md)
 
 ## Admission contract
 
@@ -53,4 +53,4 @@ Deployment caps the number of receive associations `A`, bits per window `W`, con
 | An authenticated flow loses its primary path. The only alternate is trusted cleartext Compact and discovery reports a new device with the same name | The flow remains denied. Route or principal changes require trusted configuration and readmission. |
 | Write access is revoked, read remains authorized, an old write awaits delivery and a hardware operation has yet to complete | Refuse the undelivered write under the current policy. The read permission remains independent. The old buffer stays valid through the job's final access. |
 
-Run `python3 docs/specification/vectors/check_contracts.py` to reproduce SECURITY-LEASE. M6 exercises the same restart and replay boundaries with real crypto and storage providers. M8 verifies persistence and drain guarantees on the target board. [Contract vectors](../vectors/contracts.json)
+Run `python3 docs/specification/vectors/check_contracts.py` to reproduce SECURITY-LEASE. The M6 Linux provider exercises lease recovery when a new process reopens durable counter state. M8 verifies power-loss persistence and drain on the target board. [Contract vectors](../vectors/contracts.json) · [Linux acceptance](m6-assurance.md)

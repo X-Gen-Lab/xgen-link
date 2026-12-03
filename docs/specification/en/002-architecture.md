@@ -55,7 +55,7 @@ A deployment manifest lists nodes, endpoints, interfaces, links and flows. Each 
 
 ## Source modules, dependencies and installed components
 
-SDK 2.2 provides the portable C components and a Linux SocketCAN port. M2–M5 cover local samples, Canonical A and Compact, bounded CAN transfer, reliable events, RPC, streams, static routing, multicast and authorized cross-domain RPC. M6 covers security and management. The current package exposes the following components. [Package selection](../../../cmake/XLinkConfig.cmake.in)
+SDK 2.3 provides portable components, Linux SocketCAN and an optional Linux security port. M2–M5 cover local samples, bounded CAN, reliable delivery and streams, static routing, multicast and authorized cross-domain RPC. M6 supplies clock intervals, D1/D2 protection, policy snapshots and adoption checks. The package exposes the following components. [Package selection](../../../cmake/XLinkConfig.cmake.in)
 
 | Operation | Responsibility and state owner | Source |
 | --- | --- | --- |
@@ -70,6 +70,11 @@ SDK 2.2 provides the portable C components and a Linux SocketCAN port. M2–M5 c
 | Bind router hops to CAN | `xlink::network_can` validates incoming lane mappings and admits copies on the next hop | [CAN routing adapter](../../../src/network/can.c) |
 | Proxy RPC across domains | `xlink::gateway` validates both bindings and authorization and retains bounded transaction associations and reply budgets | [Gateway](../../../src/network/gateway.c) |
 | Exchange CAN frames on Linux | `xlink::socketcan_transport` maps frames to nonblocking CAN_RAW operations. The product owns the descriptor and its shutdown sequence | [Linux port](../../../ports/linux/socketcan.c) |
+| Convert source time and uncertainty | `xlink::time` stores a clock map and computes T1–T4 evidence | [Clock interface](../../../include/xlink/time/clock.h) |
+| Seal a record and verify a protected direction | `xlink::security` owns leases and replay state and calls cryptographic and trusted recovery providers | [Association interface](../../../include/xlink/security/session.h) |
+| Publish a validated snapshot | `xlink::management` validates versions and leases and keeps discovery candidates in a separate table | [Snapshot interface](../../../include/xlink/management/snapshot.h) |
+| Adopt a protected record under current policy | `xlink::assurance` combines authenticated identity, age and authorization, with a single-slot queue and checks before the callback | [Admission and adoption](../../../include/xlink/security/assurance.h) |
+| Seal and recover counters on Linux | Optional `xlink::security_linux` provides OpenSSL 3 and a durable file counter store | [Provider interface](../../../include/xlink/ports/linux/security.h) |
 
 An installed application can import `kernel`, `codec` or `transport` independently. The `endpoint` component links all three. The Linux `socketcan_transport` component links only `transport`. A fresh build with `-DXLINK_BUILD_TRANSPORT=ON -DXLINK_BUILD_CODEC=OFF` packages the kernel, raw transport and any available system port. CI relocates the installation and requests each component in separate C and C++ applications. It checks the imported targets and runs each consumer. [Install acceptance](../../../tests/integration/install.cmake) · [Component isolation checks](../../../tests/integration/consumer/CMakeLists.txt)
 
@@ -79,4 +84,4 @@ Section 48 of the original design groups source by responsibility. Section 49 de
 
 A same-chip producer can include `<xlink/runtime/kernel.h>` and link `xlink::kernel`. An offline tool reading a reassembled Canonical CAN record can link just `xlink::codec`. A runtime admitting traffic for a remote node also looks up the flow, checks generations and schedules the eventual callback. [Local example](../../../examples/multi_node/main.c) · [Standalone codec contracts](../../../tests/contract/test_codec.c) · [Endpoint integration](../../../tests/integration/test_transport_endpoint.py)
 
-The M4 messaging layer owns acknowledgement, retries, transaction history and stream credit. `messaging` links the codec. `messaging_can` links messaging and raw transport. M5 `network` depends on Codec. `network_can` combines Network and raw Transport, and `gateway` depends on Messaging. [Routing and proxies](m5-network.md) M6 covers time, security and management, and M7 qualifies heterogeneous deployments. M8 qualifies hardware last access, control deadlines and the margin under nested interrupts on a product board. [Milestones and acceptance](README.md) · [Message contracts](005-message-semantics.md) · [Single-hop acceptance](m3-transport.md) · [Lifecycle](015-lifecycle.md)
+`messaging` links the codec. `messaging_can` links messaging and raw transport. `network` depends on Codec. `network_can` combines Network and raw Transport, and `gateway` depends on Messaging. M6 `management` depends on Time, `security` depends on Codec, and `assurance` combines Security and Management. M7 qualifies heterogeneous deployments. M8 qualifies hardware last access, control deadlines and nested interrupt margins on a product board. [M5 routing](m5-network.md) · [M6 admission](m6-assurance.md) · [Milestones and acceptance](README.md)

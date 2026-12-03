@@ -2,7 +2,7 @@
 
 默认 C11 SDK 可在同芯片的两个节点间投递样本，也可经 Classic CAN 或 CAN FD 发送一条单跳记录。本地内核、编解码器、传输库可独立使用。需要把远端记录交给本地 Flow 时，应用链接端点组件。Linux 的 SocketCAN 端口只依赖传输库。[源码模块和依赖](002-architecture.md) · [本地示例与资源](m2-kernel.md) · [CAN 单跳与实时预算](m3-transport.md) · [English](en/README.md)
 
-M0 的 15 章规范与 16 项 ADR 定义系统合同。M1 比较编码、内存占用和调度参数，M2 与 M3 的生产实现使用选定的 Canonical A、Compact 和本地表示。M4 增加本地邮箱和受信 CAN 上的可靠事件、RPC 和有界 Stream。M5 增加静态单播、组播及按权限终止和转发的 RPC 网关。[M1 实验结果](m1-results.md) · [M4 可靠投递](m4-delivery.md) · [M5 路由与网关](m5-network.md) · [架构决策记录](../adr/README.md)
+M0 的 15 章规范与 16 项 ADR 定义系统合同。M1 比较编码、资源和调度参数。M2 与 M3 使用选定的 Canonical A、Compact 和本地表示。M4 增加可靠事件、RPC 和有界 Stream。M5 增加静态单播、组播和受权 RPC 网关。M6 增加可信时间、安全关联和配置快照。[M1 实验](m1-results.md) · [M4 可靠投递](m4-delivery.md) · [M5 路由](m5-network.md) · [M6 可信接纳](m6-assurance.md) · [架构决策](../adr/README.md)
 
 Wire v1 的帧、API、历史工具和部署数据保存在固定的 Git 版本。复现原始比较使用 PR #8，复现目录切换前的双栈交付使用 M3 合并提交。[PR #8 比较基线](https://github.com/X-Gen-Lab/xgen-link/tree/4e8576f467bdc73e6e266ad009e8689cc4cbcac7) · [M3 历史快照](https://github.com/X-Gen-Lab/xgen-link/tree/60d20e55f128695ca25a5b47bcb42e168e936283)
 
@@ -66,4 +66,4 @@ python3 docs/specification/vectors/check.py
 | 安全表示与计数恢复 | 同业务的明文受信、逐跳保护与端到端保护，重启及计数租约 | 高安全 Flow 始终满足原合同，报告载荷余量、密码状态、持久写频率与恢复行为 |
 | 时间映射 | 已知/未知驻留、时钟误差增长、失锁、非对称链路 | 上界能排除超龄采用。缺失证据时给出拒绝；物理时钟和总线误差在 M8 实测 |
 
-M0 提供规范、ADR、固定语料和一致性检查。M1 提供候选对比、独立编解码与资源和帧数数据。M2 交付无堆本地内核，M3 交付单跳传输及预算分析。M4 交付端到端确认、结果重放和停等流。M5 交付静态路由、组播及受权跨域代理。后续依次验收 M6 时间/安全/管理、M7 异构部署、M8 产品台架。产品尚无可用台架，物理链路时延、实时最坏上界、DMA 排空及断电后的持久性保持待测。
+M0 提供规范和固定语料。M1 提供候选对比、独立编解码及资源数据。M2 交付无堆本地内核，M3 交付单跳传输及预算，M4 交付可靠传输。M5 交付静态路由、组播与受权代理。M6 交付可信时间、安全、管理快照和 Linux 恢复。M7 验收异构部署，M8 在产品台架检查物理时延、最坏实时上界、DMA 排空及断电持久性。产品台架仍待提供。[M6 交付](m6-assurance.md)

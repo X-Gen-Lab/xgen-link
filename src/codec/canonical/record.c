@@ -10,12 +10,13 @@
 
 #include "../bytes.h"
 #include "../crc32c.h"
+#include "record_internal.h"
 #include <stdbool.h>
 #include <string.h>
 
 enum {
-    BASE = 16,
-    CRC_BYTES = 4,
+    BASE = XLINK_CANONICAL_BASE_HEADER,
+    CRC_BYTES = XLINK_CANONICAL_CRC_BYTES,
     HOP_BYTES = 5,
     SAMPLE = 0x81,
     MESSAGE = 0x82,
@@ -430,14 +431,33 @@ xlink_status_t xlink_canonical_inspect(const uint8_t* wire, size_t size,
         return status;
     }
     const uint8_t* p = wire + 1;
+    status = xlink_canonical_header_inspect(p, p[3], out);
+    if (status == XLINK_OK) {
+        out->size = size;
+        out->remaining_hops = wire[0];
+    }
+    return status;
+}
+
+xlink_status_t xlink_canonical_header_inspect(const uint8_t* p,
+                                              size_t header_size,
+                                              xlink_canonical_hop_t* out) {
+    if (header_size < BASE || header_size != p[3]) {
+        return XLINK_CORRUPT;
+    }
+    if (p[1] || !address_valid(p[2], xlink_get16(p + 14), xlink_get16(p + 6),
+                               xlink_get16(p + 8), xlink_get16(p + 10),
+                               xlink_get16(p + 12))) {
+        return XLINK_DENIED;
+    }
     uint8_t kind = p[0];
     geometry_t g = geometry(kind);
     if (!g.header_size) {
         return XLINK_DENIED;
     }
     entries_t e = {0};
-    status = read_entries(p + BASE, (size_t)(p[3] - BASE), g.required_entries,
-                          true, &e);
+    xlink_status_t status = read_entries(p + BASE, header_size - BASE,
+                                         g.required_entries, true, &e);
     if (status != XLINK_OK) {
         return status;
     }
@@ -451,7 +471,6 @@ xlink_status_t xlink_canonical_inspect(const uint8_t* wire, size_t size,
         .source_generation = source,
         .target_generation = target,
         .serial = sample ? xlink_get32(e.identity + 16) : get64(e.identity + 8),
-        .size = size,
         .domain = xlink_get16(p + 14),
         .source = xlink_get16(p + 6),
         .destination = xlink_get16(p + 8),
@@ -459,7 +478,6 @@ xlink_status_t xlink_canonical_inspect(const uint8_t* wire, size_t size,
         .destination_endpoint = xlink_get16(p + 12),
         .kind = kind,
         .traffic_class = p[2],
-        .remaining_hops = wire[0],
     };
     return XLINK_OK;
 }

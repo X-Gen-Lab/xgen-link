@@ -41,6 +41,32 @@ if(
 )
     list(APPEND _xlink_requested codec)
 endif()
+if(
+    "security_linux" IN_LIST _xlink_requested
+    AND "security_linux" IN_LIST XLink_CAPABILITIES
+)
+    include(CMakeFindDependencyMacro)
+    find_dependency(OpenSSL 3.0 COMPONENTS Crypto)
+    list(APPEND _xlink_requested security)
+endif()
+if(
+    "assurance" IN_LIST _xlink_requested
+    AND "assurance" IN_LIST XLink_CAPABILITIES
+)
+    list(APPEND _xlink_requested security management)
+endif()
+if(
+    "management" IN_LIST _xlink_requested
+    AND "management" IN_LIST XLink_CAPABILITIES
+)
+    list(APPEND _xlink_requested time)
+endif()
+if(
+    "security" IN_LIST _xlink_requested
+    AND "security" IN_LIST XLink_CAPABILITIES
+)
+    list(APPEND _xlink_requested codec)
+endif()
 # The producer records components in dependency order. A codec-only consumer
 # therefore imports its pure byte operations without pulling in the runtime.
 foreach(_xlink_component IN LISTS XLink_CAPABILITIES)

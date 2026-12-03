@@ -10,6 +10,39 @@ xlink_contract(kernel kernel)
 if(TARGET xlink::codec)
     xlink_contract(codec codec)
 endif()
+if(TARGET xlink::codec)
+    xlink_contract(protected_codec codec)
+endif()
+if(TARGET xlink::time)
+    xlink_contract(clock time)
+endif()
+if(TARGET xlink::security)
+    xlink_contract(security security)
+endif()
+if(TARGET xlink::management)
+    xlink_contract(snapshot management)
+endif()
+if(TARGET xlink::assurance)
+    add_test(
+        NAME integration.assurance-resources
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/assurance/measure.py"
+    )
+endif()
+if(TARGET xlink::security_linux)
+    xlink_contract(security_linux security_linux)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_definitions(
+            test_security_linux
+            PRIVATE XLINK_TEST_WRAP_FSYNC=1
+        )
+        target_link_options(test_security_linux PRIVATE "LINKER:--wrap=fsync")
+    endif()
+endif()
+if(TARGET xlink_trusted_sample)
+    add_test(NAME integration.trusted-sample COMMAND xlink_trusted_sample)
+endif()
 add_executable(xlink_kernel_vectors integration/kernel_vectors.c)
 target_link_libraries(xlink_kernel_vectors PRIVATE xlink::kernel)
 add_test(
@@ -75,6 +108,9 @@ if(TARGET xlink::messaging_can)
 endif()
 if(TARGET xlink::network)
     xlink_contract(router network)
+    if(TARGET xlink::security)
+        xlink_contract(protected_router network)
+    endif()
     add_test(
         NAME integration.network-resources
         COMMAND
@@ -156,6 +192,11 @@ add_test(
         "-DSTATIC_PREFIX=${CMAKE_STATIC_LIBRARY_PREFIX}"
         "-DSTATIC_SUFFIX=${CMAKE_STATIC_LIBRARY_SUFFIX}"
         "-DWITH_CODEC=$<TARGET_EXISTS:xlink_codec>"
+        "-DWITH_TIME=$<TARGET_EXISTS:xlink_time>"
+        "-DWITH_SECURITY=$<TARGET_EXISTS:xlink_security>"
+        "-DWITH_MANAGEMENT=$<TARGET_EXISTS:xlink_management>"
+        "-DWITH_ASSURANCE=$<TARGET_EXISTS:xlink_assurance>"
+        "-DWITH_SECURITY_LINUX=$<TARGET_EXISTS:xlink_security_linux>"
         "-DWITH_NETWORK=$<TARGET_EXISTS:xlink_network>"
         "-DWITH_NETWORK_CAN=$<TARGET_EXISTS:xlink_network_can>"
         "-DWITH_GATEWAY=$<TARGET_EXISTS:xlink_gateway>"

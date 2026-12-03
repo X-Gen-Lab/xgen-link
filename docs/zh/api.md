@@ -1,6 +1,6 @@
 # C SDK 接口参考
 
-这里的类型、返回值和缓冲区约束取自默认 Linux 安装包的公开 C 头文件。独立工程通过 `find_package(XLink 2 CONFIG REQUIRED COMPONENTS …)` 选择组件。Linux SocketCAN 端口单独链接。
+这里的类型、返回值和缓冲区约束取自 Linux 安装包的公开 C 头文件，构建文档时启用可选 Linux 安全端口。独立工程通过 `find_package(XLink 2 CONFIG REQUIRED COMPONENTS …)` 选择组件。
 
 (api-base)=
 
@@ -33,6 +33,9 @@
 ```
 
 ```{public-header} codec/compact.h
+```
+
+```{public-header} codec/protected.h
 ```
 
 (api-transport)=
@@ -123,4 +126,49 @@
 链接 `xlink::socketcan_transport`，包含 `<xlink/ports/linux/socketcan.h>`。非阻塞读写使用调用方已打开的文件描述符。[端口装配与验证](porting.md)
 
 ```{public-header} ports/linux/socketcan.h
+```
+
+(api-time)=
+
+## 可信时间与窗口计算
+
+链接 `xlink::time`。调用方提供可信观测和时钟代次，模块计算偏移区间、年龄上界与保守预约。[时间证据](specification/013-time-model.md)
+
+```{public-header} time/clock.h
+```
+
+(api-security)=
+
+## 安全关联与重放检查
+
+链接 `xlink::security`。每个方向绑定实际密钥的 nonce 域和活动代次。密码及持久化提供者兑现各自同步调用与最后访问合同。[信任模型](specification/014-security-model.md)
+
+```{public-header} security/session.h
+```
+
+(api-management)=
+
+## 授权快照与发现候选
+
+链接 `xlink::management`。已安装的版本接受完整授权查询。发现观测只写入容量有限的独立候选表。[快照发布](specification/m6-assurance.md)
+
+```{public-header} management/snapshot.h
+```
+
+(api-assurance)=
+
+## 认证接纳与采用复核
+
+链接 `xlink::assurance`。接收方结合安全关联、时钟观测与当前策略检查应用队列的接纳及采用。[可信样本](specification/m6-assurance.md)
+
+```{public-header} security/assurance.h
+```
+
+(api-security-linux)=
+
+## Linux 密码和持久计数
+
+启用 `XLINK_BUILD_SECURITY_LINUX` 并链接 `xlink::security_linux`。端口通过 OpenSSL 3 进行 ChaCha20-Poly1305 运算，向已打开的私有目录提交计数上界。[Linux 恢复](specification/m6-assurance.md)
+
+```{public-header} ports/linux/security.h
 ```

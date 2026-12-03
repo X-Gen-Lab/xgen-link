@@ -26,6 +26,8 @@ Run `./build/first/examples/xlink_messaging_demo` to drop the first RPC reply an
 
 Run `./build/first/examples/xlink_routed_rpc` to follow an RPC from Classic CAN across two routers and two CAN FD hops. Run `./build/first/examples/xlink_gateway_rpc` to follow two linked RPCs across a domain boundary. [Routing and gateways](docs/specification/en/m5-network.md)
 
+On Linux with OpenSSL 3 development headers, enable `-DXLINK_BUILD_SECURITY_LINUX=ON` in a fresh example build and run `xlink_trusted_sample`. It exercises authenticated source time, a protected route and a policy update. [Trusted sample and recovery](docs/specification/en/m6-assurance.md)
+
 ## Consume the installed SDK
 
 ```sh
@@ -51,6 +53,11 @@ target_link_libraries(device PRIVATE xlink::codec)
 | `xlink::network` | Trusted static unicast routes, multicast branches and deferred local delivery |
 | `xlink::network_can` | Bind complete Canonical envelopes to preadmitted CAN lanes |
 | `xlink::gateway` | Terminate one authorized RPC and correlate a new transaction in another domain |
+| `xlink::time` | Bounded time evidence, source age and reservation intervals |
+| `xlink::security` | Directional AEAD sessions, durable nonce reservation and replay checks |
+| `xlink::management` | Transactional policy snapshots and bounded discovery candidates |
+| `xlink::assurance` | Authenticated admission and rechecks against current policy and source age |
+| `xlink::security_linux` | Optional OpenSSL provider and durable file counter store |
 
 Public headers follow these responsibilities under `include/xlink/`. The architecture chapter maps them to their implementation directories. [Source map](docs/specification/en/002-architecture.md) · [C API](https://x-gen-lab.github.io/xgen-link/en/api.html)
 

@@ -197,7 +197,7 @@ static int unicast(void) {
     fixture_t f = {0};
     setup(&f);
     /* Reject a protected Flow in a clear-only deployment before opening. */
-    f.flows[0].requirements |= XLINK_TRANSPORT_REQUIRE_AUTH;
+    f.flows[0].requirements |= XLINK_TRANSPORT_REQUIRE_SOURCE_CLOCK;
     CHECK(xlink_router_init(&f.router, &f.config, 0) == XLINK_UNSUPPORTED);
     f.flows[0].requirements = XLINK_TRANSPORT_TRUSTED_LINK;
     CHECK(xlink_router_init(&f.router, &f.config, 0) == XLINK_OK);

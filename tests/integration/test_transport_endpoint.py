@@ -67,6 +67,9 @@ def write_corpus(output):
     (output / "zero-hops").write_bytes(bytes.fromhex(transit["egress"]))
     sample = next(row for row in vectors["compact"] if row["case"] == "motion")
     (output / "compact").write_bytes(bytes.fromhex(sample["data"]))
+    protected = json.loads((ROOT / "research/m1/assurance/vectors.json").read_text())
+    for name in ("hop", "hop_resealed", "end", "end_forwarded"):
+        (output / f"protected-{name}").write_bytes(bytes.fromhex(protected["expected_records"][name]))
 
 
 def main(peer):
