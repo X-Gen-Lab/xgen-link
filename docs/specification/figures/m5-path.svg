@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="710" height="282" viewBox="0 0 710 282" role="img" aria-labelledby="title desc">
+  <title id="title">Same-domain routed RPC and cross-domain gateway RPC</title>
+  <desc id="desc">A same-domain request crosses Classic CAN and two CAN FD links through two routers that decrease its hop count from two to zero. The immutable PDU stays byte-identical. A separate gateway example receives the upstream RPC in domain 1 and starts a new downstream RPC with separate identities in domain 2.</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+    <path d="M0 0L8 4L0 8Z" fill="#26735e"/>
+  </marker></defs>
+  <rect width="710" height="282" rx="16" fill="#eff5f0"/>
+  <g font-family="ui-monospace, monospace" fill="#1d4235" text-anchor="middle" font-size="17">
+    <text x="29" y="32" text-anchor="start" font-size="15">Same domain · one routed transaction</text>
+    <rect x="29" y="62" width="100" height="38" rx="8" fill="#fff" stroke="#89ae9b" stroke-width="1.3"/>
+    <text x="79" y="86">Client</text>
+    <rect x="213" y="62" width="100" height="38" rx="8" fill="#fff3df" stroke="#bd7133" stroke-width="1.3"/>
+    <text x="263" y="86">Router 1</text>
+    <rect x="397" y="62" width="100" height="38" rx="8" fill="#fff3df" stroke="#bd7133" stroke-width="1.3"/>
+    <text x="447" y="86">Router 2</text>
+    <rect x="581" y="62" width="100" height="38" rx="8" fill="#fff" stroke="#89ae9b" stroke-width="1.3"/>
+    <text x="631" y="86">Service</text>
+    <path d="M135 81L205 81" stroke="#26735e" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="171" y="57" text-anchor="middle" font-size="12">Classic CAN</text>
+    <text x="171" y="111" text-anchor="middle" font-size="13">hops=2</text>
+    <path d="M319 81L389 81" stroke="#26735e" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="355" y="57" text-anchor="middle" font-size="12">CAN FD</text>
+    <text x="355" y="111" text-anchor="middle" font-size="13">hops=1</text>
+    <path d="M503 81L573 81" stroke="#26735e" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="539" y="57" text-anchor="middle" font-size="12">CAN FD</text>
+    <text x="539" y="111" text-anchor="middle" font-size="13">hops=0</text>
+    <text x="355" y="133" text-anchor="middle" font-size="15">Same immutable PDU across both hops</text>
+    <path d="M29 151H681" stroke="#89ae9b" stroke-width="1"/>
+    <text x="29" y="179" text-anchor="start" font-size="15">Cross-domain · two linked transactions</text>
+    <rect x="29" y="206" width="151" height="38" rx="8" fill="#fff" stroke="#89ae9b" stroke-width="1.3"/>
+    <text x="104.5" y="230">Client</text>
+    <rect x="275" y="206" width="151" height="38" rx="8" fill="#fff3df" stroke="#bd7133" stroke-width="1.3"/>
+    <text x="350.5" y="230">Gateway</text>
+    <rect x="530" y="206" width="151" height="38" rx="8" fill="#fff" stroke="#89ae9b" stroke-width="1.3"/>
+    <text x="605.5" y="230">Service</text>
+    <path d="M186 225L265 225" stroke="#26735e" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M432 225L520 225" stroke="#26735e" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="227" y="263" text-anchor="middle" font-size="13">Domain 1 · RPC A</text>
+    <text x="475" y="263" text-anchor="middle" font-size="13">Domain 2 · RPC B</text>
+  </g>
+</svg>

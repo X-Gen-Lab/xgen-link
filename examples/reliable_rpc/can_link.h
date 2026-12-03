@@ -35,6 +35,11 @@ typedef struct {
 xlink_status_t demo_can_init(demo_link_t* link, uint32_t can_id, uint64_t* time,
                              uint8_t mode, xlink_messaging_accept_fn accept,
                              void* context);
+xlink_status_t demo_can_init_raw(demo_link_t* link, uint32_t can_id,
+                                 uint16_t interface_id, uint64_t* time,
+                                 uint8_t mode,
+                                 xlink_transport_rx_accept_fn accept,
+                                 void* context);
 xlink_status_t demo_can_step(demo_link_t* link);
 xlink_status_t demo_can_close(demo_link_t* link);
 

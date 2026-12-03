@@ -24,6 +24,18 @@ if(
     list(APPEND _xlink_requested messaging transport)
 endif()
 if(
+    "network_can" IN_LIST _xlink_requested
+    AND "network_can" IN_LIST XLink_CAPABILITIES
+)
+    list(APPEND _xlink_requested network transport)
+endif()
+if("network" IN_LIST _xlink_requested AND "network" IN_LIST XLink_CAPABILITIES)
+    list(APPEND _xlink_requested codec)
+endif()
+if("gateway" IN_LIST _xlink_requested AND "gateway" IN_LIST XLink_CAPABILITIES)
+    list(APPEND _xlink_requested messaging)
+endif()
+if(
     "messaging" IN_LIST _xlink_requested
     AND "messaging" IN_LIST XLink_CAPABILITIES
 )

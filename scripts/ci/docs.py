@@ -66,7 +66,8 @@ def sdk_reference(root, scratch, doxygen):
     subprocess.run(["cmake", "--build", build, "--parallel", "4"], check=True)
     quickstart = (root / "docs/zh/quickstart.md").read_text()
     outputs = re.findall(r"^```text\n(.*?)^```$", quickstart, re.S | re.M)
-    for example in ("xlink_kernel_local", "xlink_transport_schedule", "xlink_messaging_demo"):
+    for example in ("xlink_kernel_local", "xlink_transport_schedule", "xlink_messaging_demo",
+                    "xlink_routed_rpc", "xlink_gateway_rpc"):
         actual = subprocess.check_output([build / "examples" / example], text=True)
         if actual not in outputs:
             raise SystemExit(f"Quick start output differs from {example}:\n{actual}")
@@ -106,7 +107,8 @@ def edition_source(root, destination, edition):
     """Mount the bilingual design documents at the same URLs in both handbooks."""
     tree = root / "docs"
     evidence = (root / "research/m1", root / "tests/integration/kernel",
-                root / "tests/integration/transport", root / "tests/integration/messaging")
+                root / "tests/integration/transport", root / "tests/integration/messaging",
+                root / "tests/integration/network")
     shutil.copytree(tree / "zh", destination, ignore=shutil.ignore_patterns("__pycache__"))
     locations = {}
     for section in ("specification", "adr"):
@@ -163,7 +165,8 @@ def edition_source(root, destination, edition):
         f.write("\n```{toctree}\n:hidden:\n\n" + "\n".join(chapters) + "\n/adr/README\n```\n")
     with (destination / "next.md").open("a") as f:
         f.write("\n```{toctree}\n:maxdepth: 1\n\nspecification/README\nspecification/m1-results\n"
-                "specification/m2-kernel\nspecification/m3-transport\nspecification/m4-delivery\n```\n")
+                "specification/m2-kernel\nspecification/m3-transport\nspecification/m4-delivery\n"
+                "specification/m5-network\n```\n")
     return destination
 
 

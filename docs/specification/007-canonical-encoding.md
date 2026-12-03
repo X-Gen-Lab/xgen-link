@@ -14,12 +14,12 @@
 
 | 字节偏移 | 编码 | A 候选含义 |
 | --- | --- | --- |
-| 0 | u8 | 高四位为 Canonical A 标记。完整类型编号为 `0xA1` SAMPLE、`0xA2` EVENT、`0xA3` REQUEST、`0xA4` RESPONSE、`0xA5` ACK、`0xA6` STREAM |
+| 0 | u8 | 高四位为 Canonical A 标记。完整类型编号为 `0xA1` SAMPLE、`0xA2` EVENT、`0xA3` REQUEST、`0xA4` RESPONSE、`0xA5` ACK、`0xA6` STREAM、`0xA7` GROUP_SAMPLE、`0xA8` GROUP_EVENT |
 | 1 | u8 | flags，本候选发送零，收到任何非零值拒绝 |
 | 2 | u8 | 声明的交通类别，0 Critical、1 Realtime、2 Transactional、3 Background。部署核对该 Flow 获准的类别 |
 | 3 | u8 | `H`，从偏移 0 到负载开头，含固定头和全部 TLV |
 | 4–5 | u16 | `P`，仅计业务负载字节，可为零 |
-| 6–7 / 8–9 | 两个 u16 | 源、目的单播 Node ID |
+| 6–7 / 8–9 | 两个 u16 | 源单播 Node ID。目的类型按记录种类解释为 Node ID 或组号 |
 | 10–11 / 12–13 | 两个 u16 | 源、目的 Endpoint ID |
 | 14–15 | u16 | 双方共用的 Domain ID |
 | 16 至 H 前 | TLV 序列 | 零段或多段，按消息类型检查必需项 |
@@ -37,8 +37,8 @@ CRC32C 覆盖从偏移 0 到负载末尾的全部字节，含可跳过的扩展�
 
 | tag | value 的小端布局 | 适用类型 |
 | --- | --- | --- |
-| `0x81` | 源 Generation:u64、目标 Generation:u64、Sample Sequence:u32 | SAMPLE 必需 |
-| `0x82` | 源 Generation:u64、源 Message ID:u64、预期目标 Generation:u64 | EVENT、REQUEST、RESPONSE、ACK、STREAM 必需 |
+| `0x81` | 源 Generation:u64、目标 Generation:u64、Sample Sequence:u32 | SAMPLE 与 GROUP_SAMPLE 必需 |
+| `0x82` | 源 Generation:u64、源 Message ID:u64、预期目标 Generation:u64 | EVENT、REQUEST、RESPONSE、ACK、STREAM 与 GROUP_EVENT 必需 |
 | `0x83` | 请求者 Generation:u64、请求者 Transaction ID:u64 | REQUEST 与 RESPONSE 必需 |
 | `0x84` | Outcome:u8。0 表示成功，1–255 由具体服务合同定义 | RESPONSE 必需 |
 | `0x85` | 所引用的 Message ID:u64、阶段:u8（1 为 RECEIVED，2 为 DELIVERED） | ACK 必需 |
@@ -66,9 +66,13 @@ Codec 校验字节表示和字段形状。部署的信用、授权、代次和�
 
 公开 C 记录增加用于业务结果与流操作的字节。AVR 上的 `sizeof(xlink_canonical_record_t)` 从 57 B 增至 58 B。C 消费者使用对应的 SDK 头文件重新编译。M1 固定记录的线缆字节逐字节复验通过。
 
+## M5 的组目的
+
+`0xA7` GROUP_SAMPLE 沿用 Sample TLV，把目标代次解释为组部署代次。`0xA8` GROUP_EVENT 沿用 Message TLV。两者把目的字段解释为独立于 Node ID 的组号。仅有必需 TLV 时，完整信封占 47 B 或 51 B，另加业务载荷。业务目的范围、入口、组代次和去重时间由静态组 Flow 决定。组 EVENT 使用尽力交付。[组转发与资源](m5-network.md)
+
 ## Router 的修改范围
 
-有边界的单跳试验记录为 `remaining_hops:u8 || immutable_pdu || outer_crc32c_le:u32`。外层 CRC 覆盖前两段，PDU 自身的 CRC 保留。输入上限为 PDU 上限加 5 B，配置时先检查加法可表示。Router 检查内外长度、CRC、可路由的固定头及 TLV 边界，再按本地路由策略选择出口。无需解释的端到端扩展原样透传，包含目标端点必须理解的未知项。
+逐跳记录为 `remaining_hops:u8 || immutable_pdu || outer_crc32c_le:u32`。外层 CRC 覆盖前两段，PDU 自身的 CRC 保留。输入上限为 PDU 上限加 5 B，配置时先检查加法可表示。`xlink_canonical_inspect` 检查内外长度、CRC、可路由的固定头和 TLV 边界。Router 查表选择出口，再用 `xlink_canonical_forward` 处理与已校验输入字节相同的自有副本。无需解释的端到端扩展原样透传，包含目标端点必须理解的未知项。
 
 - 目的在本地时可以用余量 0 投递，完整的端点检查仍然适用。
 - 目的非本地且余量为 0，丢弃并记录耗尽。余量大于 0 时，输出余量减一，重新计算外层 CRC。对同一次出口背压重试，复用同一份已减一的信封。

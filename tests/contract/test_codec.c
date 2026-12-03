@@ -419,7 +419,110 @@ static int compact(void) {
     return 0;
 }
 
+/* Literal CRCs and envelopes come from the independent M0 encoding oracle. */
+static int forwarding(void) {
+    static const uint8_t critical[] = {
+        0x01, 0xa1, 0x00, 0x01, 0x29, 0x04, 0x00, 0x01, 0x01, 0x02, 0x01,
+        0x40, 0x00, 0x41, 0x00, 0x01, 0x00, 0x81, 0x14, 0x07, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x04, 0x03, 0x02, 0x01, 0x91, 0x01, 0xbe, 0x85, 0xff,
+        0x2d, 0x00, 0x28, 0xa6, 0x7d, 0x97, 0x82, 0x46, 0x32, 0xae};
+    static const uint8_t forwarded_crc[] = {0xcb, 0xb0, 0xce, 0x4f};
+    uint8_t copy[sizeof(critical)];
+    memcpy(copy, critical, sizeof(copy));
+    xlink_canonical_hop_t hop;
+    CHECK(xlink_canonical_inspect(critical, sizeof(critical), &hop) ==
+          XLINK_OK);
+    CHECK(hop.domain == 1U && hop.source == 0x101U &&
+          hop.destination == 0x102U && hop.source_endpoint == 0x40U &&
+          hop.destination_endpoint == 0x41U && hop.remaining_hops == 1U &&
+          hop.kind == XLINK_CANONICAL_SAMPLE && hop.traffic_class == 1U &&
+          hop.size == sizeof(copy) && hop.source_generation == 7U &&
+          hop.target_generation == 9U && hop.serial == UINT32_C(0x01020304));
+    xlink_canonical_record_t record;
+    CHECK(xlink_canonical_decode(critical, sizeof(critical), &record) ==
+          XLINK_UNSUPPORTED);
+    CHECK(xlink_canonical_forward(copy, sizeof(copy) - 1U, &hop) ==
+          XLINK_INVALID);
+    CHECK(!memcmp(copy, critical, sizeof(copy)));
+    CHECK(xlink_canonical_forward(copy, sizeof(copy), &hop) == XLINK_OK);
+    CHECK(!copy[0] && !memcmp(copy + 1U, critical + 1U, sizeof(copy) - 5U));
+    CHECK(!memcmp(copy + sizeof(copy) - 4U, forwarded_crc,
+                  sizeof(forwarded_crc)));
+    CHECK(xlink_canonical_forward(copy, sizeof(copy), &hop) == XLINK_INVALID);
+    CHECK(xlink_canonical_inspect(copy, sizeof(copy), &hop) == XLINK_OK);
+    CHECK(!hop.remaining_hops);
+    CHECK(xlink_canonical_forward(copy, sizeof(copy), &hop) == XLINK_DENIED);
+    CHECK(!memcmp(copy + sizeof(copy) - 4U, forwarded_crc,
+                  sizeof(forwarded_crc)));
+
+    uint8_t before[sizeof(hop)];
+    memcpy(before, &hop, sizeof(before));
+    for (size_t i = 0; i < sizeof(copy); ++i) {
+        copy[i] ^= 1U;
+        CHECK(xlink_canonical_inspect(copy, sizeof(copy), &hop) ==
+              XLINK_CORRUPT);
+        CHECK(!memcmp(before, &hop, sizeof(before)));
+        copy[i] ^= 1U;
+    }
+    /* Changes to both CRCs cannot hide a truncated TLV. */
+    static const uint8_t bad_tlv_crc[] = {0x41, 0x28, 0x20, 0xa9,
+                                          0xec, 0x2d, 0x23, 0x05};
+    static const uint8_t bad_tlv[] = {
+        0x00, 0xa1, 0x00, 0x01, 0x2a, 0x04, 0x00, 0x01, 0x01, 0x02, 0x01, 0x40,
+        0x00, 0x41, 0x00, 0x01, 0x00, 0x81, 0x14, 0x07, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
+        0x03, 0x02, 0x01, 0xff, 0xfa, 0xd5, 0x5d, 0x85, 0xff, 0x2d, 0x00};
+    uint8_t malformed[sizeof(bad_tlv) + sizeof(bad_tlv_crc)];
+    memcpy(malformed, bad_tlv, sizeof(bad_tlv));
+    memcpy(malformed + sizeof(bad_tlv), bad_tlv_crc, sizeof(bad_tlv_crc));
+    CHECK(xlink_canonical_inspect(malformed, sizeof(malformed), &hop) ==
+          XLINK_CORRUPT);
+    CHECK(!memcmp(before, &hop, sizeof(before)));
+    return 0;
+}
+
+static int groups(void) {
+    static const uint8_t group_sample[] = {
+        0x01, 0xa7, 0x00, 0x01, 0x26, 0x04, 0x00, 0x01, 0x01, 0x32, 0x51,
+        0x40, 0x00, 0x41, 0x00, 0x01, 0x00, 0x81, 0x14, 0x07, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x04, 0x03, 0x02, 0x01, 0x85, 0xff, 0x2d, 0x00, 0x88,
+        0xad, 0x3e, 0xb3, 0x0a, 0x0a, 0xe3, 0x22};
+    static const uint8_t group_event[] = {
+        0x03, 0xa8, 0x00, 0x02, 0x2a, 0x01, 0x00, 0x07, 0x00, 0x09, 0x00,
+        0x0a, 0x00, 0x0b, 0x00, 0x0c, 0x00, 0x82, 0x18, 0x02, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, 0xff, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11,
+        0xaf, 0xd1, 0x27, 0xd8, 0x99, 0x9f, 0xfa, 0x0c};
+    const uint8_t* records[] = {group_sample, group_event};
+    const size_t sizes[] = {sizeof(group_sample), sizeof(group_event)};
+    const uint8_t kinds[] = {XLINK_CANONICAL_GROUP_SAMPLE,
+                             XLINK_CANONICAL_GROUP_EVENT};
+    const uint64_t serials[] = {UINT32_C(0x01020304), UINT64_MAX};
+    for (unsigned i = 0; i < 2U; ++i) {
+        xlink_canonical_record_t record;
+        xlink_canonical_hop_t hop;
+        CHECK(xlink_canonical_decode(records[i], sizes[i], &record) ==
+              XLINK_OK);
+        CHECK(xlink_canonical_inspect(records[i], sizes[i], &hop) == XLINK_OK);
+        CHECK(record.kind == kinds[i] && hop.kind == kinds[i] &&
+              record.destination == hop.destination &&
+              record.source_generation == hop.source_generation &&
+              record.target_generation == hop.target_generation &&
+              hop.serial == serials[i]);
+        CHECK((i == 0U ? record.identity.sequence
+                       : record.identity.event.message_id) == serials[i]);
+        uint8_t out[sizeof(group_event)];
+        size_t written;
+        CHECK(xlink_canonical_encode(&record, out, sizeof(out), &written) ==
+              XLINK_OK);
+        CHECK(written == sizes[i] && !memcmp(out, records[i], written));
+    }
+    return 0;
+}
+
 int main(void) {
     return canonical() || extensions() || rpc() || messaging_wire() ||
-           stream_controls() || compact();
+           stream_controls() || compact() || forwarding() || groups();
 }

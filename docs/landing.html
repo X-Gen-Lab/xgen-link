@@ -17,15 +17,15 @@
   <main class="gateway-content">
     <div class="gateway-intro">
       <h1>开发手册<span lang="en">Developer handbook</span></h1>
-      <p>跟随一份速度样本，从同芯片的本地队列到相邻设备的 CAN 端口。</p>
-      <p lang="en">Follow a velocity sample through a local queue, or across CAN to a neighbouring device.</p>
+      <p>从同芯片样本交换到多跳 RPC，查看每个节点、链路和网关的职责。</p>
+      <p lang="en">Follow local samples and multi-hop RPC through nodes, links and gateways.</p>
       <nav class="language-choices" aria-label="手册语言 / Handbook language">
         <a href="zh/" hreflang="zh-CN">中文手册 <span aria-hidden="true">→</span></a>
         <a href="en/" lang="en" hreflang="en">English handbook <span aria-hidden="true">→</span></a>
       </nav>
     </div>
     <figure class="gateway-network">
-      <img src="zh/_images/delivery.svg" alt="本地槽或一个 CAN 跳传送四字节样本。 A four-byte sample reaches its endpoint through a local slot or a single CAN hop.">
+      <img src="zh/_images/m5-path.svg" alt="同域 RPC 经路由器跨 Classic CAN 与 CAN FD。跨域 RPC 在网关两侧使用独立事务。 A router forwards the same RPC. A gateway initiates a separate RPC in the other domain.">
     </figure>
   </main>
 </body>

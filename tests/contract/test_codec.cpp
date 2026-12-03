@@ -44,6 +44,21 @@ TEST(CanonicalConsumer, RejectedExtensionPreservesThePreviousPayloadBorrow) {
     EXPECT_EQ(4u, record.payload_size);
     EXPECT_EQ(UINT32_C(0x01020304), record.identity.sequence);
 
+    /* Transit preserves even extensions the recipient cannot decode. */
+    xlink_canonical_hop_t forward{};
+    ASSERT_EQ(XLINK_OK, xlink_canonical_inspect(critical.data(),
+                                                critical.size(), &forward));
+    ASSERT_EQ(1u, forward.remaining_hops);
+    auto forwarded = critical;
+    ASSERT_EQ(XLINK_OK, xlink_canonical_forward(forwarded.data(),
+                                                forwarded.size(), &forward));
+    EXPECT_EQ(0u, forwarded[0]);
+    EXPECT_TRUE(std::equal(critical.begin() + 1, critical.end() - 4,
+                           forwarded.begin() + 1));
+    EXPECT_EQ(
+        XLINK_UNSUPPORTED,
+        xlink_canonical_decode(forwarded.data(), forwarded.size(), &record));
+
     std::array<std::uint8_t, 51> normalized{};
     std::size_t written = 0;
     ASSERT_EQ(XLINK_OK, xlink_canonical_encode(&record, normalized.data(),

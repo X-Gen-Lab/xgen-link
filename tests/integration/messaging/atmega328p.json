@@ -1,6 +1,6 @@
 {
   "mcu": "atmega328p",
-  "source_sha256": "cfe2a44a0776f5ccaaf105ab00c44191ded82d93996bec43df33f9b509388ca8",
+  "source_sha256": "8b741f1be1f534a18d13be89b6b911e4b7132de5e5dedb26c2c3354ce95fd7b6",
   "toolchain": {
     "compiler": "avr-gcc (GCC) 7.3.0",
     "linker": "GNU ld (GNU Binutils) 2.26.20160125",

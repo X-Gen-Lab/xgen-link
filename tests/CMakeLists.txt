@@ -73,6 +73,25 @@ if(TARGET xlink::messaging_can)
         COMMAND xlink_messaging_stream_can
     )
 endif()
+if(TARGET xlink::network)
+    xlink_contract(router network)
+    add_test(
+        NAME integration.network-resources
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/network/measure.py"
+    )
+endif()
+if(TARGET xlink::network_can)
+    xlink_contract(network_can network_can)
+endif()
+if(TARGET xlink::gateway)
+    xlink_contract(gateway gateway)
+    add_test(NAME integration.gateway-rpc COMMAND xlink_gateway_rpc)
+endif()
+if(TARGET xlink_routed_rpc)
+    add_test(NAME integration.routed-rpc COMMAND xlink_routed_rpc)
+endif()
 if(TARGET xlink::endpoint)
     xlink_contract(endpoint endpoint)
     add_executable(xlink_transport_vectors integration/transport_vectors.c)
@@ -137,6 +156,9 @@ add_test(
         "-DSTATIC_PREFIX=${CMAKE_STATIC_LIBRARY_PREFIX}"
         "-DSTATIC_SUFFIX=${CMAKE_STATIC_LIBRARY_SUFFIX}"
         "-DWITH_CODEC=$<TARGET_EXISTS:xlink_codec>"
+        "-DWITH_NETWORK=$<TARGET_EXISTS:xlink_network>"
+        "-DWITH_NETWORK_CAN=$<TARGET_EXISTS:xlink_network_can>"
+        "-DWITH_GATEWAY=$<TARGET_EXISTS:xlink_gateway>"
         "-DWITH_MESSAGING=$<TARGET_EXISTS:xlink_messaging>"
         "-DWITH_MESSAGING_CAN=$<TARGET_EXISTS:xlink_messaging_can>"
         "-DWITH_ENDPOINT=$<TARGET_EXISTS:xlink_endpoint>"

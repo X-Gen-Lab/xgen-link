@@ -13,7 +13,7 @@ An endpoint keeps its application address when its node moves to a different boa
 | Flow | Deployment-scoped `flow_id:u32` | Binds the parties, endpoints, semantics, schema, resources and permitted paths. The representation determines whether the ID is carried or implied by a channel. |
 | Adjacent station | `(runtime, interface, link_address)` | The binding interprets the link address. Another link can reuse the same station or channel number. |
 
-For example, `1/0x0101/0x0040` addresses `1/0x0102/0x0041`. Deployment can place both nodes on one Runtime or reach the latter through a CAN neighbor. The application observes the same identity and business completion contract. Changing the path requires a fresh check of deadlines, MTU and trust boundaries. The M1 candidate Canonical base header describes same-domain unicast. Group traffic requires a representation that recovers the destination kind. [Canonical candidate](007-canonical-encoding.md)
+For example, `1/0x0101/0x0040` addresses `1/0x0102/0x0041`. Deployment can place both nodes on one Runtime or reach the latter through a CAN neighbor. The application observes the same identity and business completion contract. Changing the path requires a fresh check of deadlines, MTU and trust boundaries. The M1 Canonical vectors encode same-domain unicast. M5 recovers the destination kind from distinct GROUP_SAMPLE and GROUP_EVENT types. [Canonical encoding](007-canonical-encoding.md)
 
 ## Unicast lookup and forwarding
 
@@ -43,4 +43,4 @@ Redundant ingress requires detection of the same logical message throughout the 
 | The same group message arrives on two branches and a unicast route is misconfigured in a ring | The recognized group duplicate produces no new branches. Conforming Routers bound unicast forwarding by the initial hop count. |
 | A logical node moves to a new board and receives a command for its old recipient generation | The new endpoint observes no side effect. A request admitted for its new generation may be delivered. |
 
-Run `python3 docs/specification/vectors/check_contracts.py` to reproduce ROUTE-ADMISSION. In M5 record per-hop allowance, selected egress, duplicate state and delivery count on a lossy multi-hop deployment. [Contract vectors](../vectors/contracts.json)
+Run `python3 docs/specification/vectors/check_contracts.py` to reproduce ROUTE-ADMISSION. The M5 production exercises record the per-hop allowance and selected egress, suppress group duplicates and check delivery counts on a lossy multi-hop path. [Deployment and acceptance](m5-network.md) [Contract vectors](../vectors/contracts.json)

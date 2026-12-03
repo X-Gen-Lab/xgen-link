@@ -3,9 +3,9 @@
 一个运行时拥有一组逻辑节点、静态 Flow 和交付槽。把编码与运行时分开后，工具可以直接读写标准记录，单芯片设备可以只运行本地内核，网卡或 CAN 控制器的队列与完成事件仍由具体端口管理。
 
 ```{figure} figures/components.svg
-:alt: endpoint 依赖 kernel、codec、transport。messaging 依赖 codec。messaging_can 依赖 messaging 与 transport。socketcan_transport 依赖 transport。
+:alt: endpoint 依赖 kernel、codec、transport。messaging 和 network 分别依赖 codec。gateway 依赖 messaging。messaging_can 依赖 messaging 与 transport，network_can 依赖 network 与 transport。socketcan_transport 依赖 transport。
 
-箭头指向 CMake 自动引入的组件。应用可独立使用本地运行时、编解码器或原始 CAN 传输。需要端到端反馈时选择 Messaging，并按部署接入本地邮箱或 CAN。
+箭头指向 CMake 自动引入的组件。端点使用 Messaging 管理端到端结果，路由器使用 Network 管理下一跳。CAN 适配器将对应状态接到单跳传输。
 ```
 
 | 应用要做的事 | 安装组件 | 源码中的职责 |
@@ -16,9 +16,12 @@
 | 在本地 Flow 与 CAN 记录间转换并接纳 | `endpoint` | `src/runtime/endpoint.c` 核对 Flow、代次和接纳条件。`src/bindings/can/publisher.c` 提供可信的固定 Compact 发布路径。 |
 | 接纳可靠事件、RPC 和有界流 | `messaging` | `src/messaging/` 持有待定操作、历史或信用，并提供可延后取出的本地复制邮箱。 |
 | 用 CAN 承载可靠消息 | `messaging_can` | CAN 适配器用 Canonical A 编码并送进发送槽，重组后校验通道并交给目的端点。 |
+| 同域转发单播或组播 | `network` | 固定路由和组播表、有限转发槽、跳数和组播去重。 |
+| 将路由器接到 CAN | `network_can` | 将受信接口和通道绑定到转发器。每跳分别调度和重组。 |
+| 代理已授权的跨域 RPC | `gateway` | 关联两次 Messaging 事务，独立消费两域身份和时限。 |
 | 接入 Linux 的 CAN_RAW 描述符 | `socketcan_transport` | `ports/linux/` 非阻塞地收发帧。调用方拥有文件描述符并在排空后关闭。 |
 
-CMake 目标以 `xlink::` 为前缀，例如 `xlink::codec`。使用 `find_package(XLink 2.1 CONFIG REQUIRED COMPONENTS …)` 选择 SDK 2.1 的组件。Linux 端口随默认 Linux 安装包提供。可在干净构建目录设置 `-DXLINK_BUILD_MESSAGING=OFF` 裁剪可靠交付。[安装包示例](quickstart.md) · [按模块查找公开类型与函数](api.md)
+CMake 目标以 `xlink::` 为前缀。使用 `find_package(XLink 2.2 CONFIG REQUIRED COMPONENTS …)` 选择组件。在干净构建目录关闭 Messaging 可裁剪事务和网关，关闭 Network 可裁剪路由和组播。[安装包示例](quickstart.md) · [按模块查找公开类型与函数](api.md)
 
 只需要 CAN 收发时，可在新的构建目录显式启用 transport 并关闭 codec。该安装也提供本地 kernel。选择 `COMPONENTS transport` 的消费者只导入原始传输。需要让帧进入本地 Flow 时，用默认配置构建 SDK，再选择 `endpoint`。
 
@@ -36,4 +39,4 @@ cmake --install build/raw --prefix "$PWD/build/raw-sdk"
 
 ## 当前交付范围
 
-M2 交付本地样本，M3 交付有界 CAN 单跳，M4 交付可靠事件、RPC 与停等流。同一端点状态机可用于同芯片和一跳 CAN 场景。M5 提供路由与网关，M8 在台架验证控制时限、硬件完成和中断栈。[可靠投递与资源](specification/m4-delivery.md) · [架构与验收](next.md)
+M2 交付本地样本，M3 交付有界 CAN 单跳，M4 交付可靠事件、RPC 与停等流。M5 交付静态多跳、分发树组播和受权跨域 RPC。M8 在台架验证控制时限、硬件完成和中断栈。[可靠投递与资源](specification/m4-delivery.md) · [部署路由和代理](specification/m5-network.md) · [架构与验收](next.md)

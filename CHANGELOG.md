@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.0
+
+M5 adds same-domain static routing with bounded forwarding queues, multicast distribution with duplicate suppression, and authorized RPC proxying across domains. `xlink::network` depends on the codec. `xlink::network_can` connects the router to raw CAN transfer, and `xlink::gateway` runs on the existing Messaging engines. Canonical A adds group SAMPLE and best-effort group EVENT types. [M5 implementation and evidence](docs/specification/en/m5-network.md)
+
 ## 2.1.0
 
 M4 adds reliable EVENT delivery, bounded RPC retry and result replay, and stop-and-wait streams with absolute byte credit. `xlink::messaging` supplies the endpoint state machines and local copying mailbox. `xlink::messaging_can` attaches the same endpoints to single-hop CAN. Canonical A gains EVENT, ACK, STREAM and application response outcomes. Rebuild C consumers against the new headers. The public record grows from 57 to 58 bytes on AVR and the M1 wire vectors still compare byte for byte. [M4 guide](docs/specification/en/m4-delivery.md)

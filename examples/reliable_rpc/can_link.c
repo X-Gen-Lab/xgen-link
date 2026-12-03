@@ -55,6 +55,24 @@ static xlink_transport_offer_t offer(void* context,
 xlink_status_t demo_can_init(demo_link_t* link, uint32_t can_id, uint64_t* time,
                              uint8_t mode, xlink_messaging_accept_fn accept,
                              void* context) {
+    link->accept = (xlink_messaging_can_rx_t){.lane = &link->rx_lane,
+                                              .accept = accept,
+                                              .context = context,
+                                              .now = now,
+                                              .clock_context = time,
+                                              .generation = 1,
+                                              .interface_id = 1,
+                                              .requirements =
+                                                  XLINK_TRANSPORT_TRUSTED_LINK};
+    return demo_can_init_raw(link, can_id, 1, time, mode,
+                             xlink_messaging_can_accept, &link->accept);
+}
+
+xlink_status_t demo_can_init_raw(demo_link_t* link, uint32_t can_id,
+                                 uint16_t interface_id, uint64_t* time,
+                                 uint8_t mode,
+                                 xlink_transport_rx_accept_fn accept,
+                                 void* context) {
     link->time = time;
 #ifdef XLINK_DEMO_SOCKETCAN
     link->source_fd = -1;
@@ -94,15 +112,6 @@ xlink_status_t demo_can_init(demo_link_t* link, uint32_t can_id, uint64_t* time,
                                             .capacity = sizeof(link->scratch),
                                             .requirements =
                                                 XLINK_TRANSPORT_TRUSTED_LINK};
-    link->accept = (xlink_messaging_can_rx_t){.lane = &link->rx_lane,
-                                              .accept = accept,
-                                              .context = context,
-                                              .now = now,
-                                              .clock_context = time,
-                                              .generation = 1,
-                                              .interface_id = 1,
-                                              .requirements =
-                                                  XLINK_TRANSPORT_TRUSTED_LINK};
     link->tx_config =
         (xlink_transport_tx_config_t){.lanes = &link->tx_lane,
                                       .slots = &link->tx_slot,
@@ -117,9 +126,9 @@ xlink_status_t demo_can_init(demo_link_t* link, uint32_t can_id, uint64_t* time,
     link->rx_config =
         (xlink_transport_rx_config_t){.lanes = &link->rx_lane,
                                       .slots = &link->rx_slot,
-                                      .accept = xlink_messaging_can_accept,
-                                      .context = &link->accept,
-                                      .interface_id = 1,
+                                      .accept = accept,
+                                      .context = context,
+                                      .interface_id = interface_id,
                                       .lane_count = 1,
                                       .max_active = 1};
     xlink_status_t status =

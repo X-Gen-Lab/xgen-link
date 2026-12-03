@@ -1,6 +1,6 @@
 # XGen Link
 
-XGen Link is a C11 SDK for communication between embedded nodes, including reliable events, request/reply transactions and bounded streams. Nodes on one chip share a runtime and exchange bounded, caller-owned records. On a CAN link, the sender can switch channels at each frame boundary. Applications choose the capabilities and storage they need at build time.
+XGen Link is a C11 SDK for communication between embedded nodes, with reliable events, request/reply transactions, bounded streams and static multi-hop routing. Nodes on one chip share a runtime and exchange bounded, caller-owned records. On a CAN link, the sender can switch channels at each frame boundary. Applications choose the capabilities and storage they need at build time.
 
 [中文开发手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English handbook](https://x-gen-lab.github.io/xgen-link/en/)
 
@@ -24,6 +24,8 @@ Run `./build/first/examples/xlink_transport_schedule` to see a control sample ta
 
 Run `./build/first/examples/xlink_messaging_demo` to drop the first RPC reply and recover it through a retry. The handler runs once and returns 42. [Reliable delivery](docs/specification/en/m4-delivery.md)
 
+Run `./build/first/examples/xlink_routed_rpc` to follow an RPC from Classic CAN across two routers and two CAN FD hops. Run `./build/first/examples/xlink_gateway_rpc` to follow two linked RPCs across a domain boundary. [Routing and gateways](docs/specification/en/m5-network.md)
+
 ## Consume the installed SDK
 
 ```sh
@@ -45,7 +47,10 @@ target_link_libraries(device PRIVATE xlink::codec)
 | `xlink::endpoint` | Authorized runtime-to-CAN delivery and the fixed Compact publisher |
 | `xlink::socketcan_transport` | Nonblocking Linux CAN_RAW descriptor access |
 | `xlink::messaging` | Reliable EVENT and RPC, bounded stop-and-wait streams and a local copy mailbox |
-| `xlink::messaging_can` | Canonical encoding and admission for messaging endpoints over single-hop CAN |
+| `xlink::messaging_can` | Canonical encoding and admission for messaging endpoints over CAN |
+| `xlink::network` | Trusted static unicast routes, multicast branches and deferred local delivery |
+| `xlink::network_can` | Bind complete Canonical envelopes to preadmitted CAN lanes |
+| `xlink::gateway` | Terminate one authorized RPC and correlate a new transaction in another domain |
 
 Public headers follow these responsibilities under `include/xlink/`. The architecture chapter maps them to their implementation directories. [Source map](docs/specification/en/002-architecture.md) · [C API](https://x-gen-lab.github.io/xgen-link/en/api.html)
 

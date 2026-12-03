@@ -1,6 +1,6 @@
-# 从同芯片投递到 CAN 单跳
+# 从同芯片投递到多跳网络
 
-先让一个 MCU 上的两个逻辑节点交换四字节速度样本，再让两份记录竞争同一个发送邮箱。三个主机示例分别演示本地投递、单跳调度和丢失 RPC 回复后的重试，可在普通开发机运行。
+五个主机示例依次展示同芯片样本、CAN 调度、可靠重试、两次路由转发和跨域网关。它们使用生产 C 组件，可在开发机运行。
 
 ## 构建并运行
 
@@ -14,6 +14,8 @@ cmake --build build/first
 ./build/first/examples/xlink_kernel_local
 ./build/first/examples/xlink_transport_schedule
 ./build/first/examples/xlink_messaging_demo
+./build/first/examples/xlink_routed_rpc
+./build/first/examples/xlink_gateway_rpc
 ```
 
 ## 跟随四个字节
@@ -41,6 +43,20 @@ rpc calls=1 completions=1 result=42 recovered_reply=1
 ```
 
 示例在两个节点的本地邮箱之间发送一笔 RPC，主动丢掉服务端首份结果。发起方用同一消息号和事务号重试，服务端从历史重放结果。处理器执行一次，完成回调也发生一次。[可靠交付示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/reliable_rpc/main.c) · [切到 CAN 的装配与测试](specification/m4-delivery.md)
+
+## 跨接口和跨域完成一次操作
+
+```text
+hops=2->1->0 routers=2 calls=1 completions=1 result=42 replay=1
+```
+
+同域示例经两台路由器，把起点的 Classic CAN 连到后两段 CAN FD。第一处出口先返回忙，重试沿用已减一的信封。首份 RPC 回复丢失后，服务端从历史重放结果。[多跳示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/routing/main.c)
+
+```text
+domains=1->2 downstream_transactions=1 calls=1 completions=1 result=42
+```
+
+网关示例使用双方的本地复制邮箱。网关在域 1 终止上游请求，在域 2 新建一笔请求。上游丢回复后从自己的历史获得结果，下游事务仍为一笔。[跨域示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/gateway/main.c) · [M5 资源与验收](specification/m5-network.md)
 
 ## 从独立工程使用安装包
 

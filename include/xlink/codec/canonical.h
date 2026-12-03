@@ -21,7 +21,9 @@ typedef enum {
     XLINK_CANONICAL_REQUEST = 0xa3,
     XLINK_CANONICAL_RESPONSE = 0xa4,
     XLINK_CANONICAL_ACK = 0xa5,
-    XLINK_CANONICAL_STREAM = 0xa6
+    XLINK_CANONICAL_STREAM = 0xa6,
+    XLINK_CANONICAL_GROUP_SAMPLE = 0xa7,
+    XLINK_CANONICAL_GROUP_EVENT = 0xa8
 } xlink_canonical_kind_t;
 
 /** \brief Completion stage carried in a reliable EVENT acknowledgment. */
@@ -59,9 +61,10 @@ typedef struct {
     uint32_t limit;
 } xlink_canonical_stream_t;
 
-/** \brief Logical fields of a complete hop envelope. The active identity
- * member corresponds to kind. The payload borrows schema-encoded bytes.
- * An empty payload requires no input storage. */
+/** \brief Logical fields of a complete hop envelope. Group kinds use the
+ * corresponding SAMPLE or EVENT identity. For a group, destination is the
+ * group number and target_generation is its deployment generation. The
+ * payload borrows schema-encoded bytes. An empty payload needs no storage. */
 typedef struct {
     uint64_t source_generation;
     uint64_t target_generation;
@@ -93,9 +96,29 @@ typedef struct {
     uint8_t traffic_class;
     uint8_t remaining_hops;
     /** RESPONSE outcome (zero for success), ACK stage or STREAM operation.
-     * Ignored when encoding SAMPLE, EVENT and REQUEST. */
+     * Ignored when encoding SAMPLE, EVENT, their group forms and REQUEST. */
     uint8_t code;
 } xlink_canonical_record_t;
+
+/** \brief Validated metadata of one complete hop envelope. For SAMPLE and
+ * GROUP_SAMPLE, serial is the u32 sequence widened to u64. Other kinds use
+ * the source's Message ID. The group kinds use a group destination and
+ * deployment generation. The view owns no bytes or receive responsibility.
+ */
+typedef struct {
+    uint64_t source_generation;
+    uint64_t target_generation;
+    uint64_t serial;
+    size_t size;
+    uint16_t domain;
+    uint16_t source;
+    uint16_t destination;
+    uint16_t source_endpoint;
+    uint16_t destination_endpoint;
+    uint8_t kind;
+    uint8_t traffic_class;
+    uint8_t remaining_hops;
+} xlink_canonical_hop_t;
 
 /** \brief Compute encoded bytes including all mandatory TLVs and both CRCs.
  * The full u16 payload range is supported when its envelope fits size_t. An
@@ -121,6 +144,25 @@ xlink_status_t xlink_canonical_encode(const xlink_canonical_record_t* record,
  * its owner reuses it. Endpoint authorization and freshness remain separate. */
 xlink_status_t xlink_canonical_decode(const uint8_t* wire, size_t size,
                                       xlink_canonical_record_t* out);
+
+/** \brief Inspect a hop envelope for forwarding. Verifies length, both CRCs,
+ * addresses, nonzero generations and TLV bounds and order. Unknown
+ * mandatory TLVs stay opaque for the destination. Decode and endpoint
+ * authorization are still required for local delivery. Input and out must
+ * be disjoint. Failure preserves out.
+ */
+xlink_status_t xlink_canonical_inspect(const uint8_t* wire, size_t size,
+                                       xlink_canonical_hop_t* out);
+
+/** \brief Decrement the hop count and rewrite the outer CRC once. The caller
+ * owns a byte-identical copy of the successfully inspected record, disjoint
+ * from its original inspection result. Use the exact inspected length.
+ * The PDU and its trailing CRC stay immutable. A zero hop count returns
+ * DENIED. Wrong size or a stale hop count returns INVALID. Failure preserves
+ * the record. A queued retry reuses the resulting bytes.
+ */
+xlink_status_t xlink_canonical_forward(uint8_t* owned, size_t size,
+                                       const xlink_canonical_hop_t* validated);
 
 #ifdef __cplusplus
 }
