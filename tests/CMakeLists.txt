@@ -1,5 +1,50 @@
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 
+add_executable(test_kernel behavior/test_kernel.c)
+target_link_libraries(test_kernel PRIVATE xlink::kernel)
+add_test(NAME behavior.kernel COMMAND test_kernel)
+add_executable(xlink_kernel_vectors integration/kernel_vectors.c)
+target_link_libraries(xlink_kernel_vectors PRIVATE xlink::kernel)
+add_test(
+    NAME integration.kernel-vectors
+    COMMAND
+        "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_kernel_vectors.py" --peer
+        "$<TARGET_FILE:xlink_kernel_vectors>"
+)
+if(TARGET xlink_kernel_local)
+    add_test(NAME integration.kernel-local COMMAND xlink_kernel_local)
+endif()
+add_test(
+    NAME integration.kernel-resources
+    COMMAND
+        "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/integration/kernel/measure.py"
+)
+add_test(
+    NAME integration.installed-sdk
+    COMMAND
+        "${CMAKE_COMMAND}" "-DPARENT_BUILD=${PROJECT_BINARY_DIR}"
+        "-DSDK_TEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/consumer"
+        "-DSOURCE_HEADERS=${PROJECT_SOURCE_DIR}/include/xlink"
+        "-DINCLUDE_SUBDIR=${CMAKE_INSTALL_INCLUDEDIR}"
+        "-DWITH_WIRE=${XLINK_BUILD_WIRE}" "-DPROFILE=${XLINK_PROFILE}"
+        "-DC_COMPILER=${CMAKE_C_COMPILER}"
+        "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+        "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+        "-DGENERATOR_TOOLSET=${CMAKE_GENERATOR_TOOLSET}"
+        "-DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/integration/consumer"
+        "-DGENERATOR=${CMAKE_GENERATOR}" "-DBUILD_CONFIG=$<CONFIG>"
+        "-DC_FLAGS=${CMAKE_C_FLAGS}" "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
+        "-DLINK_FLAGS=${CMAKE_EXE_LINKER_FLAGS}" -P
+        "${CMAKE_CURRENT_SOURCE_DIR}/integration/install.cmake"
+)
+if(NOT XLINK_BUILD_WIRE)
+    get_property(cases DIRECTORY PROPERTY TESTS)
+    set_tests_properties(${cases} PROPERTIES TIMEOUT 90)
+    return()
+endif()
+
 function(xlink_behavior name)
     add_executable(test_${name} "behavior/test_${name}.c")
     target_link_libraries(test_${name} PRIVATE xlink::xlink)
@@ -148,23 +193,6 @@ add_test(
         "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_ecosystem.py" --peer
         "$<TARGET_FILE:xlink_wire_peer>" --cc "${CMAKE_C_COMPILER}"
-)
-add_test(
-    NAME integration.installed-sdk
-    COMMAND
-        "${CMAKE_COMMAND}" "-DPARENT_BUILD=${PROJECT_BINARY_DIR}"
-        "-DSDK_TEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/consumer"
-        "-DSOURCE_HEADERS=${PROJECT_SOURCE_DIR}/include/xlink"
-        "-DINCLUDE_SUBDIR=${CMAKE_INSTALL_INCLUDEDIR}"
-        "-DPROFILE=${XLINK_PROFILE}" "-DC_COMPILER=${CMAKE_C_COMPILER}"
-        "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
-        "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
-        "-DGENERATOR_TOOLSET=${CMAKE_GENERATOR_TOOLSET}"
-        "-DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/integration/consumer"
-        "-DGENERATOR=${CMAKE_GENERATOR}" "-DBUILD_CONFIG=$<CONFIG>"
-        "-DC_FLAGS=${CMAKE_C_FLAGS}" "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
-        "-DLINK_FLAGS=${CMAKE_EXE_LINKER_FLAGS}" -P
-        "${CMAKE_CURRENT_SOURCE_DIR}/integration/install.cmake"
 )
 get_property(cases DIRECTORY PROPERTY TESTS)
 set_tests_properties(${cases} PROPERTIES TIMEOUT 90)

@@ -8,18 +8,57 @@ execute_process(
 )
 file(RENAME "${SDK_TEST_DIR}/original" "${prefix}")
 
-file(
-    GLOB_RECURSE source_headers
-    RELATIVE "${SOURCE_HEADERS}"
-    "${SOURCE_HEADERS}/*.h"
-)
-set(generated "${PARENT_BUILD}/generated/xlink")
-file(GLOB_RECURSE generated_headers RELATIVE "${generated}" "${generated}/*.h")
-set(expected_headers ${source_headers} ${generated_headers})
-list(REMOVE_DUPLICATES expected_headers)
-list(SORT expected_headers)
+set(missing unavailable_test_component)
+set(present kernel)
 set(installed "${prefix}/${INCLUDE_SUBDIR}/xlink")
+if(WITH_WIRE)
+    file(
+        GLOB_RECURSE source_headers
+        RELATIVE "${SOURCE_HEADERS}"
+        "${SOURCE_HEADERS}/*.h"
+    )
+    set(generated "${PARENT_BUILD}/generated/xlink")
+    file(
+        GLOB_RECURSE generated_headers
+        RELATIVE "${generated}"
+        "${generated}/*.h"
+    )
+    set(expected_headers ${source_headers} ${generated_headers})
+    list(REMOVE_DUPLICATES expected_headers)
+    execute_process(
+        COMMAND
+            "${CMAKE_COMMAND}" -E compare_files "${generated}/config.h"
+            "${installed}/config.h"
+        COMMAND_ERROR_IS_FATAL ANY
+    )
+    file(
+        STRINGS "${generated}/config.h"
+        flags
+        REGEX "^#define XLINK_HAS_[A-Z0-9_]+ [01]$"
+    )
+    if(NOT flags)
+        message(
+            FATAL_ERROR
+            "The producer configuration contains no capability flags"
+        )
+    endif()
+    list(APPEND present wire reliable rpc)
+    foreach(flag IN LISTS flags)
+        string(REGEX MATCH "XLINK_HAS_([A-Z0-9_]+) ([01])$" match "${flag}")
+        string(TOLOWER "${CMAKE_MATCH_1}" component)
+        if(CMAKE_MATCH_2)
+            list(APPEND present "${component}")
+        else()
+            list(APPEND missing "${component}")
+        endif()
+    endforeach()
+else()
+    set(expected_headers kernel.h status.h)
+    list(APPEND missing wire)
+endif()
+
 file(GLOB_RECURSE installed_headers RELATIVE "${installed}" "${installed}/*.h")
+list(SORT expected_headers)
 list(SORT installed_headers)
 if(
     NOT expected_headers
@@ -30,35 +69,6 @@ if(
         "Installed public headers differ: expected '${expected_headers}', installed '${installed_headers}'"
     )
 endif()
-execute_process(
-    COMMAND
-        "${CMAKE_COMMAND}" -E compare_files "${generated}/config.h"
-        "${installed}/config.h"
-    COMMAND_ERROR_IS_FATAL ANY
-)
-
-file(
-    STRINGS "${generated}/config.h"
-    flags
-    REGEX "^#define XLINK_HAS_[A-Z0-9_]+ [01]$"
-)
-if(NOT flags)
-    message(
-        FATAL_ERROR
-        "The producer configuration contains no capability flags"
-    )
-endif()
-set(present wire reliable rpc)
-set(missing unavailable_test_component)
-foreach(flag IN LISTS flags)
-    string(REGEX MATCH "XLINK_HAS_([A-Z0-9_]+) ([01])$" match "${flag}")
-    string(TOLOWER "${CMAKE_MATCH_1}" component)
-    if(CMAKE_MATCH_2)
-        list(APPEND present "${component}")
-    else()
-        list(APPEND missing "${component}")
-    endif()
-endforeach()
 string(JOIN "," components ${present})
 set(configure
     "${CMAKE_COMMAND}"
@@ -85,22 +95,28 @@ endif()
 if(GENERATOR_TOOLSET)
     list(APPEND configure -T "${GENERATOR_TOOLSET}")
 endif()
-execute_process(
-    COMMAND ${configure} -B "${SDK_TEST_DIR}/build"
-    COMMAND_ERROR_IS_FATAL ANY
-)
-execute_process(
-    COMMAND
-        "${CMAKE_COMMAND}" --build "${SDK_TEST_DIR}/build" --config
-        "${BUILD_CONFIG}"
-    COMMAND_ERROR_IS_FATAL ANY
-)
-execute_process(
-    COMMAND
-        "${CMAKE_CTEST_COMMAND}" --test-dir "${SDK_TEST_DIR}/build" -C
-        "${BUILD_CONFIG}" --no-tests=error --output-on-failure
-    COMMAND_ERROR_IS_FATAL ANY
-)
+function(build_consumer build)
+    execute_process(
+        COMMAND ${configure} -B "${build}" ${ARGN}
+        COMMAND_ERROR_IS_FATAL ANY
+    )
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" --build "${build}" --config "${BUILD_CONFIG}"
+        COMMAND_ERROR_IS_FATAL ANY
+    )
+    execute_process(
+        COMMAND
+            "${CMAKE_CTEST_COMMAND}" --test-dir "${build}" -C "${BUILD_CONFIG}"
+            --no-tests=error --output-on-failure
+        COMMAND_ERROR_IS_FATAL ANY
+    )
+endfunction()
+if(WITH_WIRE)
+    build_consumer("${SDK_TEST_DIR}/wire")
+endif()
+foreach(language C CXX)
+    build_consumer("${SDK_TEST_DIR}/kernel-${language}" "-DKERNEL_LANGUAGE=${language}" -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON)
+endforeach()
 
 # Probe each missing requirement separately. A compiler/dependency/configuration
 # failure cannot satisfy the expected package-level rejection.

@@ -1,0 +1,72 @@
+{
+  "target": "arm",
+  "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
+  "linker": "GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616",
+  "library_sha256": {
+    "libgcc.a": "c822b64c0f5c5e345de2e16e7c19ce90afa6eba66d44c83199063b22a83c6bda",
+    "libc.a": "8f7ef1234c214684d3e0ec33f1b39e07dd74af8d948c2e372c839342f5cb860b"
+  },
+  "simulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+  "source_sha256": "7f72b7e795264d0cbd252ab0ca163cd2bcc882cc6e16aa8de1a38bfc52e9ad04",
+  "kernel_symbols": [
+    "xlink_kernel_bind",
+    "xlink_kernel_deinit",
+    "xlink_kernel_init",
+    "xlink_kernel_quiesce",
+    "xlink_kernel_ready",
+    "xlink_kernel_state",
+    "xlink_kernel_step",
+    "xlink_kernel_submit",
+    "xlink_kernel_unbind"
+  ],
+  "text": 3512,
+  "data": 56,
+  "bss": 16,
+  "flash_span": 3568,
+  "static_span": 72,
+  "sram_symbols": {
+    "s_deliveries": 1,
+    "s_payload": 4,
+    "s_ingress": 8,
+    "s_kernel": 8,
+    "s_node": 24,
+    "s_slot": 24,
+    "alignment_and_gaps": 3
+  },
+  "stack_top": 536887296,
+  "lowest_sp": 536887112,
+  "stack_bytes": 184,
+  "instructions_reset_to_exit_trap": 3727,
+  "remaining_after_static_and_observed_stack": 16128,
+  "two_node": {
+    "kernel_symbols": [
+      "xlink_kernel_bind",
+      "xlink_kernel_deinit",
+      "xlink_kernel_init",
+      "xlink_kernel_quiesce",
+      "xlink_kernel_state",
+      "xlink_kernel_step",
+      "xlink_kernel_submit",
+      "xlink_kernel_unbind"
+    ],
+    "text": 3432,
+    "data": 72,
+    "bss": 56,
+    "flash_span": 3504,
+    "static_span": 128,
+    "sram_symbols": {
+      "queued.1": 4,
+      "kernel.7": 8,
+      "queued_expiry.2": 8,
+      "slot.3": 24,
+      "chassis.4": 32,
+      "nodes.0": 48,
+      "alignment_and_gaps": 4
+    },
+    "stack_top": 536887296,
+    "lowest_sp": 536887092,
+    "stack_bytes": 204,
+    "instructions_reset_to_exit_trap": 4189,
+    "remaining_after_static_and_observed_stack": 16052
+  }
+}

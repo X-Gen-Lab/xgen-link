@@ -9,28 +9,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <xlink/status.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/** \brief           Stable status values. BUSY allows retry with the same
- * input. */
-typedef enum {
-    XLINK_OK = 0,
-    XLINK_INVALID,
-    XLINK_NO_SPACE,
-    XLINK_BUSY,
-    XLINK_NOT_FOUND,
-    XLINK_UNSUPPORTED,
-    XLINK_IO,
-    XLINK_TIMEOUT,
-    XLINK_DENIED,
-    XLINK_CORRUPT,
-    XLINK_DUPLICATE,
-    XLINK_EXHAUSTED,
-    XLINK_CANCELLED
-} xlink_status_t;
 
 /** \brief           Network packet kinds shared by local and remote delivery.
  */

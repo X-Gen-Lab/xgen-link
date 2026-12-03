@@ -1,12 +1,12 @@
 {% extends "!layout.html" %}
 {% set english = language == 'en' %}
 {% set architecture_spec = pagename == 'next' or pagename.split('/')[0] in ('specification', 'adr') %}
-{% set milestone = 'M1' if pagename == 'specification/m1-results' else ('M0 / M1' if pagename == 'next' else 'M0') %}
+{% set milestone = {'specification/m1-results': 'M1', 'specification/m2-kernel': 'M2', 'next': 'Next'}.get(pagename, 'M0') %}
 {% set sibling_lang = 'zh' if english else 'en' %}
 {% set sibling_url = pathto('../' ~ sibling_lang ~ '/' ~ pagename ~ '.html', 1) %}
 
 {% block htmltitle %}
-  {% if architecture_spec %}<title>{{ title|striptags|e }} · XLink Next {{ milestone }}</title>{% else %}{{ super() }}{% endif %}
+  {% if architecture_spec %}<title>{{ title|striptags|e }} · XLink Next{% if pagename != 'next' %} {{ milestone }}{% endif %}</title>{% else %}{{ super() }}{% endif %}
 {% endblock %}
 
 {% block extrahead %}
@@ -79,10 +79,14 @@
 {% block footer %}
   <footer class="site-footer">
     <a href="{{ pathto(root_doc) }}">XGen Link</a>
-    {% if milestone == 'M1' and architecture_spec %}
+    {% if milestone == 'M2' %}
+      <span>{{ 'XLink Next · Local kernel' if english else 'XLink Next · 本地通信内核' }}</span>
+    {% elif milestone == 'M1' %}
       <span>{{ 'XLink Next · Protocol research' if english else 'XLink Next · 协议研究' }}</span>
     {% elif architecture_spec %}
       <span>{{ 'XLink Next · Architecture specification' if english else 'XLink Next · 架构规范' }}</span>
+    {% elif pagename == 'api' %}
+      <span>{{ 'C11 SDK · Public interfaces' if english else 'C11 开发包 · 公开接口' }}</span>
     {% else %}
       <span>{{ 'Wire v1 · C11 SDK' if english else 'Wire v1 · C11 开发包' }}</span>
     {% endif %}

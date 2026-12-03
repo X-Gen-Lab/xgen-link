@@ -1,0 +1,50 @@
+{
+  "target": "avr",
+  "compiler": "avr-gcc (GCC) 7.3.0",
+  "linker": "GNU ld (GNU Binutils) 2.26.20160125",
+  "library_sha256": {
+    "libgcc.a": "7d60c0b1f5d9441149dc645a35527ae02b5da1ef0c45801be42380bda520832d",
+    "libc.a": "1db13c8db759e78183e9fc12989a93f88c2e1cac3d58f4eb882fba0863df0ebf",
+    "crtattiny85.o": "ee371ae53f5a9630aabc4ec47922d04cbce455e983d25ce7bccc806f0068a254"
+  },
+  "simulator": "simavr 1.6",
+  "source_sha256": "c7943a602361d96153a9d48200136e1aaee631751df3a7d8f427086d02577e84",
+  "kernel_symbols": [
+    "xlink_kernel_bind",
+    "xlink_kernel_deinit",
+    "xlink_kernel_init",
+    "xlink_kernel_quiesce",
+    "xlink_kernel_ready",
+    "xlink_kernel_state",
+    "xlink_kernel_step",
+    "xlink_kernel_submit",
+    "xlink_kernel_unbind"
+  ],
+  "text": 4934,
+  "data": 76,
+  "bss": 10,
+  "flash_span": 5010,
+  "static_span": 86,
+  "sram_symbols": {
+    "s_deliveries": 1,
+    "s_payload": 4,
+    "s_kernel": 5,
+    "s_ingress": 8,
+    "s_node": 12,
+    "s_config": 14,
+    "s_slot": 15,
+    "s_flow": 27,
+    "alignment_and_gaps": 0
+  },
+  "stack_top": 607,
+  "lowest_sp": 524,
+  "stack_bytes": 83,
+  "cycles_main_to_exit": 9914,
+  "remaining_after_static_and_observed_stack": 343,
+  "sram_budget": {
+    "communication": 112,
+    "stack": 128,
+    "application": 128,
+    "margin": 144
+  }
+}

@@ -13,6 +13,8 @@ python scripts/ci/style_gate.py --all
 
 The host test configuration locates GoogleTest 1.16.0 or fetches the exact revision in `dependencies/googletest.lock.json`. Set `GTest_DIR` to an installed package for offline builds. Firmware builds need a C11 compiler and CMake. Crypto-enabled native builds use OpenSSL. Optional Python AEAD interoperability requires the `cryptography` package.
 
+For XLink Next M2, configure a separate build with `-DXLINK_BUILD_WIRE=OFF` and link `xlink::kernel`. The local-kernel guide includes the consumer configuration, host contract tests, and AVR and Cortex-M0 measurement commands. [M2 local kernel](docs/specification/en/m2-kernel.md)
+
 ## Build the handbook
 
 The Chinese MyST pages in `docs/zh/` define the handbook. Update the corresponding English catalogues in `docs/locale/en/LC_MESSAGES/` with reviewed text, including figure captions, alternatives and navigation labels. The build checks each page against Sphinx's gettext template and treats unresolved references and build warnings as errors. Architecture prose and tutorials link to generated C functions with the MyST C-domain role, as in the [Wire reference](docs/zh/wire.md).
