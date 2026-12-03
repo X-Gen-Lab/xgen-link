@@ -12,6 +12,65 @@ add_test(
         "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_kernel_vectors.py" --peer
         "$<TARGET_FILE:xlink_kernel_vectors>"
 )
+if(TARGET xlink_transport)
+    add_executable(test_transport behavior/test_transport.c)
+    add_executable(test_transport_rx behavior/test_transport_rx.c)
+    add_executable(test_transport_budget behavior/test_transport_budget.c)
+    foreach(contract transport transport_rx transport_budget)
+        target_link_libraries(test_${contract} PRIVATE xlink::transport)
+        add_test(NAME behavior.${contract} COMMAND test_${contract})
+    endforeach()
+    add_executable(xlink_transport_vectors integration/transport_vectors.c)
+    target_link_libraries(xlink_transport_vectors PRIVATE xlink::transport)
+    add_test(
+        NAME integration.transport-vectors
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_transport_vectors.py"
+            --peer "$<TARGET_FILE:xlink_transport_vectors>"
+    )
+    add_executable(
+        xlink_transport_endpoint_vectors
+        integration/transport_endpoint.c
+    )
+    target_link_libraries(
+        xlink_transport_endpoint_vectors
+        PRIVATE xlink::transport
+    )
+    add_test(
+        NAME integration.transport-endpoints
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_transport_endpoint.py"
+            --peer "$<TARGET_FILE:xlink_transport_endpoint_vectors>"
+    )
+    add_test(
+        NAME integration.transport-resources
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/transport/measure.py"
+    )
+    if(TARGET xlink_transport_schedule)
+        add_test(
+            NAME integration.transport-schedule
+            COMMAND xlink_transport_schedule
+        )
+    endif()
+    if(TARGET xlink_socketcan_transport)
+        add_executable(
+            xlink_transport_socketcan
+            integration/transport_socketcan.c
+        )
+        target_link_libraries(
+            xlink_transport_socketcan
+            PRIVATE xlink::socketcan_transport
+        )
+        add_test(
+            NAME integration.transport-socketcan
+            COMMAND xlink_transport_socketcan
+        )
+    endif()
+endif()
 if(TARGET xlink_kernel_local)
     add_test(NAME integration.kernel-local COMMAND xlink_kernel_local)
 endif()
@@ -28,8 +87,10 @@ add_test(
         "-DSDK_TEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/consumer"
         "-DSOURCE_HEADERS=${PROJECT_SOURCE_DIR}/include/xlink"
         "-DINCLUDE_SUBDIR=${CMAKE_INSTALL_INCLUDEDIR}"
-        "-DWITH_WIRE=${XLINK_BUILD_WIRE}" "-DPROFILE=${XLINK_PROFILE}"
-        "-DC_COMPILER=${CMAKE_C_COMPILER}"
+        "-DWITH_WIRE=${XLINK_BUILD_WIRE}"
+        "-DWITH_TRANSPORT=${XLINK_BUILD_TRANSPORT}"
+        "-DWITH_SOCKETCAN_TRANSPORT=$<TARGET_EXISTS:xlink_socketcan_transport>"
+        "-DPROFILE=${XLINK_PROFILE}" "-DC_COMPILER=${CMAKE_C_COMPILER}"
         "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
         "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
         "-DGENERATOR_TOOLSET=${CMAKE_GENERATOR_TOOLSET}"

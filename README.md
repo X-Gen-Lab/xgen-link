@@ -4,7 +4,7 @@ XGen Link provides C11 communication libraries for mixed embedded systems. Its W
 
 **[中文开发手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English developer handbook](https://x-gen-lab.github.io/xgen-link/en/)**
 
-The XLink Next M2 kernel delivers messages between logical nodes in the same execution domain. Link `xlink::kernel` for a heap-free C11 implementation with statically provisioned flows and caller-owned storage. The guide runs a local example and accounts for memory on a 512-byte MCU. [M2 本地内核](docs/specification/m2-kernel.md) · [M2 local kernel](docs/specification/en/m2-kernel.md) · [Architecture](docs/specification/en/README.md) · [M1 protocol research](docs/specification/en/m1-results.md)
+XLink Next provides local and single-hop delivery. Link `xlink::kernel` for heap-free delivery within one execution domain. Link `xlink::transport` for single-hop Classic CAN and CAN FD. The M3 guide follows a control sample through competing frames and calculates whether a separate Compact flow can meet its 5 ms adoption deadline. [M3 单跳传输](docs/specification/m3-transport.md) · [M3 single-hop transport](docs/specification/en/m3-transport.md) · [M2 本地内核](docs/specification/m2-kernel.md) · [M2 local kernel](docs/specification/en/m2-kernel.md) · [Architecture](docs/specification/en/README.md)
 
 ## Build and run
 

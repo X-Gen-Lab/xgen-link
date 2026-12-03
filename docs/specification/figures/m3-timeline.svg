@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="568" height="238" viewBox="0 0 568 238" role="img" aria-labelledby="title desc">
+  <title id="title">Classic CAN frame choices after the control sample arrives</title>
+  <desc id="desc">Each cell represents one modeled 160 microsecond transmission. With one context the background reply sends nineteen frames and then control sends thirteen. With two contexts the background reply sends one frame, control sends thirteen, and background sends the remaining eighteen. Control arrives at time 160 and finishes at 5120 or 2240 microseconds.</desc>
+  <defs>
+    <pattern id="cells" width="15" height="25" patternUnits="userSpaceOnUse" x="40">
+      <path d="M0 0V25" stroke="#fff" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect width="568" height="238" rx="10" fill="#f4f7f5"/>
+  <g font-family="sans-serif" fill="#183a32">
+    <rect x="40" y="15" width="17" height="13" rx="2" fill="#647681"/>
+    <text x="65" y="27" font-size="15">B · 74 B</text>
+    <rect x="167" y="15" width="17" height="13" rx="2" fill="#17735e"/>
+    <text x="192" y="27" font-size="15">C · 51 B</text>
+    <text x="520" y="27" text-anchor="end" font-size="15">1 CAN frame = 160 µs</text>
+    <text x="40" y="65" font-size="17" font-weight="bold">1 TX · 1 RX</text>
+    <text x="520" y="65" text-anchor="end" font-size="17">C · 4,960 µs</text>
+    <rect x="40" y="76" width="285" height="25" fill="#647681"/>
+    <rect x="325" y="76" width="195" height="25" fill="#17735e"/>
+    <rect x="40" y="76" width="480" height="25" fill="url(#cells)"/>
+    <text x="182.5" y="119" text-anchor="middle" font-size="14">19 B</text>
+    <text x="422.5" y="119" text-anchor="middle" font-size="14">13 C</text>
+    <text x="40" y="156" font-size="17" font-weight="bold">2 TX · 2 RX</text>
+    <text x="520" y="156" text-anchor="end" font-size="17">C · 2,080 µs</text>
+    <rect x="40" y="167" width="15" height="25" fill="#647681"/>
+    <rect x="55" y="167" width="195" height="25" fill="#17735e"/>
+    <rect x="250" y="167" width="270" height="25" fill="#647681"/>
+    <rect x="40" y="167" width="480" height="25" fill="url(#cells)"/>
+    <text x="47.5" y="210" text-anchor="middle" font-size="14">1 B</text>
+    <text x="152.5" y="210" text-anchor="middle" font-size="14">13 C</text>
+    <text x="385" y="210" text-anchor="middle" font-size="14">18 B</text>
+  </g>
+</svg>

@@ -41,7 +41,7 @@ def tracked_inputs(target):
 
 
 def build_leaf(build, target=None):
-    command = ["cmake", "-S", HERE, "-B", build, "-G", "Ninja", "-DXLINK_BUILD_WIRE=OFF",
+    command = ["cmake", "-S", HERE, "-B", build, "-G", "Ninja", "-DXLINK_BUILD_WIRE=OFF", "-DXLINK_BUILD_TRANSPORT=OFF",
                "-DCMAKE_BUILD_TYPE=MinSizeRel", "-DCMAKE_C_FLAGS_MINSIZEREL=-Os -DNDEBUG -fno-lto"]
     if target:
         command.append(f"-DCMAKE_TOOLCHAIN_FILE={ROOT}/cmake/toolchains/{TOOLCHAINS[target]}.cmake")

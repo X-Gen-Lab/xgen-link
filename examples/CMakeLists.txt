@@ -1,4 +1,8 @@
 if(NOT CMAKE_CROSSCOMPILING)
+    if(TARGET xlink_transport)
+        add_executable(xlink_transport_schedule transport_schedule.c)
+        target_link_libraries(xlink_transport_schedule PRIVATE xlink::transport)
+    endif()
     add_executable(xlink_kernel_local kernel_local.c)
     target_link_libraries(xlink_kernel_local PRIVATE xlink::kernel)
 endif()

@@ -13,7 +13,7 @@ python scripts/ci/style_gate.py --all
 
 The host test configuration locates GoogleTest 1.16.0 or fetches the exact revision in `dependencies/googletest.lock.json`. Set `GTest_DIR` to an installed package for offline builds. Firmware builds need a C11 compiler and CMake. Crypto-enabled native builds use OpenSSL. Optional Python AEAD interoperability requires the `cryptography` package.
 
-For XLink Next M2, configure a separate build with `-DXLINK_BUILD_WIRE=OFF` and link `xlink::kernel`. The local-kernel guide includes the consumer configuration, host contract tests, and AVR and Cortex-M0 measurement commands. [M2 local kernel](docs/specification/en/m2-kernel.md)
+To build XLink Next, set `-DXLINK_BUILD_WIRE=OFF`. The transport guide runs the scheduling example, the host contracts and the target resource measurements. For a local-kernel-only SDK also set `-DXLINK_BUILD_TRANSPORT=OFF`. [M3 single-hop transport](docs/specification/en/m3-transport.md) · [M2 local kernel](docs/specification/en/m2-kernel.md)
 
 ## Build the handbook
 

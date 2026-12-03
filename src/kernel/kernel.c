@@ -37,6 +37,10 @@ static xlink_kernel_node_t* node_for(const xlink_kernel_t* kernel,
     return i == NO_NODE ? NULL : &kernel->config->nodes[i];
 }
 
+static bool is_peer(const xlink_kernel_config_t* c, uint8_t index) {
+    return index >= c->node_count - c->peer_count;
+}
+
 typedef struct {
     const void* base;
     size_t size;
@@ -105,27 +109,32 @@ static xlink_status_t validate_flow(const xlink_kernel_config_t* c,
         f->kind != XLINK_KERNEL_RESPONSE) {
         return XLINK_UNSUPPORTED;
     }
-    if (!f->receive || !f->schema || !f->source_endpoint ||
-        !f->destination_endpoint ||
-        f->traffic_class > XLINK_KERNEL_BACKGROUND ||
-        node_index(c, f->source) == NO_NODE ||
-        node_index(c, f->destination) == NO_NODE) {
+    uint8_t source = node_index(c, f->source);
+    uint8_t target = node_index(c, f->destination);
+    if (!f->schema || !f->source_endpoint || !f->destination_endpoint ||
+        f->traffic_class > XLINK_KERNEL_BACKGROUND || source == NO_NODE ||
+        target == NO_NODE) {
         return XLINK_INVALID;
     }
-    if (f->size > s->capacity) {
-        return XLINK_NO_SPACE;
-    }
-    if ((s->capacity && !s->data) || (f->timed && !c->now) ||
-        f->timed != (s->expires_us != NULL) ||
-        ((uintptr_t)s->expires_us % _Alignof(uint64_t)) ||
-        ((uintptr_t)s->rpc % _Alignof(xlink_kernel_rpc_t))) {
+    bool outgoing = is_peer(c, target);
+    if (outgoing && (is_peer(c, source) || f->receive || s->capacity ||
+                     s->data || s->rpc || s->expires_us)) {
         return XLINK_INVALID;
     }
-    if (f->kind == XLINK_KERNEL_SAMPLE) {
-        if (s->rpc || !f->window || f->window >= UINT32_C(0x80000000)) {
+    if (!outgoing) {
+        if (f->size > s->capacity) {
+            return XLINK_NO_SPACE;
+        }
+        if (!f->receive || (s->capacity && !s->data) || (f->timed && !c->now) ||
+            f->timed != (s->expires_us != NULL) ||
+            (f->kind != XLINK_KERNEL_SAMPLE) != (s->rpc != NULL) ||
+            ((uintptr_t)s->expires_us % _Alignof(uint64_t)) ||
+            ((uintptr_t)s->rpc % _Alignof(xlink_kernel_rpc_t))) {
             return XLINK_INVALID;
         }
-    } else if (!s->rpc || f->window) {
+    }
+    if ((f->kind == XLINK_KERNEL_SAMPLE) != (f->window != 0U) ||
+        f->window >= UINT32_C(0x80000000)) {
         return XLINK_INVALID;
     }
     for (unsigned j = 0; j < i; ++j) {
@@ -140,7 +149,7 @@ xlink_status_t xlink_kernel_init(xlink_kernel_t* kernel,
                                  const xlink_kernel_config_t* c) {
     if (!kernel || !c || (uintptr_t)kernel % _Alignof(xlink_kernel_t) ||
         (uintptr_t)c % _Alignof(xlink_kernel_config_t) || !c->domain ||
-        (c->node_count && !c->nodes) ||
+        c->peer_count > c->node_count || (c->node_count && !c->nodes) ||
         (c->flow_count && (!c->flows || !c->slots)) ||
         (uintptr_t)c->nodes % _Alignof(xlink_kernel_node_t) ||
         (uintptr_t)c->flows % _Alignof(xlink_kernel_flow_t) ||
@@ -285,7 +294,8 @@ static xlink_status_t admit_sequence(xlink_kernel_slot_t* s, uint32_t sequence,
 }
 
 static xlink_status_t submit(const xlink_kernel_config_t* c, uint8_t index,
-                             const xlink_kernel_message_t* m) {
+                             const xlink_kernel_message_t* m,
+                             const uint64_t* first_us) {
     const xlink_kernel_flow_t* f = &c->flows[index];
     xlink_kernel_slot_t* s = &c->slots[index];
     xlink_kernel_node_t* source = &c->nodes[s->source_index];
@@ -314,8 +324,14 @@ static xlink_status_t submit(const xlink_kernel_config_t* c, uint8_t index,
             return XLINK_INVALID;
         }
     }
-    if (f->timed && c->now(c->clock_context) >= *m->expires_us) {
-        return XLINK_TIMEOUT;
+    if (f->timed) {
+        uint64_t now = c->now(c->clock_context);
+        if (first_us && now < *first_us) {
+            return XLINK_DENIED;
+        }
+        if (now >= *m->expires_us) {
+            return XLINK_TIMEOUT;
+        }
     }
     if ((s->flags & RUNNING) || (m->rpc && (s->flags & QUEUED))) {
         return XLINK_BUSY;
@@ -350,18 +366,69 @@ static xlink_status_t submit(const xlink_kernel_config_t* c, uint8_t index,
     return XLINK_OK;
 }
 
-xlink_status_t xlink_kernel_submit(xlink_kernel_t* kernel, uint32_t flow_id,
-                                   const xlink_kernel_message_t* message) {
+static uint8_t flow_index(const xlink_kernel_config_t* c, uint32_t flow_id) {
+    for (unsigned i = 0; i < c->flow_count; ++i) {
+        if (c->flows[i].id == flow_id) {
+            return (uint8_t)i;
+        }
+    }
+    return UINT8_MAX;
+}
+
+xlink_status_t xlink_kernel_describe(const xlink_kernel_t* kernel,
+                                     uint32_t flow_id,
+                                     xlink_kernel_binding_t* out) {
+    if (!kernel || !kernel->config || !out) {
+        return XLINK_INVALID;
+    }
+    const xlink_kernel_config_t* c = kernel->config;
+    uint8_t i = flow_index(c, flow_id);
+    if (i == UINT8_MAX) {
+        return XLINK_NOT_FOUND;
+    }
+    const xlink_kernel_slot_t* s = &c->slots[i];
+    const xlink_kernel_node_t* src = &c->nodes[s->source_index];
+    const xlink_kernel_node_t* dst = &c->nodes[s->target_index];
+    if (src->phase != XLINK_KERNEL_ACTIVE ||
+        dst->phase != XLINK_KERNEL_ACTIVE) {
+        return XLINK_BUSY;
+    }
+    *out = (xlink_kernel_binding_t){.flow = &c->flows[i],
+                                    .source_generation = src->generation,
+                                    .target_generation = dst->generation,
+                                    .domain = c->domain,
+                                    .source_peer = is_peer(c, s->source_index),
+                                    .target_peer = is_peer(c, s->target_index)};
+    return XLINK_OK;
+}
+
+static xlink_status_t submit_flow(xlink_kernel_t* kernel, uint32_t flow_id,
+                                  const xlink_kernel_message_t* message,
+                                  const uint64_t* first_us) {
     if (!kernel || !kernel->config || !message) {
         return XLINK_INVALID;
     }
     const xlink_kernel_config_t* c = kernel->config;
-    for (unsigned i = 0; i < c->flow_count; ++i) {
-        if (c->flows[i].id == flow_id) {
-            return submit(c, (uint8_t)i, message);
-        }
+    uint8_t i = flow_index(c, flow_id);
+    if (i == UINT8_MAX) {
+        return XLINK_NOT_FOUND;
     }
-    return XLINK_NOT_FOUND;
+    if (is_peer(c, c->slots[i].target_index) ||
+        is_peer(c, c->slots[i].source_index) != (first_us != NULL)) {
+        return XLINK_DENIED;
+    }
+    return submit(c, i, message, first_us);
+}
+
+xlink_status_t xlink_kernel_submit(xlink_kernel_t* kernel, uint32_t flow_id,
+                                   const xlink_kernel_message_t* message) {
+    return submit_flow(kernel, flow_id, message, NULL);
+}
+
+xlink_status_t xlink_kernel_ingress(xlink_kernel_t* kernel, uint32_t flow_id,
+                                    const xlink_kernel_message_t* message,
+                                    uint64_t first_us) {
+    return submit_flow(kernel, flow_id, message, &first_us);
 }
 
 static void dispatch(const xlink_kernel_config_t* c, uint16_t index) {

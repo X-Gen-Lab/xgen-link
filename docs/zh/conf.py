@@ -31,7 +31,7 @@ breathe_domain_by_extension = {"h": "c"}
 breathe_show_include = False
 # These C library/POSIX names and forward declarations belong outside the SDK index.
 nitpick_ignore = [("c:identifier", name) for name in (
-    "size_t", "int32_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "sockaddr", "socklen_t",
+    "size_t", "int32_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "uintptr_t", "sockaddr", "socklen_t",
     "xlink_runtime", "xlink_messenger", "xlink_topology",
 )]
 

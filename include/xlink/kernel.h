@@ -151,6 +151,10 @@ typedef struct {
     uint8_t flow_count;
     xlink_kernel_clock_fn now;
     void* clock_context;
+    /** The last peer_count nodes are remote generation references. The
+     * preceding nodes are owned by this runtime. Zero makes every node local.
+     * A peer destination has a null receive handler and empty slot storage. */
+    uint8_t peer_count;
 } xlink_kernel_config_t;
 
 /** \brief Caller-owned runtime. Zero-initialize once before first init.
@@ -161,6 +165,23 @@ typedef struct {
     uint16_t cursor;
     bool stepping;
 } xlink_kernel_t;
+
+/** \brief Snapshot of an active Flow binding. The Flow is borrowed from
+ * the immutable deployment. Both generations must be fenced on later use. */
+typedef struct {
+    const xlink_kernel_flow_t* flow;
+    uint64_t source_generation;
+    uint64_t target_generation;
+    uint16_t domain;
+    bool source_peer;
+    bool target_peer;
+} xlink_kernel_binding_t;
+
+/** \brief Describe a Flow with two active generations. Failure preserves out.
+ */
+xlink_status_t xlink_kernel_describe(const xlink_kernel_t* kernel,
+                                     uint32_t flow_id,
+                                     xlink_kernel_binding_t* out);
 
 /** \brief Check exclusive (domain, node) ownership before publishing a
  * deployment. Supply every current owner together with the candidate.
@@ -218,6 +239,15 @@ xlink_kernel_state_t xlink_kernel_state(const xlink_kernel_t* kernel,
  */
 xlink_status_t xlink_kernel_submit(xlink_kernel_t* kernel, uint32_t flow_id,
                                    const xlink_kernel_message_t* message);
+
+/** \brief Copy an admitted remote-source Flow to its local destination.
+ * The authorized transport owner checks the link, mapping and representation.
+ * The kernel enforces direction, current generations, schema, time, order
+ * and slot capacity. first_us is the original first frame ingress time on
+ * the kernel clock. A timed Flow rejects future ingress observations. */
+xlink_status_t xlink_kernel_ingress(xlink_kernel_t* kernel, uint32_t flow_id,
+                                    const xlink_kernel_message_t* message,
+                                    uint64_t first_us);
 
 /** \brief Observe immediate work without consuming it. M2 has no delayed
  * timers. A false result lets the owner wait for an external submission.

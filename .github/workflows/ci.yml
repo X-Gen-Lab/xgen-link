@@ -21,9 +21,15 @@ jobs:
       - name: Build and consume the standalone M2 kernel
         if: matrix.preset == 'host'
         run: |
-          cmake -S . -B build/kernel-only -G Ninja -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
+          cmake -S . -B build/kernel-only -G Ninja -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
           cmake --build build/kernel-only --parallel 4
           ctest --test-dir build/kernel-only --no-tests=error --output-on-failure --output-junit ctest.xml
+      - name: Build and consume the standalone M3 transport
+        if: matrix.preset == 'host'
+        run: |
+          cmake -S . -B build/transport-only -G Ninja -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
+          cmake --build build/transport-only --parallel 4
+          ctest --test-dir build/transport-only --no-tests=error --output-on-failure --output-junit ctest.xml
       - name: Reproduce the XLink Next M1 protocol experiments
         if: matrix.preset == 'host'
         shell: bash
@@ -39,8 +45,9 @@ jobs:
           fi
           sudo unshare --net -- bash -eu -c '
             ip link add xlink-ci type vcan
-            ip link set xlink-ci up
-            exec build/host/examples/xlink_network --linux xlink-ci
+            ip link set xlink-ci mtu 72 up
+            build/host/examples/xlink_network --linux xlink-ci
+            exec build/host/tests/xlink_transport_socketcan xlink-ci
           '
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -120,12 +127,23 @@ jobs:
       - name: Link and run the M2 local kernel leaf on the target ABI
         if: matrix.arch == 'avr' || matrix.arch == 'arm'
         run: python3 tests/integration/kernel/measure.py ${{ matrix.arch }} --output build/m2-kernel
+      - name: Measure two M3 lanes under Classic CAN and CAN FD
+        if: matrix.arch == 'avr' || matrix.arch == 'arm'
+        run: python3 tests/integration/transport/measure.py ${{ matrix.arch }} --output build/m3-transport
       - name: Run the M2 leaf on the 16-bit MSP430 simulator
         if: matrix.arch == 'msp430'
         run: |
           cmake -S tests/integration/kernel -B build/m2-msp430 -G Ninja -DXLINK_BUILD_WIRE=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
           cmake --build build/m2-msp430 --target m2_leaf
           msp430-elf-run build/m2-msp430/m2-leaf.elf
+      - name: Run Classic, FD and Compact transport on the 16-bit MSP430 simulator
+        if: matrix.arch == 'msp430'
+        run: |
+          cmake -S tests/integration/transport -B build/m3-msp430 -G Ninja -DXLINK_BUILD_WIRE=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
+          cmake --build build/m3-msp430 --target m3_classic m3_fd m3_compact
+          for mode in classic fd compact; do
+            msp430-elf-run "build/m3-msp430/m3-$mode.elf"
+          done
       - name: Keep firmware images, link maps and measured budgets together
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -140,6 +158,9 @@ jobs:
             build/roles/examples/xlink_*
             build/m1-memory/
             build/m2-kernel/
+            build/m3-transport/
+            build/m3-msp430/m3-*.elf
+            build/m3-msp430/m3-*.map
             build/m2-msp430/m2-leaf.elf
             build/m2-msp430/m2-leaf.map
       - name: Compile the Rust binding against the Cortex-M0 SDK
@@ -147,7 +168,7 @@ jobs:
         run: |
           export XLINK_SDK_DIR="$PWD/build/arm-sdk"
           export XLINK_CMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/cortex-m0.cmake"
-          cmake --build build/cpu --target xlink_kernel
+          cmake --build build/cpu --target xlink_kernel xlink_transport
           cmake --install build/cpu --prefix "$XLINK_SDK_DIR"
           rustup target add thumbv6m-none-eabi
           python3 bindings/rust/tests/test_cortex_m0.py --sdk "$XLINK_SDK_DIR"
@@ -221,7 +242,7 @@ jobs:
         run: |
           export XLINK_SDK_DIR="$PWD/build/sdk"
           export CARGO_TARGET_DIR="$PWD/build/cargo"
-          cmake --build build/full --target xlink_wire_peer xlink_kernel
+          cmake --build build/full --target xlink_wire_peer xlink_transport xlink_socketcan_transport
           cmake --install build/full --prefix "$XLINK_SDK_DIR"
           cargo test --offline --locked --manifest-path bindings/rust/Cargo.toml --all-features
           cargo test --offline --locked --release --manifest-path bindings/rust/Cargo.toml --no-default-features

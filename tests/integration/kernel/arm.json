@@ -7,7 +7,7 @@
     "libc.a": "8f7ef1234c214684d3e0ec33f1b39e07dd74af8d948c2e372c839342f5cb860b"
   },
   "simulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
-  "source_sha256": "7f72b7e795264d0cbd252ab0ca163cd2bcc882cc6e16aa8de1a38bfc52e9ad04",
+  "source_sha256": "cd8812d21d90ecdf3306e25b5a3f1fc099a9a761cdc11ea33262333bc34ae6a4",
   "kernel_symbols": [
     "xlink_kernel_bind",
     "xlink_kernel_deinit",
@@ -19,10 +19,10 @@
     "xlink_kernel_submit",
     "xlink_kernel_unbind"
   ],
-  "text": 3512,
+  "text": 3704,
   "data": 56,
   "bss": 16,
-  "flash_span": 3568,
+  "flash_span": 3760,
   "static_span": 72,
   "sram_symbols": {
     "s_deliveries": 1,
@@ -34,10 +34,10 @@
     "alignment_and_gaps": 3
   },
   "stack_top": 536887296,
-  "lowest_sp": 536887112,
-  "stack_bytes": 184,
-  "instructions_reset_to_exit_trap": 3727,
-  "remaining_after_static_and_observed_stack": 16128,
+  "lowest_sp": 536887096,
+  "stack_bytes": 200,
+  "instructions_reset_to_exit_trap": 3842,
+  "remaining_after_static_and_observed_stack": 16112,
   "two_node": {
     "kernel_symbols": [
       "xlink_kernel_bind",
@@ -49,10 +49,10 @@
       "xlink_kernel_submit",
       "xlink_kernel_unbind"
     ],
-    "text": 3432,
+    "text": 3620,
     "data": 72,
     "bss": 56,
-    "flash_span": 3504,
+    "flash_span": 3692,
     "static_span": 128,
     "sram_symbols": {
       "queued.1": 4,
@@ -66,7 +66,7 @@
     "stack_top": 536887296,
     "lowest_sp": 536887092,
     "stack_bytes": 204,
-    "instructions_reset_to_exit_trap": 4189,
+    "instructions_reset_to_exit_trap": 4247,
     "remaining_after_static_and_observed_stack": 16052
   }
 }

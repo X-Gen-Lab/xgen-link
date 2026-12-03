@@ -9,7 +9,8 @@
 #include <xlink/kernel.h>
 
 static bool valid_manifest(const xlink_kernel_config_t* config) {
-    if (!config || !config->domain || (config->node_count && !config->nodes) ||
+    if (!config || !config->domain || config->peer_count > config->node_count ||
+        (config->node_count && !config->nodes) ||
         (config->flow_count && (!config->flows || !config->slots))) {
         return false;
     }
@@ -27,12 +28,17 @@ static bool already_claimed(const xlink_kernel_config_t* const* configs,
     uint16_t id = current->nodes[node].id;
     for (size_t i = 0; i <= owner; ++i) {
         const xlink_kernel_config_t* previous = configs[i];
-        if (previous->domain != current->domain) {
+        if (previous->domain != current->domain ||
+            (i != owner &&
+             node >= (unsigned)(current->node_count - current->peer_count))) {
             continue;
         }
-        /* Earlier owners contribute every node; this owner contributes only
-         * the prefix before the current claim. */
-        unsigned end = i == owner ? node : previous->node_count;
+        /* Peer references can appear in many manifests, but all identities
+         * within a single manifest must be distinct. */
+        unsigned end =
+            i == owner
+                ? node
+                : (unsigned)(previous->node_count - previous->peer_count);
         for (unsigned j = 0; j < end; ++j) {
             if (previous->nodes[j].id == id) {
                 return true;

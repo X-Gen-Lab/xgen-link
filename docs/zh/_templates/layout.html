@@ -1,7 +1,7 @@
 {% extends "!layout.html" %}
 {% set english = language == 'en' %}
 {% set architecture_spec = pagename == 'next' or pagename.split('/')[0] in ('specification', 'adr') %}
-{% set milestone = {'specification/m1-results': 'M1', 'specification/m2-kernel': 'M2', 'next': 'Next'}.get(pagename, 'M0') %}
+{% set milestone = {'specification/m1-results': 'M1', 'specification/m2-kernel': 'M2', 'specification/m3-transport': 'M3', 'next': 'Next'}.get(pagename, 'M0') %}
 {% set sibling_lang = 'zh' if english else 'en' %}
 {% set sibling_url = pathto('../' ~ sibling_lang ~ '/' ~ pagename ~ '.html', 1) %}
 
@@ -79,7 +79,9 @@
 {% block footer %}
   <footer class="site-footer">
     <a href="{{ pathto(root_doc) }}">XGen Link</a>
-    {% if milestone == 'M2' %}
+    {% if milestone == 'M3' %}
+      <span>{{ 'XLink Next · Single-hop transport' if english else 'XLink Next · 单跳传输' }}</span>
+    {% elif milestone == 'M2' %}
       <span>{{ 'XLink Next · Local kernel' if english else 'XLink Next · 本地通信内核' }}</span>
     {% elif milestone == 'M1' %}
       <span>{{ 'XLink Next · Protocol research' if english else 'XLink Next · 协议研究' }}</span>

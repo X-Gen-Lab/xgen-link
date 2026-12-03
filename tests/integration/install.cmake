@@ -17,6 +17,7 @@ if(WITH_WIRE)
         RELATIVE "${SOURCE_HEADERS}"
         "${SOURCE_HEADERS}/*.h"
     )
+    list(FILTER source_headers EXCLUDE REGEX "^transport_")
     set(generated "${PARENT_BUILD}/generated/xlink")
     file(
         GLOB_RECURSE generated_headers
@@ -57,6 +58,26 @@ else()
     list(APPEND missing wire)
 endif()
 
+if(WITH_TRANSPORT)
+    list(APPEND present transport)
+    list(
+        APPEND expected_headers
+        transport_budget.h
+        transport_endpoint.h
+        transport_leaf.h
+        transport_frame.h
+        transport_rx.h
+        transport_tx.h
+    )
+else()
+    list(APPEND missing transport)
+endif()
+if(WITH_SOCKETCAN_TRANSPORT)
+    list(APPEND present socketcan_transport)
+    list(APPEND expected_headers transport_socketcan.h)
+else()
+    list(APPEND missing socketcan_transport)
+endif()
 file(GLOB_RECURSE installed_headers RELATIVE "${installed}" "${installed}/*.h")
 list(SORT expected_headers)
 list(SORT installed_headers)
@@ -115,7 +136,13 @@ if(WITH_WIRE)
     build_consumer("${SDK_TEST_DIR}/wire")
 endif()
 foreach(language C CXX)
-    build_consumer("${SDK_TEST_DIR}/kernel-${language}" "-DKERNEL_LANGUAGE=${language}" -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON)
+    build_consumer("${SDK_TEST_DIR}/kernel-${language}" "-DCONSUMER_LANGUAGE=${language}" -DCOMPONENT=kernel -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON)
+    if(WITH_TRANSPORT)
+        build_consumer("${SDK_TEST_DIR}/transport-${language}" "-DCONSUMER_LANGUAGE=${language}" -DCOMPONENT=transport -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON)
+    endif()
+    if(WITH_SOCKETCAN_TRANSPORT)
+        build_consumer("${SDK_TEST_DIR}/socketcan-${language}" "-DCONSUMER_LANGUAGE=${language}" -DCOMPONENT=socketcan_transport -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON)
+    endif()
 endforeach()
 
 # Probe each missing requirement separately. A compiler/dependency/configuration

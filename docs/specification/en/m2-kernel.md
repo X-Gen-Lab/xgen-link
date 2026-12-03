@@ -9,7 +9,7 @@ The first production XLink Next component is the separately linkable C11 library
 Build the local kernel and host example from the repository root. A library-only build needs CMake 3.21 or later and a C11 compiler. Running the acceptance tests below also requires Python 3.10 or later and a C++17 compiler for the installed SDK consumer. [Runnable deployment](../../../examples/kernel_local.c)
 
 ```sh
-cmake -S . -B build/kernel -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
+cmake -S . -B build/kernel -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
 cmake --build build/kernel
 ./build/kernel/examples/xlink_kernel_local
 ctest --test-dir build/kernel --output-on-failure --no-tests=error
@@ -40,7 +40,7 @@ target_link_libraries(app PRIVATE xlink::kernel)
 
 `xlink_kernel_init` checks the complete manifest and slot capacities before initializing any node as UNBOUND. The deployment assigns flow IDs across its manifests. Each kernel verifies uniqueness in its own table. Submission selects a flow by ID. Several flows may share an endpoint pair and operation, with independent schemas, traffic classes, quotas and sequence cursors. [Static object model](003-object-model.md) · [Public header](../../../include/xlink/kernel.h)
 
-The product calls `xlink_kernel_bind` to publish a trusted, nonzero, strictly increasing generation for each node. A single runtime can initialize directly. For multiple runtimes, serialize publication and pass all existing and proposed manifests to `xlink_kernel_check_partition`. A repeated node ID in one domain gives `XLINK_DUPLICATE` and the existing runtime continues operating. The check covers every reserved node in each manifest, including UNBOUND nodes. [Logical addressing](004-addressing.md)
+The product calls `xlink_kernel_bind` to publish a trusted, nonzero, strictly increasing generation for each node. A single runtime can initialize directly. For multiple runtimes, serialize publication and pass all existing and proposed manifests to `xlink_kernel_check_partition`. A repeated node ID in one domain gives `XLINK_DUPLICATE` and the existing runtime continues operating. The check covers every reserved local node in each manifest, including UNBOUND nodes. M3 lets a manifest declare a trailing list of peer references. Those entries carry no local address claim. [Logical addressing](004-addressing.md) · [M3 peer integration](m3-transport.md)
 
 Independent restarts within one runtime keep its manifest. To migrate an address across runtimes, drain its old node and revoke the old owner's ability to submit. An initialized runtime's node roster stays fixed through deinitialization. When rebuilding the affected manifests, preserve the address claims of all siblings and check the complete new deployment.
 
@@ -69,14 +69,16 @@ The host interoperability test compares six production callback views field by f
 
 The single-node images have two endpoints and one untimed SAMPLE flow. The caller reads the sequence and four velocity bytes from an eight-byte input cell, reuses the cell and verifies delivery, duplicate rejection, quiescence and drain. A second Cortex-M0 image runs the two-node timed example above. The linker map accounts for flash and static SRAM across each complete image. simavr and QEMU record the lowest stack pointer during the corresponding workload. [Leaf firmware](../../../tests/integration/kernel/leaf.c) · [Raw ATtiny85 record](../../../tests/integration/kernel/avr.json) · [Raw records for both Cortex-M0 images](../../../tests/integration/kernel/arm.json)
 
+The table reports the local-kernel workload rebuilt with the current SDK. The original M2 ATtiny85 image used 5,010 B of flash, 86 B static SRAM and 83 B of observed stack. [M2 release measurements](https://github.com/X-Gen-Lab/xgen-link/blob/d23b14620e0add5f94c951b6b53a079e44316471/docs/specification/en/m2-kernel.md)
+
 | Standalone image | Flash (B) | Static SRAM (B) | Observed stack (B) | SRAM after static and observed stack (B) |
 | --- | ---: | ---: | ---: | ---: |
 | M1 Compact codec, ATtiny85 | 2,268 | 133 | 145 | 234 |
-| M2 single node, ATtiny85 | 5,010 | 86 | 83 | 343 |
-| M2 single node, Cortex-M0 | 3,568 | 72 | 184 | 16,128 |
-| M2 two nodes and a clock, Cortex-M0 | 3,504 | 128 | 204 | 16,052 |
+| M2 single node, ATtiny85 | 5,230 | 88 | 89 | 335 |
+| M2 single node, Cortex-M0 | 3,760 | 72 | 200 | 16,112 |
+| M2 two nodes and a clock, Cortex-M0 | 3,692 | 128 | 204 | 16,052 |
 
-The ATtiny85's 86 B of static SRAM breaks down to 27 B for the flow, 15 B for its slot, 14 B for deployment configuration, 12 B for the node, 8 B for the input cell, 5 B for the runtime, 4 B for the copied payload and 1 B for the test callback count. M0 allocates 112 B to communication and 128 B to stack on this 512 B device. This image comes in 26 B and 45 B below those allocations. Of the remaining 343 B, 128 B is reserved for the application and 144 B for margin, leaving another 71 B. [M0 resource allocation](011-resource-model.md)
+The ATtiny85's 88 B of static SRAM comprises 27 B for the flow, 15 B for its slot, 15 B for deployment configuration, 12 B for the node, 8 B for the input cell, 5 B for the runtime, 4 B for the copied payload, 1 B for the test callback count and 1 B of alignment. M0 allocates 112 B to communication and 128 B to stack on this 512 B device. This image comes in 24 B and 39 B below those allocations. Of the remaining 335 B, 128 B is reserved for the application and 144 B for margin, leaving another 63 B. [M0 resource allocation](011-resource-model.md)
 
 The M1 Compact image measured on-wire encoding and decoding, with 126 B of static SRAM attributable to representation and configuration. The three M2 images measure local delivery. The two Arm workloads exercise different paths and retain different sections at link time, so their flash sizes cannot be subtracted to price an additional node. Deployments adding a physical driver, nesting interrupts or running other application callbacks must measure that complete path. [M1 resource comparison](m1-results.md)
 

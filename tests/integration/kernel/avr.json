@@ -8,7 +8,7 @@
     "crtattiny85.o": "ee371ae53f5a9630aabc4ec47922d04cbce455e983d25ce7bccc806f0068a254"
   },
   "simulator": "simavr 1.6",
-  "source_sha256": "c7943a602361d96153a9d48200136e1aaee631751df3a7d8f427086d02577e84",
+  "source_sha256": "c2be6d9bcd8f27070ad8baa260f94db6ae914d8a1d139471d610579a8510a6dd",
   "kernel_symbols": [
     "xlink_kernel_bind",
     "xlink_kernel_deinit",
@@ -20,27 +20,27 @@
     "xlink_kernel_submit",
     "xlink_kernel_unbind"
   ],
-  "text": 4934,
-  "data": 76,
+  "text": 5152,
+  "data": 78,
   "bss": 10,
-  "flash_span": 5010,
-  "static_span": 86,
+  "flash_span": 5230,
+  "static_span": 88,
   "sram_symbols": {
     "s_deliveries": 1,
     "s_payload": 4,
     "s_kernel": 5,
     "s_ingress": 8,
     "s_node": 12,
-    "s_config": 14,
+    "s_config": 15,
     "s_slot": 15,
     "s_flow": 27,
-    "alignment_and_gaps": 0
+    "alignment_and_gaps": 1
   },
   "stack_top": 607,
-  "lowest_sp": 524,
-  "stack_bytes": 83,
-  "cycles_main_to_exit": 9914,
-  "remaining_after_static_and_observed_stack": 343,
+  "lowest_sp": 518,
+  "stack_bytes": 89,
+  "cycles_main_to_exit": 10121,
+  "remaining_after_static_and_observed_stack": 335,
   "sram_budget": {
     "communication": 112,
     "stack": 128,

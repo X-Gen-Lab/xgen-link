@@ -17,8 +17,8 @@ msgstr ""
 msgid "C SDK 接口参考"
 msgstr "C SDK reference"
 
-msgid "同一执行域内的静态 Flow 使用 `xlink::kernel`。Wire v1 网络和设备服务使用 `xlink::xlink`，安装包的 `xlink/config.h` 列出相应能力。下方声明、参数、单位和缓冲区寿命来自公开头文件。"
-msgstr "Use `xlink::kernel` for static flows within one execution domain. Use `xlink::xlink` for Wire v1 networking and device services. The installed `xlink/config.h` lists those capabilities. The public headers provide the declarations, units and buffer lifetimes below."
+msgid "同一执行域内的静态 Flow 使用 `xlink::kernel`。XLink Next 的 CAN 单跳传输使用 `xlink::transport`。Wire v1 网络和设备服务使用 `xlink::xlink`，安装包的 `xlink/config.h` 列出 Wire 能力。下方声明、参数、单位和缓冲区寿命来自公开头文件。"
+msgstr "Use `xlink::kernel` for static flows within one execution domain and `xlink::transport` for single-hop XLink Next CAN traffic. Wire v1 networking and device services use `xlink::xlink`. The installed `xlink/config.h` lists the Wire capabilities. The public headers provide the declarations, units and buffer lifetimes below."
 
 msgid "我要做的事"
 msgstr "Task"
@@ -62,8 +62,20 @@ msgstr ""
 msgid "版本、状态与消息描述符"
 msgstr "Versions, status and message descriptors"
 
-msgid "`xlink/status.h` 定义两个库共用的状态值。`xlink/xlink.h` 提供 Wire v1 的 Runtime、Messaging 和 Executor 入口。`xlink/config.h` 的能力宏取 0 或 1。`xlink/types.h` 定义 Wire 消息种类和含借用数据的描述符。示例见[第一次运行](quickstart.md)。"
-msgstr "`xlink/status.h` defines status values shared by both libraries. `xlink/xlink.h` exposes the Wire v1 Runtime, Messaging and Executor. Capability macros in `xlink/config.h` are 0 or 1. `xlink/types.h` defines Wire message kinds and descriptors with borrowed data. See [first run](quickstart.md)."
+msgid "`xlink/status.h` 定义 SDK 共用的状态值。`xlink/xlink.h` 提供 Wire v1 的 Runtime、Messaging 和 Executor 入口。`xlink/config.h` 的能力宏取 0 或 1。`xlink/types.h` 定义 Wire 消息种类和含借用数据的描述符。示例见[第一次运行](quickstart.md)。"
+msgstr "`xlink/status.h` defines the shared SDK status values. `xlink/xlink.h` exposes the Wire v1 Runtime, Messaging and Executor. Capability macros in `xlink/config.h` are 0 or 1. `xlink/types.h` defines Wire message kinds and descriptors with borrowed data. See [first run](quickstart.md)."
+
+msgid "逐帧调度 Classic CAN 或 CAN FD，检查邮箱交接和实时预算"
+msgstr "Schedule Classic CAN or CAN FD one frame at a time and check mailbox handoff and time budgets"
+
+msgid "[M3 单跳传输](specification/m3-transport.md)"
+msgstr "[M3 single-hop transport](specification/m3-transport.md)"
+
+msgid "M3 单跳传输与实时准入"
+msgstr "M3 single-hop transport and real-time admission"
+
+msgid "下方依次列出帧表示、发送调度、接收重组、端点、固定遥测发布、准入计算与 Linux SocketCAN 接口。驱动交接后的字节寿命、上层忙时的消费状态以及预算算例见 [M3 传输指南](specification/m3-transport.md)。"
+msgstr "The headers below cover frame representation, TX scheduling, RX reassembly, endpoints, the fixed telemetry publisher, admission analysis and the Linux SocketCAN adapter. The [M3 transport guide](specification/m3-transport.md) explains lifetime after driver handoff, byte consumption under backpressure and the timing example."
 
 msgid "Runtime 与 Executor"
 msgstr "Runtime and Executor"
