@@ -1,0 +1,66 @@
+# 007 · Canonical representation and hop envelope
+
+[简体中文](../007-canonical-encoding.md)
+
+**M0 contract.** An endpoint encodes the logical Message as an immutable PDU. A router forwards on the same-domain destination and owns the mutable hop envelope. A binding maps the entire envelope to link records and reassembles segments on that hop when needed. The endpoints own business stream offsets and commit progress. [Addressing](004-addressing.md) · [Transport](009-transport.md)
+
+**M1 research input.** Candidate A provides bytes that independent implementations can compare. It covers same-domain unicast SAMPLE, REQUEST and successful RESPONSE with statically bound services, flows and schemas. The research discriminator, type numbers, TLV assignments, 16-byte header and checksum remain subjects for M1 comparison. The following bytes identify this candidate only.
+
+## Immutable PDU
+
+All multibyte integers are little-endian, without padding. A record with an established boundary contains `header[H] || payload[P] || crc32c_le[4]`. Check the deployment limit first and bound each subsequent read by the supplied record length.
+
+| Byte offset | Encoding | Candidate A meaning |
+| --- | --- | --- |
+| 0 | u8 | High nibble is research discriminator `0xA`. Low nibble 1 is SAMPLE, 3 REQUEST, 4 RESPONSE |
+| 1 | u8 | Flags. Send zero and reject any nonzero value |
+| 2 | u8 | Claimed traffic class. 0 Critical, 1 Realtime, 2 Transactional, 3 Background. Deployment checks the admitted class for the flow |
+| 3 | u8 | `H`, the offset of the first payload byte, including base header and all TLVs |
+| 4–5 | u16 | `P`, application payload length only, possibly zero |
+| 6–7 / 8–9 | Two u16 | Source and destination unicast node IDs |
+| 10–11 / 12–13 | Two u16 | Source and destination endpoint IDs |
+| 14–15 | u16 | Common domain ID |
+| 16 up to H | TLVs | Zero or more structurally, with required entries checked by message kind |
+| Starting at H | P bytes, then 4 bytes | Payload interpreted by the application schema, followed by CRC32C |
+
+Every address field is nonzero. Cross-domain and group destinations require their own contract and representation. The field widths allow `16 ≤ H ≤ 255` and `0 ≤ P ≤ 65535`, giving a geometric maximum of 65,794 bytes. Configure a lower PDU cap per path. The vectors use 128 bytes. On a target with 16-bit `size_t`, check `20 ≤ n ≤ max_pdu`, then `16 ≤ H ≤ n−4` and `P == n−4−H`. Trailing bytes invalidate the record. Input length is a validation operand and cannot authorize unbounded allocation.
+
+CRC32C covers offset zero through the last payload byte, including skipped extensions. Use reflected Castagnoli polynomial `0x82F63B78`, initial register and final XOR `0xFFFFFFFF`, processing the least significant bit first in each byte. ASCII `123456789` gives `0xE3069283`, stored as `83 92 06 e3`.
+
+## Extensions and endpoint admission
+
+Each entry is `tag:u8, value_bytes:u8, value[value_bytes]`. A set high bit requires the endpoint to understand the entry. The low seven bits carry its number from 1 to 127. Entries occur in strictly increasing numerical order by those seven bits, without padding. Validate the two-byte entry header and its entire value within H. Reject duplicates, out-of-order entries, number zero, a known entry with its critical bit cleared, or an incorrect known width. Skip an unknown optional entry by length. Reject an unknown critical entry at the endpoint. The available header can contain at most 119 entries.
+
+| Tag | Little-endian value | Message kind |
+| --- | --- | --- |
+| `0x81` | Source Generation:u64, target Generation:u64, Sample Sequence:u32 | Required in SAMPLE |
+| `0x82` | Source Generation:u64, source Message ID:u64, intended target Generation:u64 | Required in REQUEST and RESPONSE |
+| `0x83` | Requester Generation:u64, requester Transaction ID:u64 | Required in REQUEST and RESPONSE |
+| `0x84` | Outcome:u8. This research profile implements 0 only, meaning success as defined by the service contract | Required in RESPONSE |
+
+For each kind accept only the known entries shown for it. Both generations must be nonzero and match their active bindings. The transaction generation equals the source generation in a request and the target generation in a response. The responder supplies its own message identity. Before completion the initiator checks the reversed addresses and generations and matches the transaction key against live state. A retry retains the logical identity. A future protected representation that reseals the logical message must use a fresh independent security counter. [Messaging](005-message-semantics.md) · [Identity](006-identity.md)
+
+The endpoint admits delivery after validating structure, CRC, capabilities, identities, access policy and freshness. Rejection cannot create a transaction, advance a SAMPLE cursor or call a service. Candidate A provides accidental corruption detection. Authorization depends on trusted deployment. Reject this candidate at deployment for a flow requiring end-to-end authentication, confidentiality, source timestamps or stream credit. Support for a secured representation requires joint verification of the crypto provider, immutable associated data, tag layout, security associations and replay processing. The static SAMPLE mapping admits this chapter's four-byte schema. The research RPC binds `0101/0050 → 0102/0051`, with two-byte requests and successful replies, Transactional class and reversed direction on return. Reject an unregistered endpoint, wrong class, ambiguous schema or length outside the schema. [Security](014-security-model.md)
+
+## Router mutation boundary
+
+The bounded, single-hop research record is `remaining_hops:u8 || immutable_pdu || outer_crc32c_le:u32`. The outer CRC covers the first two parts. The PDU retains its own CRC. The record cap is the configured PDU cap plus five bytes, with checked addition at configuration. A router checks inner and outer lengths, checksums, the routable base and TLV boundaries, then selects the egress by local route policy. It preserves end-to-end extensions it need not interpret, including an unknown entry marked critical for its destination.
+
+- A local destination permits allowance zero and still performs all endpoint checks.
+- Drop and account for a nonlocal packet with zero allowance. Otherwise decrement once and recompute the outer CRC. Backpressure retries of the same forwarding operation reuse the already decremented envelope.
+- At a trust-domain translation a gateway terminates the original operation and initiates a separately authorized one. The binding must meet the actual per-hop integrity and confidentiality requirements. Link retransmission, segmentation and CRC confer no publisher authorization.
+
+## Reproducible sample
+
+In domain 1, `0101/0040 → 0102/0041` (hexadecimal node/endpoint pairs), generations 7→9, sequence `0x01020304`. The static schema supplies linear velocity −123 mm/s and angular velocity +45 mrad/s. This 46-byte SAMPLE contains a 16-byte base, 22-byte Sample TLV, four payload bytes and four CRC bytes.
+
+```text
+a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00
+81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01
+85 ff 2d 00
+81 aa 86 f3
+```
+
+The envelope with allowance 1 ends in `0a 0a e3 22`. After one router the allowance is zero and the outer check is `56 0d eb 6d`, with identical intervening 46 bytes. A second pair exchanges a two-byte request and a two-byte response in 66-byte and 69-byte PDUs. Requester transaction ID is 64. Request and response message IDs are 32 and 136 respectively.
+
+Run `python3 docs/specification/vectors/check_encoding.py`. The encoding checker returns a reconstructed logical descriptor. The [messaging](005-message-semantics.md) and [time](013-time-model.md) contracts verify pending-operation matching, age checks and final endpoint use. Literal vectors cover damaged checksums on either layer, a truncated TLV with a valid CRC, transparent forwarding and endpoint refusal of an unknown critical entry, obsolete generations and response correlation. M1 compares the size distribution for deployed schemas, extension and security overhead, and target Flash, stack and decode costs before selecting the production layout. [Known-answer vectors](../vectors/encoding.json) · [Compact and Local](008-compact-encoding.md)

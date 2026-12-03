@@ -1,0 +1,147 @@
+{
+  "frame_costs": [
+    {"id": "BUS-V1", "record_bytes": 26, "bytes_per_frame": 5, "bits_per_frame": 160, "bitrate": 1000000, "period_us": 10000, "expect": {"frames": 6, "busy_us": 960, "utilization_ppm": 96000}},
+    {"id": "BUS-V1-TIME", "record_bytes": 32, "bytes_per_frame": 5, "bits_per_frame": 160, "bitrate": 1000000, "period_us": 10000, "expect": {"frames": 7, "busy_us": 1120, "utilization_ppm": 112000}},
+    {"id": "BUS-COMPACT", "record_bytes": 8, "bytes_per_frame": 8, "bits_per_frame": 160, "bitrate": 1000000, "period_us": 10000, "expect": {"frames": 1, "busy_us": 160, "utilization_ppm": 16000}}
+  ],
+  "response_times": [
+    {
+      "id": "RT-CONTROL", "blocking_us": 160, "channel_us": 160, "deadline_us": 5000,
+      "other_costs_us": {"source": 300, "driver_feed": 200, "receive": 400, "apply": 1000},
+      "higher": [{"cost_us": 160, "period_us": 20000, "burst": 1, "jitter_us": 0}],
+      "expect": {"decision": "conditional_fit", "channel_response_us": 480, "total_us": 2380, "slack_us": 2620}
+    },
+    {
+      "id": "RT-UNKNOWN-FIFO", "blocking_us": null, "channel_us": 160, "deadline_us": 5000,
+      "other_costs_us": {}, "higher": [],
+      "expect": {"decision": "unknown_bound"}
+    },
+    {
+      "id": "RT-REPEATED-INTERFERENCE", "blocking_us": 320, "channel_us": 160, "deadline_us": 900,
+      "other_costs_us": {}, "higher": [{"cost_us": 200, "period_us": 600, "burst": 1, "jitter_us": 50}],
+      "expect": {"decision": "conditional_fit", "channel_response_us": 880, "total_us": 880, "slack_us": 20}
+    },
+    {
+      "id": "RT-BURST", "blocking_us": 0, "channel_us": 100, "deadline_us": 400,
+      "other_costs_us": {}, "higher": [{"cost_us": 70, "period_us": 1000, "burst": 3, "jitter_us": 0}],
+      "expect": {"decision": "conditional_fit", "channel_response_us": 310, "total_us": 310, "slack_us": 90}
+    },
+    {
+      "id": "RT-OVERLOAD", "blocking_us": 160, "channel_us": 160, "deadline_us": 5000,
+      "other_costs_us": {}, "higher": [{"cost_us": 160, "period_us": 100, "burst": 1, "jitter_us": 0}],
+      "expect": {"decision": "deadline_unproven"}
+    },
+    {
+      "id": "RT-EXACT-DEADLINE", "blocking_us": 0, "channel_us": 160, "deadline_us": 160,
+      "other_costs_us": {}, "higher": [],
+      "expect": {"decision": "deadline_unproven"}
+    }
+  ],
+  "source_ages": [
+    {
+      "id": "AGE-RECEIPT-ONLY", "method": "remote_receipt_only", "since_receipt_upper_us": 1,
+      "limit_us": 5000, "expect": {"decision": "unknown_age"}
+    },
+    {
+      "id": "AGE-BOUND", "method": "residence", "trusted_current_path": true, "generation_to_receipt_us": 1380,
+      "since_receipt_upper_us": 1000, "limit_us": 5000, "expect": {"decision": "valid", "age_upper_us": 2380}
+    },
+    {
+      "id": "AGE-PATH-CHANGED", "method": "residence", "trusted_current_path": false, "generation_to_receipt_us": 1380,
+      "since_receipt_upper_us": 100, "limit_us": 5000, "expect": {"decision": "unknown_age"}
+    },
+    {
+      "id": "AGE-UNBOUNDED-SOURCE-CACHE", "method": "residence", "trusted_current_path": true,
+      "generation_to_receipt_us": null, "since_receipt_upper_us": 2, "limit_us": 5000, "expect": {"decision": "unknown_age"}
+    },
+    {
+      "id": "AGE-APPLY-BOUNDARY", "method": "residence", "trusted_current_path": true, "generation_to_receipt_us": 1380,
+      "since_receipt_upper_us": 3620, "limit_us": 5000, "expect": {"decision": "expired", "age_upper_us": 5000}
+    },
+    {
+      "id": "AGE-MAPPED", "method": "mapped", "mapping_current": true, "source_us": 100000, "use_us": 104960,
+      "source_error_us": 10, "use_error_us": 10, "since_sync_us": 120000, "relative_drift_ppm": 50,
+      "limit_us": 5000, "expect": {"decision": "valid", "age_upper_us": 4986}
+    },
+    {
+      "id": "AGE-HOLDOVER-AT-LIMIT", "method": "mapped", "mapping_current": true, "source_us": 100000, "use_us": 104970,
+      "source_error_us": 5, "use_error_us": 5, "since_sync_us": 400000, "relative_drift_ppm": 50,
+      "limit_us": 5000, "expect": {"decision": "expired", "age_upper_us": 5000}
+    },
+    {
+      "id": "AGE-LOST-MAPPING", "method": "mapped", "mapping_current": false, "source_us": 100, "use_us": 101,
+      "source_error_us": 0, "use_error_us": 0, "since_sync_us": 1, "relative_drift_ppm": 0,
+      "limit_us": 5000, "expect": {"decision": "unknown_age"}
+    },
+    {
+      "id": "AGE-FUTURE", "method": "mapped", "mapping_current": true, "source_us": 105000, "use_us": 104900,
+      "source_error_us": 2, "use_error_us": 2, "since_sync_us": 2000, "relative_drift_ppm": 50,
+      "limit_us": 5000, "expect": {"decision": "invalid_future"}
+    }
+  ],
+  "tick_intervals": [
+    {"id": "TICK-WRAP", "width": 16, "then": 65532, "now": 3, "observation_bound_ticks": 200, "expect": {"elapsed_ticks": 7}},
+    {"id": "TICK-HALF", "width": 16, "then": 0, "now": 32768, "observation_bound_ticks": 32768, "expect": {"decision": "unknown_time"}},
+    {"id": "TICK-UNOBSERVED", "width": 16, "then": 9, "now": 10, "observation_bound_ticks": null, "expect": {"decision": "unknown_time"}}
+  ],
+  "untimed_contracts": [
+    {"id": "T0-TELEMETRY", "needs_timer": false, "needs_source_age": false, "expect": {"decision": "time_requirements_met"}},
+    {"id": "T0-REASSEMBLY-EXPIRY", "needs_timer": true, "needs_source_age": false, "expect": {"decision": "insufficient_clock"}}
+  ],
+  "scheduled_windows": [
+    {
+      "id": "T4-WINDOW", "mapping_current": true, "width_us": 500, "record_us": 160,
+      "clock_error_us": 10, "gate_jitter_us": 20, "driver_jitter_us": 15,
+      "expect": {"decision": "conditional_fit", "guard_per_edge_us": 45, "usable_us": 410}
+    },
+    {
+      "id": "T4-GUARD-COLLISION", "mapping_current": true, "width_us": 240, "record_us": 160,
+      "clock_error_us": 10, "gate_jitter_us": 20, "driver_jitter_us": 15,
+      "expect": {"decision": "insufficient_slot", "guard_per_edge_us": 45, "usable_us": 150}
+    },
+    {
+      "id": "T4-LOST-LOCK", "mapping_current": false, "width_us": 500, "record_us": 160,
+      "clock_error_us": 10, "gate_jitter_us": 20, "driver_jitter_us": 15,
+      "expect": {"decision": "clock_unavailable"}
+    }
+  ],
+  "workspace_layouts": [
+    {
+      "id": "RAM-LAYOUT-EXACT", "size_bits": 16, "base": 0, "prefix_bytes": 5, "capacity_bytes": 96,
+      "regions": [{"count": 3, "size": 9, "align": 4}, {"count": 3, "size": 16, "align": 8}],
+      "expect": {"decision": "fits", "offsets": [8, 48], "required_bytes": 96}
+    },
+    {
+      "id": "RAM-LAYOUT-SHORT", "size_bits": 16, "base": 0, "prefix_bytes": 5, "capacity_bytes": 95,
+      "regions": [{"count": 3, "size": 9, "align": 4}, {"count": 3, "size": 16, "align": 8}],
+      "expect": {"decision": "too_short", "offsets": [8, 48], "required_bytes": 96}
+    },
+    {
+      "id": "RAM-LAYOUT-BASE", "size_bits": 16, "base": 4, "prefix_bytes": 5, "capacity_bytes": 96,
+      "regions": [{"count": 3, "size": 9, "align": 4}, {"count": 3, "size": 16, "align": 8}],
+      "expect": {"decision": "misaligned"}
+    },
+    {
+      "id": "RAM-LAYOUT-WIDTH", "size_bits": 16, "base": 0, "prefix_bytes": 0, "capacity_bytes": 65535,
+      "regions": [{"count": 4096, "size": 16, "align": 4}],
+      "expect": {"decision": "size_overflow"}
+    }
+  ],
+  "sram_targets": [
+    {"id": "RAM-LEAF", "capacity": 512, "communication": 112, "stack": 128, "application": 128, "expect": {"allocated_bytes": 368, "reserve_bytes": 144}},
+    {"id": "RAM-ENDPOINT", "capacity": 4096, "communication": 1024, "stack": 1024, "application": 1536, "expect": {"allocated_bytes": 3584, "reserve_bytes": 512}},
+    {"id": "RAM-REALTIME", "capacity": 16384, "communication": 4096, "stack": 3072, "application": 6144, "expect": {"allocated_bytes": 13312, "reserve_bytes": 3072}}
+  ],
+  "history_requirements": [
+    {
+      "id": "HISTORY-RETRY", "retry_span_us": 100000, "path_delay_us": 20000, "handler_us": 40000,
+      "release_delay_us": 0, "extra_burst": 2, "rate_per_second": 25,
+      "expect": {"retention_us": 120000, "occupancy_us": 120000, "slots": 5}
+    },
+    {
+      "id": "HISTORY-LONG-HANDLER", "retry_span_us": 100000, "path_delay_us": 20000, "handler_us": 250000,
+      "release_delay_us": 0, "extra_burst": 2, "rate_per_second": 25,
+      "expect": {"retention_us": 120000, "occupancy_us": 250000, "slots": 9}
+    }
+  ]
+}
