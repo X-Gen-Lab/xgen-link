@@ -1,0 +1,30 @@
+# XGen Link developer handbook.
+msgid ""
+msgstr ""
+"Project-Id-Version: XGen Link 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-03 10:23+0800\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: X-Gen Lab\n"
+"Language: en\n"
+"Language-Team: English\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "XLink Next · M0 架构规范"
+msgstr "XLink Next · M0 architecture specification"
+
+msgid "M0 定下逻辑节点、消息语义、资源所有权和实时 Flow 的合同。阅读 100 Hz 控制算例时，可以一路追到 CAN 帧、接收队列、最后使用样本的控制任务，以及 5 ms 有效期内的每项预算。"
+msgstr "M0 fixes the contracts for logical nodes, message semantics, resource ownership and real-time flows. Follow the 100 Hz control example from a CAN frame and receive queue to the task that adopts the sample, and account for each term in its 5 ms lifespan."
+
+msgid "下面的规范索引给出 15 章详细设计、16 项决策、可执行输入与预期结果，以及 M1 需要比较的候选方案。当前 C11 SDK 的使用说明仍可从[已发布接口](api.md)和[参考部署](deployment.md)进入。"
+msgstr "The specification index covers the 15 chapters, 16 decisions, executable inputs and expected outcomes, and the alternatives to compare in M1. The current C11 SDK is documented in the [published API](api.md) and [reference deployment](deployment.md)."
+
+msgid "通过同一 Flow 提交的消息可以进入本地队列、紧凑 CAN 通道或通用可路由 PDU。"
+msgstr "The same logical flow can be delivered through a local queue, a compact CAN channel or a routable canonical PDU."
+
+msgid "地址、Schema、时间和信任要求决定哪些表示能够承载这条 Flow。"
+msgstr "Address, schema, time and trust requirements determine which representations can carry this flow."

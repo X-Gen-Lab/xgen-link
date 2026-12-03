@@ -1,7 +1,12 @@
 {% extends "!layout.html" %}
 {% set english = language == 'en' %}
+{% set architecture_spec = pagename == 'next' or pagename.split('/')[0] in ('specification', 'adr') %}
 {% set sibling_lang = 'zh' if english else 'en' %}
 {% set sibling_url = pathto('../' ~ sibling_lang ~ '/' ~ pagename ~ '.html', 1) %}
+
+{% block htmltitle %}
+  {% if architecture_spec %}<title>{{ title|striptags|e }} · XLink Next M0</title>{% else %}{{ super() }}{% endif %}
+{% endblock %}
 
 {% block extrahead %}
   <link rel="icon" type="image/svg+xml" href="{{ pathto('_static/mark.svg', 1) }}">
@@ -18,7 +23,7 @@
         <img src="{{ pathto('_static/mark.svg', 1) }}" width="34" height="34" alt="">
         <span>XGen Link</span>
       </a>
-      <span class="edition">v{{ release }}</span>
+      <span class="edition">{{ 'M0' if architecture_spec else 'v' ~ release }}</span>
       <nav class="mast-actions" aria-label="{{ 'Site' if english else '站点功能' }}">
         <form class="search-form" role="search" action="{{ pathto('search') }}">
           <label>
@@ -73,7 +78,11 @@
 {% block footer %}
   <footer class="site-footer">
     <a href="{{ pathto(root_doc) }}">XGen Link</a>
-    <span>{{ 'Wire v1 · C11 SDK' if english else 'Wire v1 · C11 开发包' }}</span>
+    {% if architecture_spec %}
+      <span>{{ 'XLink Next · Architecture specification' if english else 'XLink Next · 架构规范' }}</span>
+    {% else %}
+      <span>{{ 'Wire v1 · C11 SDK' if english else 'Wire v1 · C11 开发包' }}</span>
+    {% endif %}
     <a href="https://github.com/X-Gen-Lab/xgen-link">{{ 'Source repository' if english else '源码仓库' }}</a>
   </footer>
 {% endblock %}

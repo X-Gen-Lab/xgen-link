@@ -1,0 +1,462 @@
+{
+  "profile": "M0 candidate A",
+  "binding": {
+    "flow_id": 70001,
+    "schema": "velocity-i16-v1",
+    "can_key": 291,
+    "priority": 2,
+    "source": [
+      1,
+      257,
+      64
+    ],
+    "destination": [
+      1,
+      258,
+      65
+    ],
+    "source_generation": 7,
+    "target_generation": 9,
+    "traffic_class": 1,
+    "sequence_gap_max": 1024
+  },
+  "rpc_binding": {
+    "client": [
+      1,
+      257,
+      80
+    ],
+    "service": [
+      1,
+      258,
+      81
+    ],
+    "traffic_class": 2,
+    "request_bytes": 2,
+    "response_bytes": 2
+  },
+  "active_generations": [
+    [
+      1,
+      257,
+      7
+    ],
+    [
+      1,
+      258,
+      9
+    ]
+  ],
+  "logical": {
+    "motion": {
+      "kind": "SAMPLE",
+      "flow_id": 70001,
+      "schema": "velocity-i16-v1",
+      "source": [
+        1,
+        257,
+        64
+      ],
+      "destination": [
+        1,
+        258,
+        65
+      ],
+      "source_generation": 7,
+      "target_generation": 9,
+      "traffic_class": 1,
+      "sequence": 16909060,
+      "payload": "85 ff 2d 00"
+    },
+    "motion_wrap": {
+      "kind": "SAMPLE",
+      "flow_id": 70001,
+      "schema": "velocity-i16-v1",
+      "source": [
+        1,
+        257,
+        64
+      ],
+      "destination": [
+        1,
+        258,
+        65
+      ],
+      "source_generation": 7,
+      "target_generation": 9,
+      "traffic_class": 1,
+      "sequence": 0,
+      "payload": "85 ff 2d 00"
+    },
+    "query": {
+      "kind": "REQUEST",
+      "source": [
+        1,
+        257,
+        80
+      ],
+      "destination": [
+        1,
+        258,
+        81
+      ],
+      "source_generation": 7,
+      "target_generation": 9,
+      "traffic_class": 2,
+      "message_id": 32,
+      "requester_generation": 7,
+      "transaction_id": 64,
+      "payload": "01 00"
+    },
+    "reply": {
+      "kind": "RESPONSE",
+      "source": [
+        1,
+        258,
+        81
+      ],
+      "destination": [
+        1,
+        257,
+        80
+      ],
+      "source_generation": 9,
+      "target_generation": 7,
+      "traffic_class": 2,
+      "message_id": 136,
+      "requester_generation": 7,
+      "transaction_id": 64,
+      "outcome": 0,
+      "payload": "2a 00"
+    }
+  },
+  "canonical": [
+    {
+      "case": "sample",
+      "pdu": "a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3",
+      "expect": "motion"
+    },
+    {
+      "case": "sample-optional",
+      "pdu": "a1 00 01 29 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 11 01 be 85 ff 2d 00 dc a8 13 62",
+      "expect": "motion"
+    },
+    {
+      "case": "rpc-request",
+      "pdu": "a3 00 02 3c 02 00 01 01 02 01 50 00 51 00 01 00 82 18 07 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 01 00 9a 80 70 29",
+      "expect": "query"
+    },
+    {
+      "case": "rpc-response",
+      "pdu": "a4 00 02 3f 02 00 02 01 01 01 51 00 50 00 01 00 82 18 09 00 00 00 00 00 00 00 88 00 00 00 00 00 00 00 07 00 00 00 00 00 00 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 84 01 00 2a 00 03 7e 50 96",
+      "expect": "reply"
+    },
+    {
+      "case": "short",
+      "pdu": "a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01",
+      "expect": "LENGTH"
+    },
+    {
+      "case": "trailing-byte",
+      "pdu": "a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3 00",
+      "expect": "LENGTH"
+    },
+    {
+      "case": "record-over-capacity",
+      "pdu": "a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3",
+      "expect": "CAPACITY",
+      "max_pdu": 45
+    },
+    {
+      "case": "short-sample-schema",
+      "pdu": "a1 00 01 26 03 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 3f 54 9a 49",
+      "expect": "SCHEMA"
+    },
+    {
+      "case": "unmapped-rpc-endpoint",
+      "pdu": "a3 00 02 3c 02 00 01 01 02 01 50 00 52 00 01 00 82 18 07 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 01 00 b0 ec 99 0e",
+      "expect": "MAPPING"
+    },
+    {
+      "case": "wrong-rpc-class",
+      "pdu": "a3 00 01 3c 02 00 01 01 02 01 50 00 51 00 01 00 82 18 07 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 01 00 77 6c bc b7",
+      "expect": "MAPPING"
+    },
+    {
+      "case": "wrong-response-size",
+      "pdu": "a4 00 02 3f 01 00 02 01 01 01 51 00 50 00 01 00 82 18 09 00 00 00 00 00 00 00 88 00 00 00 00 00 00 00 07 00 00 00 00 00 00 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 84 01 00 2a fa 3a 42 27",
+      "expect": "SCHEMA"
+    },
+    {
+      "case": "wrong-class",
+      "pdu": "a1 00 02 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 0d e3 2a 90",
+      "expect": "MAPPING"
+    },
+    {
+      "case": "zero-domain",
+      "pdu": "a1 00 01 26 04 00 01 01 02 01 40 00 41 00 00 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 b5 21 93 51",
+      "expect": "FIELDS"
+    },
+    {
+      "case": "crc",
+      "pdu": "a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 73",
+      "expect": "CRC"
+    },
+    {
+      "case": "reserved-flags",
+      "pdu": "a1 01 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 71 4f 6f 4a",
+      "expect": "UNSUPPORTED"
+    },
+    {
+      "case": "version",
+      "pdu": "b1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 de 34 18 f8",
+      "expect": "UNSUPPORTED"
+    },
+    {
+      "case": "unknown-kind",
+      "pdu": "af 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 54 24 96 57",
+      "expect": "UNSUPPORTED"
+    },
+    {
+      "case": "header-below-base",
+      "pdu": "a1 00 01 0f 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 fa 22 15 d9",
+      "expect": "LENGTH"
+    },
+    {
+      "case": "unknown-required",
+      "pdu": "a1 00 01 29 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 91 01 be 85 ff 2d 00 28 a6 7d 97",
+      "expect": "UNSUPPORTED"
+    },
+    {
+      "case": "duplicate",
+      "pdu": "a1 00 01 3c 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 21 52 54 1b",
+      "expect": "TLV"
+    },
+    {
+      "case": "truncated-value",
+      "pdu": "a1 00 01 29 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 11 02 be 85 ff 2d 00 06 63 af 56",
+      "expect": "TLV"
+    },
+    {
+      "case": "missing-identity",
+      "pdu": "a3 00 02 22 02 00 01 01 02 01 50 00 51 00 01 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 01 00 c8 18 18 22",
+      "expect": "FIELDS"
+    },
+    {
+      "case": "wrong-requester-generation",
+      "pdu": "a3 00 02 3c 02 00 01 01 02 01 50 00 51 00 01 00 82 18 07 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 83 10 09 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 01 00 38 9d 4e 71",
+      "expect": "FIELDS"
+    },
+    {
+      "case": "missing-response-outcome",
+      "pdu": "a4 00 02 3c 02 00 02 01 01 01 51 00 50 00 01 00 82 18 09 00 00 00 00 00 00 00 88 00 00 00 00 00 00 00 07 00 00 00 00 00 00 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 2a 00 52 28 22 c0",
+      "expect": "FIELDS"
+    },
+    {
+      "case": "stale-destination",
+      "pdu": "a3 00 02 3c 02 00 01 01 02 01 50 00 51 00 01 00 82 18 07 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 83 10 07 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 01 00 9a 80 70 29",
+      "expect": "GENERATION",
+      "target_generation": 10
+    },
+    {
+      "case": "auth-required",
+      "pdu": "a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3",
+      "expect": "CAPABILITY",
+      "requires": [
+        "e2e-auth"
+      ]
+    },
+    {
+      "case": "duplicate-optional",
+      "pdu": "a1 00 01 2c 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 11 01 be 11 01 be 85 ff 2d 00 9b 4d fd d0",
+      "expect": "TLV"
+    },
+    {
+      "case": "bare-tag",
+      "pdu": "a1 00 01 27 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 11 85 ff 2d 00 ae c9 ea ee",
+      "expect": "TLV"
+    },
+    {
+      "case": "bad-known-length",
+      "pdu": "a1 00 01 13 04 00 01 01 02 01 40 00 41 00 01 00 81 01 00 85 ff 2d 00 63 23 39 d6",
+      "expect": "TLV"
+    }
+  ],
+  "compact": [
+    {
+      "case": "motion",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "motion",
+      "previous": 16909059
+    },
+    {
+      "case": "wrap",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "00 00 00 00 85 ff 2d 00",
+      "expect": "motion_wrap",
+      "previous": 4294967295
+    },
+    {
+      "case": "duplicate",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "DUPLICATE",
+      "previous": 16909060
+    },
+    {
+      "case": "ambiguous",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "00 00 00 80 85 ff 2d 00",
+      "expect": "AMBIGUOUS",
+      "previous": 0
+    },
+    {
+      "case": "stale",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "ff ff ff ff 85 ff 2d 00",
+      "expect": "STALE",
+      "previous": 0
+    },
+    {
+      "case": "gap",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "01 04 00 00 85 ff 2d 00",
+      "expect": "GAP",
+      "previous": 0
+    },
+    {
+      "case": "wrong-priority",
+      "id": "0c000123",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "MAPPING"
+    },
+    {
+      "case": "unknown-mapping",
+      "id": "08000124",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "MAPPING"
+    },
+    {
+      "case": "base-format",
+      "id": "08000123",
+      "frame": "standard-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "FORMAT"
+    },
+    {
+      "case": "remote-request",
+      "id": "08000123",
+      "frame": "extended-rtr",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "FORMAT"
+    },
+    {
+      "case": "can-fd",
+      "id": "08000123",
+      "frame": "fd-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "FORMAT"
+    },
+    {
+      "case": "short-data",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "85 ff 2d 00",
+      "expect": "FORMAT"
+    },
+    {
+      "case": "inactive-generation",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "UNBOUND",
+      "binding_active": false
+    },
+    {
+      "case": "authentication",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "CAPABILITY",
+      "requires": [
+        "e2e-auth"
+      ]
+    },
+    {
+      "case": "source-timestamp",
+      "id": "08000123",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "CAPABILITY",
+      "requires": [
+        "source-time"
+      ]
+    },
+    {
+      "case": "large-id",
+      "id": "28000123",
+      "frame": "extended-data",
+      "data": "04 03 02 01 85 ff 2d 00",
+      "expect": "FORMAT"
+    }
+  ],
+  "hop": [
+    {
+      "case": "one-router",
+      "ingress": "01 a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3 0a 0a e3 22",
+      "expect": "FORWARD",
+      "egress": "00 a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3 56 0d eb 6d"
+    },
+    {
+      "case": "local-on-zero",
+      "ingress": "00 a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3 56 0d eb 6d",
+      "expect": "LOCAL",
+      "local": true
+    },
+    {
+      "case": "nonlocal-on-zero",
+      "ingress": "00 a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3 56 0d eb 6d",
+      "expect": "HOPS"
+    },
+    {
+      "case": "opaque-to-router",
+      "ingress": "01 a1 00 01 29 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 91 01 be 85 ff 2d 00 28 a6 7d 97 82 46 32 ae",
+      "expect": "FORWARD",
+      "egress": "00 a1 00 01 29 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 91 01 be 85 ff 2d 00 28 a6 7d 97 cb b0 ce 4f"
+    },
+    {
+      "case": "unknown-at-endpoint",
+      "ingress": "00 a1 00 01 29 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 91 01 be 85 ff 2d 00 28 a6 7d 97 cb b0 ce 4f",
+      "expect": "UNSUPPORTED",
+      "local": true
+    },
+    {
+      "case": "damaged-hop",
+      "ingress": "00 a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f3 0a 0a e3 22",
+      "expect": "CRC"
+    },
+    {
+      "case": "damaged-inner",
+      "ingress": "01 a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00 81 14 07 00 00 00 00 00 00 00 09 00 00 00 00 00 00 00 04 03 02 01 85 ff 2d 00 81 aa 86 f2 09 89 88 d0",
+      "expect": "CRC"
+    }
+  ],
+  "rpc_pair": {
+    "request": "rpc-request",
+    "response": "rpc-response"
+  },
+  "equivalence": {
+    "canonical": "sample",
+    "compact": "motion",
+    "local": "motion"
+  }
+}

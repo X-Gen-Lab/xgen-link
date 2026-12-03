@@ -17,6 +17,8 @@ The host test configuration locates GoogleTest 1.16.0 or fetches the exact revis
 
 The Chinese MyST pages in `docs/zh/` define the handbook. Update the corresponding English catalogues in `docs/locale/en/LC_MESSAGES/` with reviewed text, including figure captions, alternatives and navigation labels. The build checks each page against Sphinx's gettext template and treats unresolved references and build warnings as errors. Architecture prose and tutorials link to generated C functions with the MyST C-domain role, as in the [Wire reference](docs/zh/wire.md).
 
+XLink Next specifications and decision records have full manuscripts in `docs/specification/` and `docs/adr/`. Each English chapter has the same filename in its adjacent `en/` directory. Use relative Markdown links so both the checkout and the published handbook resolve the same sources. Run `python3 docs/specification/vectors/check.py` to compare candidate bytes, state transitions and budgets with their expected results. The handbook build also runs this check.
+
 On x86-64 Linux, install the locked Python 3.12 documentation environment. The public API build also uses CMake, a C11 compiler and OpenSSL development headers. This command downloads Doxygen 1.14.0, verifies the release archive against the existing tool lock and builds both editions.
 
 ```sh
