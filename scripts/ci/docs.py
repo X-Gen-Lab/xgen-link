@@ -90,6 +90,7 @@ def check_translations(source, catalogues, templates):
 def edition_source(root, destination, edition):
     """Mount the bilingual design documents at the same URLs in both handbooks."""
     tree = root / "docs"
+    evidence = (root / "research/m1", root / "tests/integration/kernel")
     shutil.copytree(tree / "zh", destination, ignore=shutil.ignore_patterns("__pycache__"))
     locations = {}
     for section in ("specification", "adr"):
@@ -116,15 +117,20 @@ def edition_source(root, destination, edition):
                 url = os.path.relpath(Path(language, target_page.with_suffix(".html")),
                                       Path(edition, page.parent))
                 return f'<a href="{escape(url + fragment)}">{escape(label)}</a>'
-        elif target.is_relative_to(root / "research/m1") and target.is_dir():
-            path = target.relative_to(root).as_posix()
-            return f"[{label}](https://github.com/X-Gen-Lab/xgen-link/tree/main/{path})"
+        elif target.is_relative_to(tree / "zh") and target.suffix == ".md" and target.is_file():
+            target_page = target.relative_to(tree / "zh")
+            if href.fragment:
+                return f"{{ref}}`{label} <{href.fragment}>`"
         elif (target.is_relative_to(tree) or
-              (target.is_relative_to(root / "research/m1") and target.suffix == ".json")) and target.is_file():
+              (target.suffix == ".json" and any(target.is_relative_to(d) for d in evidence))) and target.is_file():
             target_page = target.relative_to(tree if target.is_relative_to(tree) else root)
             asset = destination / target_page
             asset.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(target, asset)
+        elif target.is_relative_to(root) and target.exists():
+            path = target.relative_to(root).as_posix()
+            view = "tree" if target.is_dir() else "blob"
+            return f"[{label}](https://github.com/X-Gen-Lab/xgen-link/{view}/main/{path}{fragment})"
         else:
             raise SystemExit(f"{original}: missing local specification link {match[2]}")
         return f"[{label}]({os.path.relpath(target_page, page.parent)}{fragment})"
@@ -140,7 +146,8 @@ def edition_source(root, destination, edition):
     with (destination / "specification/README.md").open("a") as f:
         f.write("\n```{toctree}\n:hidden:\n\n" + "\n".join(chapters) + "\n/adr/README\n```\n")
     with (destination / "next.md").open("a") as f:
-        f.write("\n```{toctree}\n:maxdepth: 1\n\nspecification/README\nspecification/m1-results\n```\n")
+        f.write("\n```{toctree}\n:maxdepth: 1\n\nspecification/README\nspecification/m1-results\n"
+                "specification/m2-kernel\n```\n")
     return destination
 
 
@@ -245,16 +252,17 @@ def build(root, output, install):
         xml = sdk_reference(root, scratch, tool)
         env = {**os.environ, "XLINK_DOCS_XML": str(xml)}
         sphinx = [sys.executable, "-m", "sphinx", "-q", "-W", "--keep-going", "-E", "-a"]
-        templates = scratch / "gettext"
-        subprocess.run([*sphinx, "-b", "gettext", source, templates], env=env, check=True)
-        check_translations(source, root / "docs/locale/en/LC_MESSAGES", templates)
         # Keep handbook literalinclude paths relative to the project root.
         inputs = scratch / "input"
         (inputs / "docs").mkdir(parents=True)
         for name in ("examples", "tests"):
             (inputs / name).symlink_to(root / name, target_is_directory=True)
+        chinese = edition_source(root, inputs / "docs/zh", "zh")
+        templates = scratch / "gettext"
+        subprocess.run([*sphinx, "-b", "gettext", chinese, templates], env=env, check=True)
+        check_translations(source, root / "docs/locale/en/LC_MESSAGES", templates)
         for lang, edition in (("zh_CN", "zh"), ("en", "en")):
-            content = edition_source(root, inputs / "docs" / edition, edition)
+            content = chinese if edition == "zh" else edition_source(root, inputs / "docs/en", "en")
             subprocess.run([*sphinx, "-n", "-b", "html", "-D", f"language={lang}",
                             "-D", f"locale_dirs={root / 'docs/locale'}",
                             "-d", scratch / edition, content, site / edition], env=env, check=True)

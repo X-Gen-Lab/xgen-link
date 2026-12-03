@@ -18,6 +18,12 @@ jobs:
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error --output-junit ctest.xml
+      - name: Build and consume the standalone M2 kernel
+        if: matrix.preset == 'host'
+        run: |
+          cmake -S . -B build/kernel-only -G Ninja -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TESTS=ON -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
+          cmake --build build/kernel-only --parallel 4
+          ctest --test-dir build/kernel-only --no-tests=error --output-on-failure --output-junit ctest.xml
       - name: Reproduce the XLink Next M1 protocol experiments
         if: matrix.preset == 'host'
         shell: bash
@@ -111,6 +117,15 @@ jobs:
       - name: Compare M1 memory layouts and codec costs on the target ABI
         if: matrix.arch == 'avr' || matrix.arch == 'arm'
         run: python3 research/m1/memory/check.py --targets ${{ matrix.arch }} --output build/m1-memory
+      - name: Link and run the M2 local kernel leaf on the target ABI
+        if: matrix.arch == 'avr' || matrix.arch == 'arm'
+        run: python3 tests/integration/kernel/measure.py ${{ matrix.arch }} --output build/m2-kernel
+      - name: Run the M2 leaf on the 16-bit MSP430 simulator
+        if: matrix.arch == 'msp430'
+        run: |
+          cmake -S tests/integration/kernel -B build/m2-msp430 -G Ninja -DXLINK_BUILD_WIRE=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
+          cmake --build build/m2-msp430 --target m2_leaf
+          msp430-elf-run build/m2-msp430/m2-leaf.elf
       - name: Keep firmware images, link maps and measured budgets together
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -124,11 +139,15 @@ jobs:
             build/roles/xlink_*.txt
             build/roles/examples/xlink_*
             build/m1-memory/
+            build/m2-kernel/
+            build/m2-msp430/m2-leaf.elf
+            build/m2-msp430/m2-leaf.map
       - name: Compile the Rust binding against the Cortex-M0 SDK
         if: matrix.arch == 'arm'
         run: |
           export XLINK_SDK_DIR="$PWD/build/arm-sdk"
           export XLINK_CMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/cortex-m0.cmake"
+          cmake --build build/cpu --target xlink_kernel
           cmake --install build/cpu --prefix "$XLINK_SDK_DIR"
           rustup target add thumbv6m-none-eabi
           python3 bindings/rust/tests/test_cortex_m0.py --sdk "$XLINK_SDK_DIR"
@@ -202,7 +221,7 @@ jobs:
         run: |
           export XLINK_SDK_DIR="$PWD/build/sdk"
           export CARGO_TARGET_DIR="$PWD/build/cargo"
-          cmake --build build/full --target xlink_wire_peer
+          cmake --build build/full --target xlink_wire_peer xlink_kernel
           cmake --install build/full --prefix "$XLINK_SDK_DIR"
           cargo test --offline --locked --manifest-path bindings/rust/Cargo.toml --all-features
           cargo test --offline --locked --release --manifest-path bindings/rust/Cargo.toml --no-default-features

@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
-project(ExternalXLink LANGUAGES C CXX)
+if(KERNEL_LANGUAGE)
+    project(ExternalXLink LANGUAGES ${KERNEL_LANGUAGE})
+else()
+    project(ExternalXLink LANGUAGES C CXX)
+endif()
 if(REJECT_COMPONENT)
     find_package(
         XLink
@@ -11,6 +15,46 @@ if(REJECT_COMPONENT)
         NO_DEFAULT_PATH
     )
     message(FATAL_ERROR "Package unexpectedly accepted ${REJECT_COMPONENT}")
+endif()
+if(KERNEL_LANGUAGE)
+    find_package(
+        XLink
+        1
+        CONFIG
+        REQUIRED
+        COMPONENTS kernel
+        PATHS "${SDK_PREFIX}"
+        NO_DEFAULT_PATH
+    )
+    if(
+        NOT TARGET xlink::kernel
+        OR TARGET xlink::xlink
+        OR TARGET OpenSSL::Crypto
+    )
+        message(
+            FATAL_ERROR
+            "The standalone kernel imported another SDK or has no target"
+        )
+    endif()
+    add_executable(consumer kernel.c)
+    set_source_files_properties(
+        kernel.c
+        PROPERTIES LANGUAGE "${KERNEL_LANGUAGE}"
+    )
+    set_target_properties(
+        consumer
+        PROPERTIES
+            C_STANDARD 11
+            C_STANDARD_REQUIRED YES
+            C_EXTENSIONS OFF
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED YES
+            CXX_EXTENSIONS OFF
+    )
+    target_link_libraries(consumer PRIVATE xlink::kernel)
+    enable_testing()
+    add_test(NAME installed.kernel COMMAND consumer)
+    return()
 endif()
 string(REPLACE "," ";" expected "${EXPECTED_COMPONENTS}")
 find_package(

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 172" role="img" aria-labelledby="title desc">
+  <title id="title">Local delivery under one executor</title>
+  <desc id="desc">Submit copies four caller bytes into a slot owned by a single flow. A later step lends those bytes to the destination callback and releases the slot after the callback returns.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4 0 8Z" fill="#236751"/>
+    </marker>
+  </defs>
+  <rect width="640" height="172" rx="12" fill="#f4f7f5"/>
+  <g fill="none" stroke="#236751" stroke-width="2">
+    <rect x="18" y="58" width="150" height="63" rx="6"/>
+    <rect x="244" y="58" width="152" height="63" rx="6"/>
+    <rect x="472" y="58" width="150" height="63" rx="6"/>
+    <path d="M170 90h68M398 90h68" marker-end="url(#arrow)"/>
+  </g>
+  <g fill="#183a32" font-family="sans-serif" text-anchor="middle">
+    <g font-weight="bold" font-size="19">
+      <text x="93" y="86">submit</text>
+      <text x="320" y="86">Flow slot</text>
+      <text x="547" y="86">callback</text>
+    </g>
+    <g font-size="15">
+      <text x="93" y="108">SAMPLE</text>
+      <text x="320" y="108">85 ff 2d 00</text>
+      <text x="547" y="108">4 B</text>
+      <text x="205" y="78">COPY</text>
+      <text x="434" y="78">step</text>
+      <text x="320" y="147">1 Flow · 1 slot</text>
+    </g>
+  </g>
+</svg>

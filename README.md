@@ -1,10 +1,10 @@
 # XGen Link
 
-XGen Link is a C11 communication runtime for mixed embedded networks. Applications address a node and a 16-bit service port. Nodes on one MCU share interfaces, queues and routes while owning their own sessions and reliable transactions.
+XGen Link provides C11 communication libraries for mixed embedded systems. Its Wire v1 runtime connects network nodes through 16-bit service ports. Nodes on one MCU share interfaces, queues and routes while owning their own sessions and reliable transactions.
 
 **[中文开发手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English developer handbook](https://x-gen-lab.github.io/xgen-link/en/)**
 
-XLink Next defines a shared communication model for local, compact and routed messages. M0 specifies the contracts. M1 compares encodings, transport and transaction behavior, and measures memory on AVR and Cortex-M0. [中文架构规范](docs/specification/README.md) · [English architecture specification](docs/specification/en/README.md) · [M1 研究结果](docs/specification/m1-results.md) · [M1 results](docs/specification/en/m1-results.md)
+The XLink Next M2 kernel delivers messages between logical nodes in the same execution domain. Link `xlink::kernel` for a heap-free C11 implementation with statically provisioned flows and caller-owned storage. The guide runs a local example and accounts for memory on a 512-byte MCU. [M2 本地内核](docs/specification/m2-kernel.md) · [M2 local kernel](docs/specification/en/m2-kernel.md) · [Architecture](docs/specification/en/README.md) · [M1 protocol research](docs/specification/en/m1-results.md)
 
 ## Build and run
 
@@ -16,7 +16,7 @@ cmake --build --preset host --target xlink_network
 
 The host example sends one device query across Classic CAN and a COBS serial link. A second query travels between two nodes on the destination runtime. The expected output is `remote=1 local=1 CAN frames=19 serial packets=2`. The first-run guide explains each count and repeats the experiment with endpoint protection. [Run two RPCs](https://x-gen-lab.github.io/xgen-link/en/quickstart.html)
 
-For firmware select `-DXLINK_PROFILE=tiny`, `standard`, `advanced` or `full` when building the library. The producer controls feature selection. A standalone application can install the resulting SDK and link it by name.
+For Wire v1 firmware select `-DXLINK_PROFILE=tiny`, `standard`, `advanced` or `full` when building the library. The producer controls feature selection. A standalone application can install the resulting SDK and link it by name.
 
 ```cmake
 find_package(XLink 1 CONFIG REQUIRED COMPONENTS reliable rpc)

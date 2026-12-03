@@ -4,6 +4,8 @@
 
 M1 is complete. The [M1 protocol research results](m1-results.md) record the selected encodings, AVR and Cortex-M0 measurements, and the implementation handoff to M2.
 
+For static configuration, local delivery between nodes, stop and rebind, and linked image costs, see the [M2 local communication kernel](m2-kernel.md).
+
 The current C11 SDK and Wire v1 comparison baseline is [PR #8 at 4e8576f](https://github.com/X-Gen-Lab/xgen-link/commit/4e8576f467bdc73e6e266ad009e8689cc4cbcac7). The heap-free workspace, lost-response replay, sibling isolation and cross-architecture measurement methods carry over. Frame codes, C structures, profiles and observed stacks belong to that implementation. The symbols and state tables here specify XLink Next.
 
 ## Follow a business operation to an observable outcome
@@ -66,4 +68,4 @@ Record the workload, candidate parameters, refused combinations, raw results and
 | Protected representation and counter recovery | Same business operation on trusted cleartext, hop-protected and endpoint-protected paths, including restart and counter leases | Preserve every required protection. Report payload capacity, cryptographic state, durable write frequency and recovery |
 | Time mapping | Known/unknown residence, growing uncertainty, lost synchronization and asymmetric paths | The bound excludes over-age adoption. Missing evidence causes refusal. M8 measures physical clock and bus error |
 
-M0 evidence consists of specifications, ADRs, fixed corpora and consistency checks. M1 exits with candidate comparisons, independent codecs and resource/frame measurements. Later milestones qualify M2 heap-free local delivery, M3 deterministic transport, M4 messaging, M5 routing and gateways, M6 time/security/management, M7 heterogeneous deployment and M8 the product bench. No product bench is currently available. Physical link latency, a measured timing envelope, DMA drain and persistence across power cuts remain pending.
+M0 supplies specifications, ADRs, fixed corpora and consistency checks. M1 supplies candidate comparisons, independent codecs, resource measurements and frame counts. M2 delivers a heap-free local kernel, an installable SDK and target-simulator measurements. Later milestones qualify M3 deterministic transport, M4 messaging, M5 routing and gateways, M6 time/security/management, M7 heterogeneous deployment and M8 the product bench. No product bench is currently available. Physical link latency, a measured timing envelope, DMA drain and persistence across power cuts remain pending.

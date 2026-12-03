@@ -1,3 +1,11 @@
+if(NOT CMAKE_CROSSCOMPILING)
+    add_executable(xlink_kernel_local kernel_local.c)
+    target_link_libraries(xlink_kernel_local PRIVATE xlink::kernel)
+endif()
+if(NOT XLINK_BUILD_WIRE)
+    return()
+endif()
+
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "attiny85")
     add_executable(xlink_tiny_telemetry flagship/tiny_telemetry.c)
     target_link_libraries(xlink_tiny_telemetry PRIVATE xlink::xlink)
