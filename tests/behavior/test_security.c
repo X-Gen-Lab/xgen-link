@@ -187,38 +187,39 @@ static int check_window(void) {
     xlink_security_state_t ts, rs;
     uint8_t tt[64], tr[64], rt[64], rr[64], packets[4][64];
     size_t lengths[4] = {0};
-    const xlink_security_peer_t tp = {.node = 2,
-                                      .session = 2,
-                                      .tx_key = 7,
-                                      .rx_key = 7,
-                                      .tx_prefix = 1,
-                                      .rx_prefix = 2};
-    const xlink_security_peer_t rp = {.node = 1,
-                                      .session = 1,
-                                      .tx_key = 7,
-                                      .rx_key = 7,
-                                      .tx_prefix = 2,
-                                      .rx_prefix = 1,
-                                      .rx_floor = 1};
-    xlink_security_config_t cfg = {.node = 1,
-                                   .session = 1,
-                                   .peers = &tp,
-                                   .peer_count = 1,
-                                   .state = &ts,
-                                   .tx_storage = tt,
-                                   .tx_size = sizeof(tt),
-                                   .rx_storage = tr,
-                                   .rx_size = sizeof(tr),
-                                   .ops = &xlink_openssl_chacha20_poly1305,
-                                   .provider = &keyring};
-    CHECK(xlink_security_init(&tx, &cfg) == XLINK_OK);
-    cfg.node = 2;
-    cfg.session = 2;
-    cfg.peers = &rp;
-    cfg.state = &rs;
-    cfg.tx_storage = rt;
-    cfg.rx_storage = rr;
-    CHECK(xlink_security_init(&rx, &cfg) == XLINK_OK);
+    xlink_security_peer_t tp = {.node = 2,
+                                .session = 2,
+                                .tx_key = 7,
+                                .rx_key = 7,
+                                .tx_prefix = 1,
+                                .rx_prefix = 2};
+    xlink_security_peer_t rp = {.node = 1,
+                                .session = 1,
+                                .tx_key = 7,
+                                .rx_key = 7,
+                                .tx_prefix = 2,
+                                .rx_prefix = 1,
+                                .rx_floor = 1};
+    xlink_security_config_t tc = {.node = 1,
+                                  .session = 1,
+                                  .peers = &tp,
+                                  .peer_count = 1,
+                                  .state = &ts,
+                                  .tx_storage = tt,
+                                  .tx_size = sizeof(tt),
+                                  .rx_storage = tr,
+                                  .rx_size = sizeof(tr),
+                                  .ops = &xlink_openssl_chacha20_poly1305,
+                                  .provider = &keyring};
+    xlink_security_config_t rc = tc;
+    rc.node = 2;
+    rc.session = 2;
+    rc.peers = &rp;
+    rc.state = &rs;
+    rc.tx_storage = rt;
+    rc.rx_storage = rr;
+    CHECK(xlink_security_init(&tx, &tc) == XLINK_OK);
+    CHECK(xlink_security_init(&rx, &rc) == XLINK_OK);
 
     xlink_msg_t m = {
         .type = XLINK_DATA, .source = 1, .destination = 2, .session = 1};
@@ -244,6 +245,39 @@ static int check_window(void) {
     CHECK(xlink_security_open(&rx, &views[1], &opened) == XLINK_DUPLICATE);
     CHECK(xlink_security_open(&rx, &views[2], &opened) == XLINK_OK);
     CHECK(xlink_security_open(&rx, &views[2], &opened) == XLINK_DUPLICATE);
+    xlink_msg_t return_data = {
+        .type = XLINK_DATA, .source = 2, .destination = 1, .session = 2};
+    xlink_msg_t returning;
+    CHECK(xlink_security_seal(&rx, &return_data, &returning) == XLINK_OK);
+    CHECK(xlink_security_open(&tx, &returning, &opened) == XLINK_OK);
+
+    /* The product reserved [0, 128) for the first incarnation. The new
+       sender keeps the actual key and prefix and skips the unused tail. */
+    xlink_security_deinit(&tx);
+    tc.session = 3;
+    tp.first_tx = 128;
+    tp.rx_floor = 1;
+    CHECK(xlink_security_init(&tx, &tc) == XLINK_OK);
+    CHECK(xlink_security_open(&tx, &returning, &opened) == XLINK_DUPLICATE);
+    xlink_msg_t fresh;
+    CHECK(xlink_security_seal(&tx, &m, &fresh) == XLINK_DENIED);
+    m.session = tc.session;
+    CHECK(xlink_security_seal(&tx, &m, &fresh) == XLINK_OK);
+    CHECK(xlink_security_open(&rx, &fresh, &opened) == XLINK_DENIED);
+
+    /* No traffic or borrowed plaintext crosses the receiver's trust change. */
+    xlink_security_deinit(&rx);
+    rp.session = tc.session;
+    rp.rx_floor = tp.first_tx;
+    rp.first_tx = tp.rx_floor;
+    CHECK(xlink_security_init(&rx, &rc) == XLINK_OK);
+    CHECK(xlink_security_open(&rx, &views[3], &opened) == XLINK_DENIED);
+    CHECK(xlink_security_open(&rx, &fresh, &opened) == XLINK_OK);
+    CHECK(opened.session == tc.session && rs.rx_high == tp.first_tx);
+    CHECK(xlink_security_open(&rx, &fresh, &opened) == XLINK_DUPLICATE);
+    CHECK(xlink_security_seal(&rx, &return_data, &returning) == XLINK_OK);
+    CHECK(xlink_security_open(&tx, &returning, &opened) == XLINK_OK);
+    CHECK(opened.session == rc.session && ts.rx_high == rp.first_tx);
     xlink_security_deinit(&tx);
     xlink_security_deinit(&rx);
     return 0;

@@ -208,6 +208,130 @@ static int can_socket_framing(void) {
 }
 #endif
 
+/* A blocked first packet may share one read(2) with a complete second frame.
+ * Retrying with no new input must neither consume the suffix nor reread it. */
+static int serial_suffix(int master, xlink_posix_t* receiver) {
+    const uint8_t first[] = {1, 0, 2}, second[] = {0xff, 0, 0, 3};
+    uint8_t bytes[32];
+    size_t n, m;
+    CHECK(xlink_stream_encode(XLINK_STREAM_COBS, first, sizeof(first), bytes,
+                              sizeof(bytes), &n) == XLINK_OK);
+    CHECK(xlink_stream_encode(XLINK_STREAM_COBS, second, sizeof(second),
+                              bytes + n, sizeof(bytes) - n, &m) == XLINK_OK);
+    CHECK(write(master, bytes, n + m) == (ssize_t)(n + m));
+    struct pollfd ready = {.fd = receiver->fd, .events = POLLIN};
+    CHECK(poll(&ready, 1, 1000) == 1);
+    capture_t seen = {.busy = true};
+    CHECK(xlink_posix_read(receiver, sizeof(bytes), admit, &seen) ==
+          XLINK_BUSY);
+    CHECK(receiver->chunk_offset == n && receiver->chunk_size == n + m);
+    CHECK(xlink_posix_read(receiver, 0, admit, &seen) == XLINK_BUSY);
+    CHECK(seen.count == 0 && receiver->chunk_offset == n);
+    seen.busy = false;
+    CHECK(xlink_posix_read(receiver, 0, admit, &seen) == XLINK_OK);
+    CHECK(seen.count == 1 && seen.size == sizeof(first) &&
+          memcmp(seen.data, first, seen.size) == 0 &&
+          receiver->chunk_offset == n);
+    for (size_t i = 0; i < m; ++i) {
+        CHECK(xlink_posix_read(receiver, 1, admit, &seen) == XLINK_OK);
+    }
+    CHECK(seen.count == 2 && seen.size == sizeof(second) &&
+          memcmp(seen.data, second, seen.size) == 0 &&
+          receiver->chunk_size == 0);
+    return 0;
+}
+
+typedef struct {
+    xlink_rs485_t bus;
+    const uint8_t* borrowed;
+    size_t size;
+    uint64_t token;
+    bool accepting, de, notified, line_idle;
+} dma_model_t;
+
+static void set_de(void* context, bool enabled) {
+    dma_model_t* m = context;
+    m->de = enabled;
+}
+
+static xlink_status_t start_dma(void* context, const uint8_t* bytes,
+                                size_t size) {
+    dma_model_t* m = context;
+    ++m->token;
+    m->borrowed = bytes;
+    m->size = size;
+    m->notified = false;
+    m->line_idle = false;
+    return XLINK_OK;
+}
+
+static bool idle(void* context) {
+    const dma_model_t* m = context;
+    return m->notified && m->line_idle;
+}
+
+static bool dma_notification(dma_model_t* m, uint64_t token) {
+    if (!token || token != m->token || m->borrowed != NULL || m->notified) {
+        return false;
+    }
+    m->notified = true;
+    return true;
+}
+
+static xlink_status_t submit_dma(dma_model_t* m, const uint8_t* data,
+                                 size_t size) {
+    return m->accepting ? xlink_rs485_send(&m->bus, 3, data, size, 0)
+                        : XLINK_BUSY;
+}
+
+static int serial_restart(int master, xlink_posix_t* receiver) {
+    const xlink_rs485_ops_t ops = {set_de, start_dma, idle};
+    uint8_t slot[24];
+    uint64_t retired_token = 0;
+    capture_t seen = {0};
+    for (unsigned boot = 1; boot <= 2; ++boot) {
+        dma_model_t m = {.token = (uint64_t)boot << 32, .accepting = true};
+        CHECK(xlink_rs485_init(&m.bus, &ops, &m, slot, sizeof(slot), 0, 1) ==
+              XLINK_OK);
+        uint8_t payload[] = {(uint8_t)boot, 0, 0xff};
+        CHECK(submit_dma(&m, payload, sizeof(payload)) == XLINK_OK);
+        memset(payload, 0x5c, sizeof(payload));
+        CHECK(xlink_rs485_poll(&m.bus, 0, true) == XLINK_OK && m.de);
+        CHECK(xlink_rs485_poll(&m.bus, 1, true) == XLINK_OK &&
+              m.borrowed == slot);
+        uint64_t token = m.token;
+        m.accepting = false;
+        CHECK(submit_dma(&m, payload, sizeof(payload)) == XLINK_BUSY);
+        CHECK(xlink_rs485_pending(&m.bus) && !dma_notification(&m, token));
+
+        /* Model the final device read with a real PTY write. An event only
+         * carries its immutable token, never an old buffer or owner pointer. */
+        CHECK(write(master, m.borrowed, m.size) == (ssize_t)m.size);
+        m.borrowed = NULL;
+        CHECK(!dma_notification(&m, retired_token) && !m.notified);
+        CHECK(dma_notification(&m, token));
+        CHECK(!dma_notification(&m, token));
+        CHECK(xlink_rs485_poll(&m.bus, 2, false) == XLINK_OK && m.de);
+        CHECK(tcdrain(master) == 0);
+        m.line_idle = true;
+        CHECK(xlink_rs485_poll(&m.bus, 3, false) == XLINK_OK && !m.de);
+        CHECK(xlink_rs485_pending(&m.bus));
+        CHECK(xlink_rs485_poll(&m.bus, 4, false) == XLINK_OK &&
+              !xlink_rs485_pending(&m.bus));
+        CHECK(submit_dma(&m, payload, sizeof(payload)) == XLINK_BUSY);
+        retired_token = token;
+        memset(slot, 0xa5, sizeof(slot));
+        struct pollfd ready = {.fd = receiver->fd, .events = POLLIN};
+        CHECK(poll(&ready, 1, 1000) == 1);
+        CHECK(xlink_posix_read(receiver, sizeof(slot), admit, &seen) ==
+              XLINK_OK);
+        CHECK(seen.count == boot && seen.size == sizeof(payload) &&
+              seen.data[0] == boot && seen.data[1] == 0 &&
+              seen.data[2] == 0xff);
+    }
+    return 0;
+}
+
 static int serial_pty(void) {
     int master = posix_openpt(O_RDWR | O_NOCTTY);
     CHECK(master >= 0 && grantpt(master) == 0 && unlockpt(master) == 0);
@@ -243,6 +367,8 @@ static int serial_pty(void) {
     CHECK(received.count == 1 && received.neighbor == 3 &&
           received.size == sizeof(data) &&
           !memcmp(received.data, data, sizeof(data)));
+    CHECK(serial_suffix(master, &b) == 0);
+    CHECK(serial_restart(master, &b) == 0);
     close(slave);
     close(master);
     return 0;

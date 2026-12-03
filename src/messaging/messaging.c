@@ -355,6 +355,18 @@ xlink_status_t xlink_messaging_limit_peer(xlink_messenger_t* m, uint16_t peer,
     return XLINK_NOT_FOUND;
 }
 
+xlink_status_t xlink_messaging_remaining_sequences(const xlink_messenger_t* m,
+                                                   uint32_t* remaining) {
+    if (m == NULL || m->config.emit == NULL || remaining == NULL) {
+        return XLINK_INVALID;
+    }
+    if (m->working) {
+        return XLINK_BUSY;
+    }
+    *remaining = (uint32_t)UINT16_MAX + 1U - m->next_sequence;
+    return XLINK_OK;
+}
+
 xlink_status_t xlink_messaging_stats(const xlink_messenger_t* m,
                                      xlink_messaging_stats_t* out) {
     if (m == NULL || m->config.emit == NULL || out == NULL) {

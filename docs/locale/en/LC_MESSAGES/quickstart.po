@@ -163,3 +163,6 @@ msgstr ""
 "with the [wire byte vector](wire.md). For retries, timeouts and service access, see "
 "[messaging and reliable delivery](messaging.md) and the [service port "
 "registry](services.md)."
+
+msgid "主链丢失时，可用同一程序复验单出口和备用路由的恢复时间，或通过 Linux 内核的虚拟 CAN 与 PTY 运行两笔 RPC。{ref}`参考部署验收 <reference-deployment>`"
+msgstr "Use the same executable to reproduce the recovery times with a single egress or an alternate route, or run both RPCs through the Linux virtual CAN and PTY drivers. {ref}`Reference deployment acceptance <reference-deployment>`"

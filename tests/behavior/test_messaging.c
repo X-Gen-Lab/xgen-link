@@ -32,10 +32,17 @@ typedef struct {
     xlink_status_t result;
     uint8_t last;
     bool blocked;
+    xlink_messenger_t* query_during_emit;
 } fixture_t;
 
 static xlink_status_t emit(void* context, const xlink_msg_t* packet) {
     fixture_t* fixture = context;
+    if (fixture->query_during_emit != NULL) {
+        uint32_t remaining = UINT32_MAX;
+        CHECK(xlink_messaging_remaining_sequences(fixture->query_during_emit,
+                                                  &remaining) == XLINK_BUSY);
+        CHECK(remaining == UINT32_MAX);
+    }
     if (fixture->emit_status != XLINK_OK) {
         return fixture->emit_status;
     }
@@ -421,16 +428,71 @@ static void local_rpc_contract(void) {
 static void sequence_exhaustion(void) {
     fixture_t f = {0};
     xlink_messaging_config_t c = config(&f, 1);
+    c.history_count = 3U;
     void* workspace;
     xlink_messenger_t* m = start(&c, &workspace);
-    for (uint32_t i = 0U; i <= UINT16_MAX; ++i) {
-        CHECK(xlink_messaging_send(m, 2, 35, NULL, 0, NULL, i, NULL) ==
+    uint32_t remaining = UINT32_MAX;
+    CHECK(xlink_messaging_remaining_sequences(NULL, &remaining) ==
+          XLINK_INVALID);
+    CHECK(remaining == UINT32_MAX);
+    CHECK(xlink_messaging_remaining_sequences(m, NULL) == XLINK_INVALID);
+    CHECK(xlink_messaging_remaining_sequences(m, &remaining) == XLINK_OK);
+    CHECK(remaining == UINT32_C(65536));
+    uint16_t last = 0U;
+    for (uint32_t i = 0U; i < UINT16_MAX - 1U; ++i) {
+        CHECK(xlink_messaging_send(m, 2, 35, NULL, 0, NULL, i, &last) ==
               XLINK_OK);
-        CHECK(f.packet.sequence == i);
+        CHECK(last == i);
     }
-    CHECK(xlink_messaging_send(m, 2, 35, NULL, 0, NULL, 65536U, NULL) ==
+    CHECK(xlink_messaging_remaining_sequences(m, &remaining) == XLINK_OK);
+    CHECK(remaining == 2U);
+    xlink_msg_t remote = {.source = 2,
+                          .destination = 1,
+                          .session = 20,
+                          .port = 35,
+                          .type = XLINK_DATA,
+                          .flags = XLINK_F_RELIABLE};
+    /* A rejected send leaves the output ticket and capacity untouched. */
+    f.emit_status = XLINK_BUSY;
+    f.query_during_emit = m;
+    CHECK(xlink_messaging_send(m, 2, 35, NULL, 0, NULL, 0, &last) ==
+          XLINK_BUSY);
+    CHECK(xlink_messaging_remaining_sequences(m, &remaining) == XLINK_OK);
+    CHECK(remaining == 2U);
+    /* Acceptance reserves an ACK even when its first enqueue is deferred. */
+    CHECK(xlink_messaging_receive(m, &remote, 0U) == XLINK_OK);
+    CHECK(f.accepted == 1U && f.packet.sequence == last);
+    CHECK(xlink_messaging_remaining_sequences(m, &remaining) == XLINK_OK);
+    CHECK(remaining == 1U);
+    size_t used = 0U;
+    f.emit_status = XLINK_OK;
+    CHECK(xlink_messaging_poll(m, 1U, 1U, &used) == XLINK_OK && used == 1U);
+    CHECK(f.packet.type == XLINK_ACK && f.packet.sequence == UINT16_MAX - 1U);
+    uint8_t data = 7U;
+    remote.type = XLINK_REQUEST;
+    remote.sequence++;
+    remote.payload = &data;
+    remote.payload_len = 1U;
+    f.blocked = true;
+    CHECK(xlink_messaging_receive(m, &remote, 2U) == XLINK_BUSY);
+    CHECK(xlink_messaging_remaining_sequences(m, &remaining) == XLINK_OK);
+    CHECK(remaining == 1U && f.executed == 0U);
+    f.blocked = false;
+    CHECK(xlink_messaging_receive(m, &remote, 3U) == XLINK_OK);
+    CHECK(f.packet.type == XLINK_RESPONSE && f.packet.sequence == UINT16_MAX);
+    CHECK(xlink_messaging_remaining_sequences(m, &remaining) == XLINK_OK);
+    CHECK(remaining == 0U && last == UINT16_MAX - 2U);
+    CHECK(xlink_messaging_receive(m, &remote, 4U) == XLINK_OK);
+    CHECK(f.executed == 1U && f.packet.sequence == UINT16_MAX);
+    CHECK(xlink_messaging_send(m, 2, 35, NULL, 0, NULL, 5U, &last) ==
           XLINK_EXHAUSTED);
+    remote.sequence++;
+    CHECK(xlink_messaging_receive(m, &remote, 6U) == XLINK_EXHAUSTED);
+    CHECK(f.executed == 1U && f.accepted == 1U && last == UINT16_MAX - 2U);
     CHECK(xlink_messaging_destroy(m) == XLINK_OK);
+    remaining = UINT32_MAX;
+    CHECK(xlink_messaging_remaining_sequences(m, &remaining) == XLINK_INVALID);
+    CHECK(remaining == UINT32_MAX);
     free(workspace);
 }
 
