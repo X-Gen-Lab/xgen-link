@@ -655,3 +655,6 @@ msgstr ""
 "Cut power at erase, page programming, checkpoint and boot-selection boundaries. On "
 "restart check the selected image, committed offset, rollback policy and durable "
 "credential state."
+
+msgid "同一源码在 Ubuntu 24.04 CI 上使用 Arm GNU 13.2.1 和 QEMU 8.2.2 复测。按表中顺序，三个镜像的 Flash / 观测栈分别为 1,747 / 240 B、11,375 / 904 B 和 8,940 / 452 B。三项静态 RAM 与表中一致。产品预算应记录实际工具链版本。运行附件 `resources-arm` 包含 ELF、链接映射和栈记录。[CI 测量记录](https://github.com/X-Gen-Lab/xgen-link/actions/runs/47028019715/job/143985693822)"
+msgstr "Ubuntu 24.04 CI repeated the same workloads from the same source with Arm GNU 13.2.1 and QEMU 8.2.2. In table order, Flash / observed stack measured 1,747 / 240 B, 11,375 / 904 B and 8,940 / 452 B. All three static RAM figures matched the table. Record the toolchain version in the product budget. The `resources-arm` artifact contains the ELF files, link maps and stack measurements. [CI measurement log](https://github.com/X-Gen-Lab/xgen-link/actions/runs/47028019715/job/143985693822)"
