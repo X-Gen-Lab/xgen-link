@@ -1,14 +1,10 @@
 # XLink Next · M0 架构基线
 
-**M0 已完成，进入 M1 协议研究的条件已满足。** 本阶段采纳对象模型、通信语义、资源与所有权、执行及时间边界和 16 项架构决策。研发可据此实现独立原型、构造故障并比较结果。Canonical 的 16 B 基头、Compact 的 CAN ID 分配、计数器位宽和资源算例是带编号的实验输入。产品编码及物理时限分别由 M1 和后续实板资格验证决定。[English](en/README.md) · [架构决策记录](../adr/README.md)
+默认 C11 SDK 可在同芯片的两个节点间投递样本，也可经 Classic CAN 或 CAN FD 发送一条单跳记录。本地内核、编解码器、传输库可独立使用。需要把远端记录交给本地 Flow 时，应用链接端点组件。Linux 的 SocketCAN 端口只依赖传输库。[源码模块和依赖](002-architecture.md) · [本地示例与资源](m2-kernel.md) · [CAN 单跳与实时预算](m3-transport.md) · [English](en/README.md)
 
-M1 已完成。编码选择、AVR 与 Cortex-M0 的实测数据及 M2 的实现范围见 [M1 协议研究结果](m1-results.md)。
+M0 的 15 章规范与 16 项 ADR 定义系统合同。M1 比较编码、内存占用和调度参数，M2 与 M3 的生产实现使用选定的 Canonical A、Compact 和本地表示。可靠事务和 Stream 由 M4 交付，路由及网关由 M5 交付。[M1 实验结果](m1-results.md) · [架构决策记录](../adr/README.md)
 
-M2 的静态装配、同芯片多节点投递、停机和重绑、目标镜像占用见 [M2 本地通信内核](m2-kernel.md)。
-
-M3 把端点接到 Classic CAN 和 CAN FD，给出逐帧调度、背压与重组、停机排空的 C 接口及可执行的实时准入计算。[M3 单跳传输](m3-transport.md)
-
-现有 C11 SDK 和 Wire v1 的比较基线是 [PR #8，4e8576f](https://github.com/X-Gen-Lab/xgen-link/commit/4e8576f467bdc73e6e266ad009e8689cc4cbcac7)。可复用其无堆工作区、丢回复重放、多节点隔离和跨架构测量的方法；其帧号、结构体、能力档位及栈观测属于原实现。M0 文档中的符号与状态表是新架构的合同。
+Wire v1 的帧、API、历史工具和部署数据保存在固定的 Git 版本。复现原始比较使用 PR #8，复现目录切换前的双栈交付使用 M3 合并提交。[PR #8 比较基线](https://github.com/X-Gen-Lab/xgen-link/tree/4e8576f467bdc73e6e266ad009e8689cc4cbcac7) · [M3 历史快照](https://github.com/X-Gen-Lab/xgen-link/tree/60d20e55f128695ca25a5b47bcb42e168e936283)
 
 ## 从业务走到可判定的结果
 

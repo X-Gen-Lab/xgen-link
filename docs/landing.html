@@ -17,15 +17,15 @@
   <main class="gateway-content">
     <div class="gateway-intro">
       <h1>开发手册<span lang="en">Developer handbook</span></h1>
-      <p>在主机上运行首次 RPC，接入 MCU，按字节查阅 Wire v1。</p>
-      <p lang="en">Run your first RPC, bring up an MCU port, and decode a Wire v1 packet byte by byte.</p>
+      <p>跟随一份速度样本，从同芯片的本地队列到相邻设备的 CAN 端口。</p>
+      <p lang="en">Follow a velocity sample through a local queue, or across CAN to a neighbouring device.</p>
       <nav class="language-choices" aria-label="手册语言 / Handbook language">
         <a href="zh/" hreflang="zh-CN">中文手册 <span aria-hidden="true">→</span></a>
         <a href="en/" lang="en" hreflang="en">English handbook <span aria-hidden="true">→</span></a>
       </nav>
     </div>
     <figure class="gateway-network">
-      <img src="zh/_images/network.svg" alt="节点 1 经 CAN 和串行链路访问节点 10，节点 10 本地访问节点 11。 Node 1 reaches node 10 through a router. Nodes 10 and 11 share a runtime.">
+      <img src="zh/_images/delivery.svg" alt="本地槽或一个 CAN 跳传送四字节样本。 A four-byte sample reaches its endpoint through a local slot or a single CAN hop.">
     </figure>
   </main>
 </body>

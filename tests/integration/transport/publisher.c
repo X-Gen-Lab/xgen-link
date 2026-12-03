@@ -7,7 +7,7 @@
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include <string.h>
-#include <xlink/transport_leaf.h>
+#include <xlink/bindings/can/publisher.h>
 #if __STDC_HOSTED__ && !defined(__AVR__) && !defined(__MSP430__)
 #include <stdio.h>
 #endif

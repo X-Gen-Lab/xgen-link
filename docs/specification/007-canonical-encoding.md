@@ -1,12 +1,12 @@
 # 007 · Canonical 表示与逐跳信封
 
-M1 已将 A 选为通用实现基线。另一种 12 B 头的帧数、串行入口的超限拒绝位置和目标解码成本见 [M1 实验结果](m1-results.md)。
+生产组件 `xlink::codec` 读写 M1 选定的 Canonical A。它处理完整逐跳信封，读写调用方提供的字段和缓冲。由 `xlink::endpoint` 接入业务 Flow 时，运行时另外核对部署清单、代次和接纳权限。[编解码接口](../../include/xlink/codec/canonical.h) · [端点适配](../../src/runtime/endpoint.c) · [M1 实验结果](m1-results.md)
 
 [English](en/007-canonical-encoding.md)
 
 **M0 合同。** 端点将逻辑 Message 编成不可变 PDU。Router 根据同域目的地址转发，逐跳信息归信封所有。Binding 将整个信封映射到链路记录，必要的分段只在该跳重组。业务 Stream 的偏移和提交进度归端点所有。[寻址](004-addressing.md) · [传输](009-transport.md)
 
-**M1 研究输入。** 下列 A 候选给独立实现一组可以逐字节比较的输入。它覆盖同域单播的 SAMPLE、REQUEST 和成功 RESPONSE。服务、Flow 与 Schema 已静态装配。研究标记、类型编号、TLV 分配、16 B 头和校验选型均待 M1 比较。本章中的字节只用于该候选。
+**M1 编码基线。** 下列布局覆盖同域单播的 SAMPLE、REQUEST 和成功 RESPONSE，给独立实现提供逐字节比较的输入。部署静态装配服务、Flow 与 Schema。C 接口返回的载荷视图借用原始信封，调用方在最后一次使用前保持输入有效且内容稳定。
 
 ## 不可变 PDU
 
@@ -26,6 +26,8 @@ M1 已将 A 选为通用实现基线。另一种 12 B 头的帧数、串行入�
 | H 起 | P B，随后 4 B | 业务 Schema 定义的负载，随后为 CRC32C |
 
 地址字段均为非零值。不同域或组目的使用相应合同和表示。固定头的位宽容许 `16 ≤ H ≤ 255`、`0 ≤ P ≤ 65535`，几何上限为 65,794 B。部署为每条路径设置更小的 PDU 上限。向量使用 128 B。在 16 位 `size_t` 目标上，先确认 `20 ≤ n ≤ max_pdu`，再检查 `16 ≤ H ≤ n−4` 和 `P == n−4−H`。尾随字节导致整条记录无效。接收长度只参与校验，不能决定无上限的内存分配。
+
+业务载荷长度为 u16。纯 Codec 用 `size_t` 报告完整信封的长度，包含 5 B 逐跳开销。在能容纳该记录的宿主上，SAMPLE、REQUEST 和成功 RESPONSE 各自可以携带 65,535 B 载荷，只带必需 TLV 时完整信封分别占 65,582、65,604 和 65,607 B。超出目标 `SIZE_MAX` 时，`xlink_canonical_size` 返回 `XLINK_NO_SPACE`。M3 的 CAN 绑定另将**完整记录**限制为 65,535 B，因此三类业务的载荷分别最多为 65,488、65,466 和 65,463 B。部署可为具体通道再设更小上限。[C 编解码合同](../../include/xlink/codec/canonical.h)
 
 CRC32C 覆盖从偏移 0 到负载末尾的全部字节，含可跳过的扩展。采用 Castagnoli，多项式反射值 `0x82F63B78`，寄存器起始值和最终异或值均为 `0xFFFFFFFF`，从每个字节的低位处理。ASCII `123456789` 的数值为 `0xE3069283`，尾部写为 `83 92 06 e3`。
 
@@ -65,4 +67,11 @@ a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00
 
 给它加余量 1 的信封，外层校验为 `0a 0a e3 22`。经一个 Router 后余量为 0，外层校验为 `56 0d eb 6d`，中间 46 B 相同。另有一对请求和回复，业务载荷各 2 B，PDU 各为 66、69 B。请求者事务 ID 为 64，请求和回复的 Message ID 分别为 32、136。
 
-运行 `python3 docs/specification/vectors/check_encoding.py`。编码校验器输出还原后的逻辑描述，后续的在途匹配、时间判定和端点采用分别由[消息合同](005-message-semantics.md)和[时间合同](013-time-model.md)验收。固定样本同时覆盖损坏的内外 CRC、合法 CRC 下的截短 TLV、未知关键项的转发和端点拒绝、错误代次及回复关联。M1 比较各 Schema 的实际长度分布、扩展及安全开销和嵌入式目标 Flash、栈与解码成本，再决定生产布局。[已知答案向量](vectors/encoding.json) · [Compact 与 Local](008-compact-encoding.md)
+独立应用可从已安装的 SDK 只请求 Codec 组件。下面的 `capture` 是应用已有的 CMake 目标。
+
+```cmake
+find_package(XLink 2 CONFIG REQUIRED COMPONENTS codec)
+target_link_libraries(capture PRIVATE xlink::codec)
+```
+
+运行 `python3 docs/specification/vectors/check_encoding.py`。编码校验器输出还原后的逻辑描述，后续的在途匹配、时间判定和端点采用分别由[消息合同](005-message-semantics.md)和[时间合同](013-time-model.md)验收。固定样本同时覆盖损坏的内外 CRC、合法 CRC 下的截短 TLV、未知关键项的转发和端点拒绝、错误代次及回复关联。M1 对比了布局及目标成本，M3 用同一组记录检验单跳收发与当前独立编解码器。[已知答案向量](vectors/encoding.json) · [Compact 与 Local](008-compact-encoding.md)

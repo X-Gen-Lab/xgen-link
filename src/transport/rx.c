@@ -2,16 +2,16 @@
  * \file            rx.c
  * \brief           Ordered CAN reception and static quotas
  * \author          X-Gen Lab
- * \version         1.0.0
+ * \version         2.0.0
  * \date            2026-12-03
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/transport_rx.h>
+#include <xlink/transport/rx.h>
 
 #include <stddef.h>
 #include <string.h>
 
-#include "frame_internal.h"
+#include "../bindings/can/frame_internal.h"
 
 enum { OPEN = 1U, SEEN = 2U, HELD = 4U, EXPIRED_COPY = 8U, OBSERVED = 16U };
 

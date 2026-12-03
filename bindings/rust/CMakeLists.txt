@@ -1,18 +1,19 @@
 cmake_minimum_required(VERSION 3.21)
-project(XLinkRustWire LANGUAGES C)
+project(XLinkRustCodec LANGUAGES C)
 
 # The installed prefix must match the Rust target even when CMake cross-compiles.
 find_package(
     XLink
-    1
+    2
     REQUIRED
     CONFIG
-    COMPONENTS wire
+    COMPONENTS codec
     PATHS "${XLINK_SDK_DIR}"
+    PATH_SUFFIXES lib64/cmake/XLink
     NO_DEFAULT_PATH
     NO_CMAKE_FIND_ROOT_PATH
 )
-get_target_property(xlink_type xlink::xlink TYPE)
+get_target_property(xlink_type xlink::codec TYPE)
 if(NOT xlink_type STREQUAL "STATIC_LIBRARY")
     message(FATAL_ERROR "The Rust binding requires the static XLink SDK")
 endif()
@@ -25,10 +26,11 @@ if(
     message(FATAL_ERROR "The Rust and C targets have different ABIs")
 endif()
 
-add_library(xlink_rust_wire STATIC wire_ffi.c)
-target_compile_features(xlink_rust_wire PRIVATE c_std_11)
-target_link_libraries(xlink_rust_wire PRIVATE xlink::xlink)
+add_library(xlink_rust_codec STATIC compact_ffi.c)
+target_compile_features(xlink_rust_codec PRIVATE c_std_11)
+target_link_libraries(xlink_rust_codec PRIVATE xlink::codec)
 file(
     GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/archives-$<CONFIG>.txt"
-    CONTENT "$<TARGET_FILE:xlink_rust_wire>\n$<TARGET_FILE:xlink::xlink>\n"
+    CONTENT
+        "$<TARGET_FILE:xlink_rust_codec>\n$<TARGET_FILE:xlink::codec>\n${XLink_CONFIG}\n$<JOIN:$<TARGET_PROPERTY:xlink::codec,INTERFACE_INCLUDE_DIRECTORIES>,\n>\n"
 )

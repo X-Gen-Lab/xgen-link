@@ -6,10 +6,10 @@ The first production XLink Next component is the separately linkable C11 library
 
 ## Run and integrate
 
-Build the local kernel and host example from the repository root. A library-only build needs CMake 3.21 or later and a C11 compiler. Running the acceptance tests below also requires Python 3.10 or later and a C++17 compiler for the installed SDK consumer. [Runnable deployment](../../../examples/kernel_local.c)
+Build the local kernel and host example from the repository root. A library-only build needs CMake 3.21 or later and a C11 compiler. Running the acceptance tests below also requires Python 3.10 or later and a C++17 compiler for the installed SDK consumer. [Runnable deployment](../../../examples/multi_node/main.c)
 
 ```sh
-cmake -S . -B build/kernel -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
+cmake -S . -B build/kernel -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
 cmake --build build/kernel
 ./build/kernel/examples/xlink_kernel_local
 ctest --test-dir build/kernel --output-on-failure --no-tests=error
@@ -22,10 +22,10 @@ The example submits four velocity bytes from node `0x0101` to node `0x0102` and 
 flow=70001 sequence=16909060 linear=-123 mm/s angular=45 mrad/s
 ```
 
-For an installed consumer, point `CMAKE_PREFIX_PATH` at the installation prefix. Include `<xlink/kernel.h>` and use the target below. Applications using the Wire v1 network can select `xlink::xlink` from the combined SDK. [Package configuration](../../../cmake/XLinkConfig.cmake.in)
+Point `CMAKE_PREFIX_PATH` at the installation prefix, include `<xlink/runtime/kernel.h>` and link the kernel. Requesting the `kernel` component brings in just the local delivery library. [Package configuration](../../../cmake/XLinkConfig.cmake.in)
 
 ```cmake
-find_package(XLink 1 CONFIG REQUIRED COMPONENTS kernel)
+find_package(XLink 2 CONFIG REQUIRED COMPONENTS kernel)
 target_link_libraries(app PRIVATE xlink::kernel)
 ```
 
@@ -38,7 +38,7 @@ target_link_libraries(app PRIVATE xlink::kernel)
 | Sender | Current source and target generations, identity and payload valid for the flow. An empty schema permits a null data pointer | A successful `xlink_kernel_submit` lets the sender reuse its input. A SAMPLE may replace a pending sample on that flow |
 | Endpoint | Bound flow and read-only message view passed to the callback | Borrowed through callback return. To stage work elsewhere, copy the required data, identity and deadline, and check freshness again at adoption |
 
-`xlink_kernel_init` checks the complete manifest and slot capacities before initializing any node as UNBOUND. The deployment assigns flow IDs across its manifests. Each kernel verifies uniqueness in its own table. Submission selects a flow by ID. Several flows may share an endpoint pair and operation, with independent schemas, traffic classes, quotas and sequence cursors. [Static object model](003-object-model.md) · [Public header](../../../include/xlink/kernel.h)
+`xlink_kernel_init` checks the complete manifest and slot capacities before initializing any node as UNBOUND. The deployment assigns flow IDs across its manifests. Each kernel verifies uniqueness in its own table. Submission selects a flow by ID. Several flows may share an endpoint pair and operation, with independent schemas, traffic classes, quotas and sequence cursors. [Static object model](003-object-model.md) · [Public header](../../../include/xlink/runtime/kernel.h)
 
 The product calls `xlink_kernel_bind` to publish a trusted, nonzero, strictly increasing generation for each node. A single runtime can initialize directly. For multiple runtimes, serialize publication and pass all existing and proposed manifests to `xlink_kernel_check_partition`. A repeated node ID in one domain gives `XLINK_DUPLICATE` and the existing runtime continues operating. The check covers every reserved local node in each manifest, including UNBOUND nodes. M3 lets a manifest declare a trailing list of peer references. Those entries carry no local address claim. [Logical addressing](004-addressing.md) · [M3 peer integration](m3-transport.md)
 
@@ -48,11 +48,13 @@ Independent restarts within one runtime keep its manifest. To migrate an address
 
 **REQUEST and successful RESPONSE.** Records carry a message ID, requester generation and transaction ID. The requester generation matches the source for REQUEST and the destination for RESPONSE. The success outcome is zero. An occupied RPC slot or a slot lent to a callback returns `XLINK_BUSY` on another submission. An operation can use separate request and reply flows. The transaction owner is responsible for service execution, reply correlation and settlement. [Message semantics](005-message-semantics.md)
 
+A main loop, a FreeRTOS task or a Zephyr thread can own the same local kernel. Both RTOS examples read two events from an OS queue. The kernel owner sends a one-byte sample to the peer for each event, steps one item and shuts down after checking delivery in both directions. Each OS supplies the queue and wakeup. A product qualifies its own interrupts and driver completions. [FreeRTOS example](../../../examples/multi_node/freertos) · [Zephyr example](../../../examples/multi_node/zephyr) · [Shared runtime owner](../../../examples/multi_node/owner.c)
+
 ## Stepping and shutdown
 
 `xlink_kernel_step` consumes up to the supplied number of work items and reports the actual count. One item delivers or discards a record, or moves one node to DRAINED. The executor checks slots and nodes in round-robin order. The endpoint reads the CRITICAL, REALTIME, TRANSACTIONAL or BACKGROUND class from the static flow. To turn an item budget into a time budget, the product must bound its callback duration. [Execution contract](012-execution-model.md)
 
-For F flows and N nodes, submission checks at most F IDs and then copies the fixed payload. `xlink_kernel_ready` examines at most F + N positions. With a budget B, a step examines at most (B + 1) × (F + N) positions, with no scan for a zero budget. Recursive stepping from an endpoint returns `XLINK_BUSY` with zero work. A callback may submit on another available flow. That endpoint runs after the current callback returns. [Executor implementation](../../../src/kernel/kernel.c)
+For F flows and N nodes, submission checks at most F IDs and then copies the fixed payload. `xlink_kernel_ready` examines at most F + N positions. With a budget B, a step examines at most (B + 1) × (F + N) positions, with no scan for a zero budget. Recursive stepping from an endpoint returns `XLINK_BUSY` with zero work. A callback may submit on another available flow. That endpoint runs after the current callback returns. [Executor implementation](../../../src/runtime/kernel.c)
 
 | Node transition | Observable behavior |
 | --- | --- |
@@ -61,7 +63,7 @@ For F flows and N nodes, submission checks at most F IDs and then copies the fix
 | QUIESCING → DRAINED | Keep stepping until all local slots and callbacks involving this node have been released. Independent flows between active siblings remain available |
 | DRAINED → UNBOUND | Call `xlink_kernel_unbind` with the retiring generation. Reactivating the address requires a higher generation. The runtime can be released after all nodes are unbound |
 
-A callback may request quiescence. Let it return to end the borrow, continue stepping and unbind after drain. Storage remains live while the node is QUIESCING. Across runtime destruction and reinitialization the product fences old callers and provides generation uniqueness. [Lifecycle](015-lifecycle.md) · [Production contract tests](../../../tests/behavior/test_kernel.c)
+A callback may request quiescence. Let it return to end the borrow, continue stepping and unbind after drain. Storage remains live while the node is QUIESCING. Across runtime destruction and reinitialization the product fences old callers and provides generation uniqueness. [Lifecycle](015-lifecycle.md) · [Production contract tests](../../../tests/contract/test_kernel.c)
 
 ## Target resources and qualification boundary
 

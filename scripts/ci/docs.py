@@ -57,18 +57,33 @@ def doxygen_tool(root, install):
 
 
 def sdk_reference(root, scratch, doxygen):
-    profile = scratch / "sdk"
-    subprocess.run(["cmake", "-S", root, "-B", profile, "-DXLINK_PROFILE=full",
-                    "-DXLINK_HAS_SOCKETCAN=ON", "-DXLINK_HAS_SHARED_MEMORY=ON",
-                    "-DXLINK_HAS_OPENSSL=ON", "-DXLINK_BUILD_DAEMON=OFF"], check=True)
-    generated = profile / "generated"
+    build = scratch / "build"
+    prefix = scratch / "sdk"
+    subprocess.run(["cmake", "-S", root, "-B", build, "-DCMAKE_INSTALL_INCLUDEDIR=include",
+                    "-DXLINK_BUILD_EXAMPLES=ON"], check=True)
+    cache = (build / "CMakeCache.txt").read_text()
+    [version] = re.findall(r"^CMAKE_PROJECT_VERSION:STATIC=(\S+)$", cache, re.M)
+    subprocess.run(["cmake", "--build", build, "--parallel", "4"], check=True)
+    quickstart = (root / "docs/zh/quickstart.md").read_text()
+    outputs = re.findall(r"^```text\n(.*?)^```$", quickstart, re.S | re.M)
+    for example in ("xlink_kernel_local", "xlink_transport_schedule"):
+        actual = subprocess.check_output([build / "examples" / example], text=True)
+        if actual not in outputs:
+            raise SystemExit(f"Quick start output differs from {example}:\n{actual}")
+    subprocess.run(["cmake", "--install", build, "--prefix", prefix], check=True)
+    include = prefix / "include"
+    headers = include / "xlink"
+    installed = {p.relative_to(headers).as_posix() for p in headers.rglob("*.h")}
+    documented = re.findall(r"^```\{public-header\} (\S+)$", (root / "docs/zh/api.md").read_text(), re.M)
+    if sorted(installed) != sorted(documented) or not installed:
+        raise SystemExit(f"Installed headers {sorted(installed)} differ from API reference {sorted(documented)}")
     doxy = scratch / "doxygen"
     settings = (root / "Doxyfile").read_text() + (
-        f'\nOUTPUT_DIRECTORY = "{doxy}"\nINPUT += "{generated / "xlink/config.h"}"\n'
-        f'INCLUDE_PATH = include "{generated}"\nGENERATE_HTML = NO\nWARN_AS_ERROR = YES\n'
+        f'\nOUTPUT_DIRECTORY = "{doxy}"\nINPUT = "{headers}"\nINCLUDE_PATH = "{include}"\n'
+        f'STRIP_FROM_PATH = "{include}"\nPROJECT_NUMBER = {version}\nGENERATE_HTML = NO\nWARN_AS_ERROR = YES\n'
     )
     subprocess.run([doxygen, "-"], cwd=root, input=settings, text=True, check=True)
-    return doxy / "xml"
+    return doxy / "xml", version
 
 
 def check_translations(source, catalogues, templates):
@@ -249,14 +264,12 @@ def build(root, output, install):
     with tempfile.TemporaryDirectory(prefix=".xlink-handbook-", dir=output) as directory:
         scratch = Path(directory)
         site = scratch / "site"
-        xml = sdk_reference(root, scratch, tool)
+        xml, version = sdk_reference(root, scratch, tool)
         env = {**os.environ, "XLINK_DOCS_XML": str(xml)}
-        sphinx = [sys.executable, "-m", "sphinx", "-q", "-W", "--keep-going", "-E", "-a"]
-        # Keep handbook literalinclude paths relative to the project root.
+        sphinx = [sys.executable, "-m", "sphinx", "-q", "-W", "--keep-going", "-E", "-a",
+                  "-D", f"version={version}", "-D", f"release={version}"]
         inputs = scratch / "input"
         (inputs / "docs").mkdir(parents=True)
-        for name in ("examples", "tests"):
-            (inputs / name).symlink_to(root / name, target_is_directory=True)
         chinese = edition_source(root, inputs / "docs/zh", "zh")
         templates = scratch / "gettext"
         subprocess.run([*sphinx, "-b", "gettext", chinese, templates], env=env, check=True)

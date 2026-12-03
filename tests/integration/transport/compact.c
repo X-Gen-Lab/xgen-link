@@ -8,7 +8,8 @@
  */
 #include "m3_vectors.h"
 #include <string.h>
-#include <xlink/transport_endpoint.h>
+#include <xlink/codec/compact.h>
+#include <xlink/runtime/endpoint.h>
 #if __STDC_HOSTED__
 #include <stdio.h>
 #endif
@@ -44,7 +45,7 @@ static const xlink_kernel_flow_t s_flow = {
     .source_endpoint = 0x40,
     .destination = DEST,
     .destination_endpoint = 0x41,
-    .schema = XLINK_TRANSPORT_VELOCITY_I16_SCHEMA,
+    .schema = XLINK_COMPACT_VELOCITY_I16_SCHEMA,
     .size = sizeof(s_payload),
     .window = 1024,
     .kind = XLINK_KERNEL_SAMPLE,

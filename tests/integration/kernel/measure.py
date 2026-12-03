@@ -23,25 +23,28 @@ HEAP = {"malloc", "calloc", "realloc", "free", "_malloc_r", "_calloc_r", "_reall
 REQUIRED = {"xlink_kernel_" + name for name in ("init", "bind", "submit", "step", "quiesce", "unbind", "deinit")}
 
 
-def tracked_inputs(target):
-    inputs = [HERE / name for name in ("leaf.c", "CMakeLists.txt", "measure.py")]
-    inputs += sorted((ROOT / "src/kernel").rglob("*.c")) + sorted((ROOT / "src/kernel").rglob("*.h"))
-    inputs += sorted((ROOT / "include/xlink").glob("kernel*.h"))
-    inputs += [ROOT / "CMakeLists.txt", ROOT / "include/xlink/status.h", Path(m1.__file__),
-               ROOT / f"cmake/toolchains/{TOOLCHAINS[target]}.cmake"]
-    if target == "avr":
-        inputs.append(m1.FIRMWARE / "avr_stack.c")
-    else:
-        inputs.extend([ROOT / "examples/kernel_local.c", m1.FIRMWARE / "cortex_m0.c",
-                       m1.FIRMWARE / "cortex-m0.ld", ROOT / "scripts/ci/firmware.py"])
+def source_digest(inputs):
     digest = hashlib.sha256()
-    for path in inputs:
+    for path in sorted(inputs):
         digest.update(path.relative_to(ROOT).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()
 
 
+def tracked_inputs(target):
+    inputs = [HERE / name for name in ("leaf.c", "CMakeLists.txt", "measure.py")]
+    inputs += [ROOT / name for name in ("CMakeLists.txt", "src/runtime/kernel.c", "src/runtime/partition.c",
+                                        "include/xlink/runtime/kernel.h", "include/xlink/base/status.h")]
+    inputs += [Path(m1.__file__), ROOT / f"cmake/toolchains/{TOOLCHAINS[target]}.cmake"]
+    if target == "avr":
+        inputs.append(m1.FIRMWARE / "avr_stack.c")
+    else:
+        inputs.extend([ROOT / "examples/multi_node/main.c", m1.FIRMWARE / "cortex_m0.c",
+                       m1.FIRMWARE / "cortex-m0.ld", ROOT / "scripts/ci/firmware.py"])
+    return source_digest(inputs)
+
+
 def build_leaf(build, target=None):
-    command = ["cmake", "-S", HERE, "-B", build, "-G", "Ninja", "-DXLINK_BUILD_WIRE=OFF", "-DXLINK_BUILD_TRANSPORT=OFF",
+    command = ["cmake", "-S", HERE, "-B", build, "-G", "Ninja", "-DXLINK_BUILD_TRANSPORT=OFF",
                "-DCMAKE_BUILD_TYPE=MinSizeRel", "-DCMAKE_C_FLAGS_MINSIZEREL=-Os -DNDEBUG -fno-lto"]
     if target:
         command.append(f"-DCMAKE_TOOLCHAIN_FILE={ROOT}/cmake/toolchains/{TOOLCHAINS[target]}.cmake")
@@ -102,15 +105,17 @@ def observe_image(target, build, output, name):
 
 
 def measure(target, build, output):
+    source_sha256 = tracked_inputs(target)
     build_leaf(build, target)
     output.mkdir(parents=True, exist_ok=True)
     prefix = m1.TARGETS[target][0]
-    result = {"target": target, **tool_versions(target, prefix), "source_sha256": tracked_inputs(target)}
+    result = {"target": target, **tool_versions(target, prefix), "source_sha256": source_sha256}
     result.update(observe_image(target, build, output, "m2-leaf"))
     if target == "avr":
         result["sram_budget"] = LEAF_BUDGET
     else:
         result["two_node"] = observe_image(target, build, output, "m2-nodes")
+    m1.require(source_sha256 == tracked_inputs(target), f"{target}: firmware inputs changed during the build")
     return result
 
 

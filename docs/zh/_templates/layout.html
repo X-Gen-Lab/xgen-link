@@ -1,12 +1,12 @@
 {% extends "!layout.html" %}
 {% set english = language == 'en' %}
 {% set architecture_spec = pagename == 'next' or pagename.split('/')[0] in ('specification', 'adr') %}
-{% set milestone = {'specification/m1-results': 'M1', 'specification/m2-kernel': 'M2', 'specification/m3-transport': 'M3', 'next': 'Next'}.get(pagename, 'M0') %}
+{% set milestone = {'specification/m1-results': 'M1', 'specification/m2-kernel': 'M2', 'specification/m3-transport': 'M3', 'next': 'M0–M3'}.get(pagename, 'M0') %}
 {% set sibling_lang = 'zh' if english else 'en' %}
 {% set sibling_url = pathto('../' ~ sibling_lang ~ '/' ~ pagename ~ '.html', 1) %}
 
 {% block htmltitle %}
-  {% if architecture_spec %}<title>{{ title|striptags|e }} · XLink Next{% if pagename != 'next' %} {{ milestone }}{% endif %}</title>{% else %}{{ super() }}{% endif %}
+  {% if architecture_spec %}<title>{{ title|striptags|e }} · {{ project|e }}</title>{% else %}{{ super() }}{% endif %}
 {% endblock %}
 
 {% block extrahead %}
@@ -80,17 +80,17 @@
   <footer class="site-footer">
     <a href="{{ pathto(root_doc) }}">XGen Link</a>
     {% if milestone == 'M3' %}
-      <span>{{ 'XLink Next · Single-hop transport' if english else 'XLink Next · 单跳传输' }}</span>
+      <span>{{ 'M3 · Single-hop transport' if english else 'M3 · 单跳传输' }}</span>
     {% elif milestone == 'M2' %}
-      <span>{{ 'XLink Next · Local kernel' if english else 'XLink Next · 本地通信内核' }}</span>
+      <span>{{ 'M2 · Local kernel' if english else 'M2 · 本地通信内核' }}</span>
     {% elif milestone == 'M1' %}
-      <span>{{ 'XLink Next · Protocol research' if english else 'XLink Next · 协议研究' }}</span>
+      <span>{{ 'M1 · Protocol research' if english else 'M1 · 协议研究' }}</span>
     {% elif architecture_spec %}
-      <span>{{ 'XLink Next · Architecture specification' if english else 'XLink Next · 架构规范' }}</span>
+      <span>{{ 'Architecture and evidence' if english else '架构与验证' }}</span>
     {% elif pagename == 'api' %}
       <span>{{ 'C11 SDK · Public interfaces' if english else 'C11 开发包 · 公开接口' }}</span>
     {% else %}
-      <span>{{ 'Wire v1 · C11 SDK' if english else 'Wire v1 · C11 开发包' }}</span>
+      <span>{{ 'Local delivery and single-hop CAN' if english else '本地投递与单跳 CAN' }}</span>
     {% endif %}
     <a href="https://github.com/X-Gen-Lab/xgen-link">{{ 'Source repository' if english else '源码仓库' }}</a>
   </footer>

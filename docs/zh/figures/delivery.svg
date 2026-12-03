@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="296" viewBox="0 0 520 296" role="img" aria-labelledby="title desc">
+  <title id="title">A velocity sample over two delivery paths</title>
+  <desc id="desc">Local submission copies four bytes to a Flow slot and a later step calls the endpoint. A neighbouring device receives a Compact frame or reassembles a Canonical record before its local delivery step.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#26735e"/>
+    </marker>
+  </defs>
+  <rect width="520" height="296" rx="14" fill="#eff5f0"/>
+  <g font-family="system-ui, sans-serif" fill="#193e33">
+    <text x="23" y="39" font-size="21" font-weight="650">Local</text>
+    <text x="497" y="38" text-anchor="end" font-size="15">1 Runtime</text>
+    <text x="23" y="168" font-size="21" font-weight="650">CAN</text>
+    <text x="497" y="168" text-anchor="end" font-size="15">1 hop</text>
+  </g>
+  <path d="M22 130H498" stroke="#c6d8cd"/>
+  <g fill="#fff" stroke="#8ab19e" stroke-width="1.3">
+    <rect x="22" y="54" width="132" height="57" rx="7"/>
+    <rect x="193" y="54" width="132" height="57" rx="7"/>
+    <rect x="364" y="54" width="134" height="57" rx="7"/>
+    <rect x="22" y="184" width="132" height="71" rx="7"/>
+    <rect x="193" y="184" width="132" height="71" rx="7"/>
+    <rect x="364" y="184" width="134" height="71" rx="7"/>
+  </g>
+  <g fill="none" stroke="#26735e" stroke-width="2.4" marker-end="url(#arrow)">
+    <path d="M158 82h29"/><path d="M329 82h29"/>
+    <path d="M158 219h29"/><path d="M329 219h29"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#193e33">
+    <g font-size="17" font-weight="650">
+      <text x="88" y="79">Node A</text><text x="259" y="79">Flow slot</text><text x="431" y="79">Node B</text>
+      <text x="88" y="214">Device A</text><text x="259" y="214">CAN / FD</text><text x="431" y="214">Device B</text>
+    </g>
+    <g font-size="14">
+      <text x="88" y="98">submit</text><text x="259" y="98">85 ff 2d 00</text><text x="431" y="98">step → callback</text>
+      <text x="88" y="237">Codec → TX</text><text x="259" y="237">frames</text><text x="431" y="237">RX → Flow slot</text>
+      <text x="260" y="281">Compact · 1 frame     /     Canonical · 1…n frames</text>
+    </g>
+  </g>
+</svg>

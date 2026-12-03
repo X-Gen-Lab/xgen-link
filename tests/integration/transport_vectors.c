@@ -9,8 +9,8 @@
 #include "transport_peer.h"
 #include <stdio.h>
 #include <string.h>
-#include <xlink/transport_rx.h>
-#include <xlink/transport_tx.h>
+#include <xlink/transport/rx.h>
+#include <xlink/transport/tx.h>
 
 enum { ID = 0x10000001, TRANSFER = 42 };
 

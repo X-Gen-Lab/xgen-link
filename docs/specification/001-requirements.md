@@ -1,6 +1,6 @@
 # 001 · 需求与验收边界
 
-M0 冻结可观察的通信行为，适用于同芯片、板内、板间和跨域部署。本文的“必须”是以后实现的验收条件。候选字节和预算算例可通过 M1 实验修订。发布基线为 [Wire v1 参考部署 4e8576f](https://github.com/X-Gen-Lab/xgen-link/commit/4e8576f467bdc73e6e266ad009e8689cc4cbcac7)。
+M0 冻结可观察的通信行为，适用于同芯片、板内、板间和跨域部署。本文的“必须”是以后实现的验收条件。候选字节和预算算例可通过 M1 实验修订。历史比较依据为 [Wire v1 参考部署 4e8576f](https://github.com/X-Gen-Lab/xgen-link/commit/4e8576f467bdc73e6e266ad009e8689cc4cbcac7)。
 
 ## 四个参考部署
 

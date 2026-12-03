@@ -1,57 +1,36 @@
 @PACKAGE_INIT@
 
-include("${CMAKE_CURRENT_LIST_DIR}/XLinkKernelTargets.cmake")
-set(XLink_PROFILE "@XLINK_PROFILE@")
 set(XLink_CAPABILITIES "@XLINK_CAPABILITIES@")
-
-set(_xlink_next kernel transport socketcan_transport)
+set(_xlink_requested ${XLink_FIND_COMPONENTS})
+if(NOT _xlink_requested)
+    set(_xlink_requested ${XLink_CAPABILITIES})
+endif()
 if(
-    "@XLINK_BUILD_TRANSPORT@"
-    AND (NOT XLink_FIND_COMPONENTS OR "transport" IN_LIST XLink_FIND_COMPONENTS OR "socketcan_transport" IN_LIST XLink_FIND_COMPONENTS)
+    "socketcan_transport" IN_LIST _xlink_requested
+    AND "socketcan_transport" IN_LIST XLink_CAPABILITIES
 )
-    include("${CMAKE_CURRENT_LIST_DIR}/XLinkTransportTargets.cmake")
+    list(APPEND _xlink_requested transport)
 endif()
-
-# A kernel-only consumer can use either installation without host dependencies.
-# A call without components retains the producer's default SDK.
-set(_xlink_wire FALSE)
-set(_xlink_wire_required FALSE)
-if(NOT XLink_FIND_COMPONENTS AND "@XLINK_BUILD_WIRE@")
-    set(_xlink_wire TRUE)
-    set(_xlink_wire_required TRUE)
+if(
+    "endpoint" IN_LIST _xlink_requested
+    AND "endpoint" IN_LIST XLink_CAPABILITIES
+)
+    list(APPEND _xlink_requested kernel codec transport)
 endif()
-foreach(component IN LISTS XLink_FIND_COMPONENTS)
-    if(component IN_LIST XLink_CAPABILITIES AND NOT component IN_LIST _xlink_next)
-        set(_xlink_wire TRUE)
-        if(XLink_FIND_REQUIRED_${component})
-            set(_xlink_wire_required TRUE)
-        endif()
+# The producer records components in dependency order. A codec-only consumer
+# therefore imports its pure byte operations without pulling in the runtime.
+foreach(_xlink_component IN LISTS XLink_CAPABILITIES)
+    if(_xlink_component IN_LIST _xlink_requested)
+        include("${CMAKE_CURRENT_LIST_DIR}/XLink-${_xlink_component}.cmake")
     endif()
 endforeach()
-if(_xlink_wire)
-    if("@XLINK_HAS_OPENSSL@")
-        if(_xlink_wire_required)
-            include(CMakeFindDependencyMacro)
-            find_dependency(OpenSSL 1.1.1 COMPONENTS Crypto)
-        else()
-            find_package(OpenSSL 1.1.1 QUIET COMPONENTS Crypto)
-        endif()
-    endif()
-    if(NOT "@XLINK_HAS_OPENSSL@" OR TARGET OpenSSL::Crypto)
-        include("${CMAKE_CURRENT_LIST_DIR}/XLinkTargets.cmake")
-    endif()
-endif()
-foreach(component IN LISTS XLink_FIND_COMPONENTS)
-    if(
-        (component IN_LIST _xlink_next AND TARGET xlink::${component})
-        OR (NOT component IN_LIST _xlink_next AND component IN_LIST XLink_CAPABILITIES AND TARGET xlink::xlink)
-    )
-        set(XLink_${component}_FOUND TRUE)
+foreach(_xlink_component IN LISTS XLink_FIND_COMPONENTS)
+    if(_xlink_component IN_LIST XLink_CAPABILITIES)
+        set(XLink_${_xlink_component}_FOUND TRUE)
     else()
-        set(XLink_${component}_FOUND FALSE)
+        set(XLink_${_xlink_component}_FOUND FALSE)
     endif()
 endforeach()
-unset(_xlink_next)
-unset(_xlink_wire_required)
-unset(_xlink_wire)
+unset(_xlink_component)
+unset(_xlink_requested)
 check_required_components(XLink)

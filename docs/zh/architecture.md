@@ -1,42 +1,37 @@
-# 架构与部署
+# 现行 SDK 的模块边界
 
-在一块电机板上，左轮和右轮可以各有自己的节点地址，同时共用一只 CAN 控制器。读取左轮状态时，调用方只指定目标节点和服务端口。以后把左轮移到另一块板，路由随部署调整，服务调用可以保持原样。[运行两笔真实 RPC](quickstart.md)。
+一个运行时拥有一组逻辑节点、静态 Flow 和交付槽。把编码与运行时分开后，工具可以直接读写标准记录，单芯片设备可以只运行本地内核，网卡或 CAN 控制器的队列与完成事件仍由具体端口管理。
 
-```{figure} figures/ownership.svg
-:name: runtime-ownership
-:alt: 节点 10 和 11 各有消息引擎、序号和事务历史，共用一个运行时、包槽和物理接口。
+```{figure} figures/components.svg
+:alt: endpoint 链接 kernel、codec 和 transport，socketcan_transport 只链接 transport。三个下层组件互相独立。
 
-一次 RPC 占用发起节点的事务槽。它经过的运行时为投递预留包槽，驱动另行持有异步发送所需的缓冲。
+箭头指向 CMake 自动引入的组件。应用用端点把逻辑 Flow 接到 CAN，也可以直接把已成形的记录交给传输库。
 ```
 
-| 设计对象 | 在代码和部署中如何找到它 |
-| --- | --- |
-| 网络 Network | 一个 Runtime 管理一个逻辑地址域。产品将 Network ID 绑定到入口，地址重叠或信任边界独立的网络使用各自的 Runtime。 |
-| 设备 Device | 产品拥有芯片和外设。管理服务用 128 位设备 UID 和实例号标识该设备上的逻辑实体。 |
-| 运行时 Runtime | `xlink_runtime_t` 保存本地节点表、共享包槽、队列和路由状态。同一设备可以装配多个实例。 |
-| 节点 Node | `xlink_node_config_t` 绑定单播地址、会话、接收入口与授权策略。使用可靠消息时，该节点另配一个 Messenger。 |
-| 端点 Endpoint | RPC 由 16 位服务端口和处理函数定位。订阅表还可以按来源、消息类型和时效筛选。 |
-| 接口 Interface | `xlink_interface_t` 给出本机接口号、完整网络包 MTU、发送回调和驱动上下文，供多个节点共享。 |
-| 链路 Link | 绑定和驱动维护物理收发状态。下一跳站号只对所选接口和相邻设备有意义。 |
-
-## 每层的状态、合同与成本
-
-| 职责 | 当前实现 | 资源由谁承担 |
+| 应用要做的事 | 安装组件 | 源码中的职责 |
 | --- | --- | --- |
-| L7 应用 | 产品代码选择控制目标、幂等规则和故障恢复 | 业务拥有实际设备状态和执行时限 |
-| L6 设备服务 | `src/services` 定义设备信息、参数、日志、时间与升级端口 | 服务后端拥有持久化存储、签名信任根和启动选择 |
-| L5 消息语义 | `src/messaging` 按端口分派 DATA、RPC、EVENT 和有偏移的 STREAM | 节点借用服务表和订阅表 |
-| L4 可靠交付 | 同一个 Messenger 匹配回复、重传、去重并重放结果 | 每个可靠节点预留在途载荷、对端记录和回复历史 |
-| L3 逻辑网络 | `src/core` 本地分发或路由，`src/codec` 编解码网络包 | Runtime 拥有队列、配额与转发状态 |
-| L2 链路绑定 | `src/bindings` 在每一跳组帧、解帧或按 MTU 分段 | 绑定按接口保存接收、重组和待发状态 |
-| L1 平台与硬件 | 主循环、RTOS 或 Linux 驱动 `src/os` 的协作执行器和实际外设 | 平台拥有单调时钟、IRQ、DMA、事件队列与栈 |
+| 两个本地节点交换消息 | `kernel` | `src/runtime/kernel.c`、`partition.c` 保存节点代次、队列和交付游标。 |
+| 只编码或解码记录 | `codec` | `src/codec/canonical/` 与 `src/codec/compact/` 按字节处理调用方缓冲。 |
+| 在一个 CAN 跳上收发已成形的记录 | `transport` | `src/transport/` 拥有发送进度、接收槽和期限。`src/bindings/can/frame.c` 映射单个物理帧的 DLC、标志与数据。 |
+| 在本地 Flow 与 CAN 记录间转换并接纳 | `endpoint` | `src/runtime/endpoint.c` 核对 Flow、代次和接纳条件。`src/bindings/can/publisher.c` 提供可信的固定 Compact 发布路径。 |
+| 接入 Linux 的 CAN_RAW 描述符 | `socketcan_transport` | `ports/linux/` 非阻塞地收发帧。调用方拥有文件描述符并在排空后关闭。 |
 
-**本地与远端的共同完成点。** 明文本地单播排入共享队列，执行者稍后投递给接收节点。远端消息还要编码网络包，沿途的接口绑定把它转换为各自那一跳的链路帧。端到端保护也适用于同芯片上的受保护单播。网络负责接纳与转发，只有目的节点的业务处理器可以给出 RPC 结果。[本地投递和跨链路投递](runtime.md) · [事务与回复](messaging.md)。
+CMake 目标以 `xlink::` 为前缀，例如 `xlink::codec`。配置主机安装包时使用 `find_package(XLink 2 CONFIG REQUIRED COMPONENTS …)` 指定需要的组件。CMake 会链接该组件所需的库。Linux 端口随默认 Linux 安装包提供。2.0 标识 SDK 接口与打包版本，Canonical A 与 Compact 的字节布局沿用 M1 测试向量。[安装包示例](quickstart.md) · [按模块查找公开类型与函数](api.md)
 
-**谁推进时间。** 一个执行者可以轮转一个 Runtime 和为它选定的 Messenger。节点注册处理寻址和接收回调，执行器单独持有待轮询的 Messenger 列表。产品决定何时唤醒、由哪个任务驱动、何时停机。最小的 ATtiny85 遥测样例只链接 Wire 和 SPI，通用事务工作区可以省去。[装配与运行](deployment.md) · [512 B 设备实例](tiny-leaf.md)。
+只需要 CAN 收发时，可在新的构建目录显式启用 transport 并关闭 codec。该安装也提供本地 kernel。选择 `COMPONENTS transport` 的消费者只导入原始传输。需要让帧进入本地 Flow 时，用默认配置构建 SDK，再选择 `endpoint`。
 
-## 设计依据与演进
+```sh
+cmake -S . -B build/raw -DXLINK_BUILD_TRANSPORT=ON -DXLINK_BUILD_CODEC=OFF
+cmake --build build/raw
+cmake --install build/raw --prefix "$PWD/build/raw-sdk"
+```
 
-资源预算取决于并发事务数、包大小和链路时延。Tiny 到 Full 给出编译期能力组合，工作区和对端额度还需按具体部署填写。可用相同工作负载比较最终镜像、静态 RAM 和观测栈。[接入与档位选择](porting.md) · [实测数据](qualification.md) · [RFC 7228 受限节点分类](https://www.rfc-editor.org/rfc/rfc7228)。
+## 跟随一份 CAN 记录
 
-在现有实现中，事务缓存随节点分配，传输包槽随 Runtime 分配。消息会话用完 65,536 个新序号后由产品换代。对端能力可以静态配置或从已授权的发现信息取得，再显式装入节点。选择未来扩展时，应写明它改变了谁的状态、占多少存储、由谁恢复。[消息会话与恢复](messaging.md) · [端点保护](security.md)。
+发送方向由应用选择已配置的 Flow。端点核对身份与代次，编码器写出记录，调度器在帧边界按可用上下文选择下一帧。接收方向由绑定交入物理帧，重组器把完整记录交给端点。端点验证编码、映射和时效以后，内核把已接纳的数据复制进目的槽，等待下一次步进。
+
+独立 Codec 可核验字节布局和协议校验和。Flow 授权、代次、当前时刻和队列空间由接收端的运行时接入层核对。将离线解码的记录投入设备前，需要经过相同的接纳路径。[Canonical A 编码](specification/007-canonical-encoding.md) · [运行时与链路端点合同](specification/m3-transport.md)
+
+## 当前交付范围
+
+当前代码覆盖 M2 本地投递与 M3 CAN 单跳传输，包括 SAMPLE 与带身份的 REQUEST、成功 RESPONSE 表示。端到端重试、事务去重与 Stream 由 M4 交付，多跳路由和网关由 M5 交付。协议设计、研究原型、目标模拟器数据和实板的证据边界可从里程碑目录追溯。[架构与验收](next.md)

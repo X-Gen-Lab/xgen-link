@@ -1,14 +1,14 @@
 /**
  * \file            bytes.h
- * \brief           Unaligned little-endian reads and writes for validated byte
- * spans \author          X-Gen Lab
+ * \brief           Little-endian access to bounded, unaligned byte spans
+ * \author          X-Gen Lab
  */
 #ifndef XLINK_BYTES_H
 #define XLINK_BYTES_H
 
 #include <stdint.h>
 
-/** \brief           Use byte access on potentially unaligned Wire input. */
+/** \brief           Read independently of the input's native alignment. */
 static inline uint16_t xlink_get16(const uint8_t* p) {
     return (uint16_t)((uint16_t)p[0] | (uint16_t)((uint16_t)p[1] << 8U));
 }
