@@ -9,7 +9,7 @@ XLink Next 的首个生产组件是可独立链接的 C11 库 `xlink::kernel`。
 在仓库根目录构建本地内核和主机示例。纯库构建需要 CMake 3.21 或以上和 C11 编译器。运行下列验收测试还需 Python 3.10 或以上，以及验证安装包所用的 C++17 编译器。[可运行的本地部署](../../examples/kernel_local.c)
 
 ```sh
-cmake -S . -B build/kernel -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
+cmake -S . -B build/kernel -DXLINK_BUILD_WIRE=OFF -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
 cmake --build build/kernel
 ./build/kernel/examples/xlink_kernel_local
 ctest --test-dir build/kernel --output-on-failure --no-tests=error
@@ -40,7 +40,7 @@ target_link_libraries(app PRIVATE xlink::kernel)
 
 `xlink_kernel_init` 先检查整份清单及各槽容量，全部通过后节点进入 UNBOUND。部署方统一分配 Flow ID，每个内核检查本表内 ID 唯一。提交按该 ID 寻址。同一对端点和同一操作可以配置多条 Flow，各有自己的 Schema、流量类别、额度和序号游标。[静态对象模型](003-object-model.md) · [头文件](../../include/xlink/kernel.h)
 
-产品用 `xlink_kernel_bind` 为各节点发布可信、非零且严格增加的代次。单个 Runtime 可直接初始化。发布多个 Runtime 时，部署方串行调用 `xlink_kernel_check_partition`，传入已有和拟加入的全部清单。同一地址域的节点 ID 重复时返回 `XLINK_DUPLICATE`，原实例继续工作。检查覆盖清单内预留的全部节点，包括 UNBOUND 节点。[逻辑寻址](004-addressing.md)
+产品用 `xlink_kernel_bind` 为各节点发布可信、非零且严格增加的代次。单个 Runtime 可直接初始化。发布多个 Runtime 时，部署方串行调用 `xlink_kernel_check_partition`，传入已有和拟加入的全部清单。同一地址域的节点 ID 重复时返回 `XLINK_DUPLICATE`，原实例继续工作。检查覆盖清单内预留的全部本地节点，包括 UNBOUND 节点。M3 清单末尾可显式声明远端引用，这些引用不取得本地地址所有权。[逻辑寻址](004-addressing.md) · [M3 对端接入](m3-transport.md)
 
 节点在原 Runtime 独立换代时可以保留清单。跨 Runtime 迁移地址时，先排空旧节点并撤回旧所有者的提交权限。已初始化实例的节点名单在销毁前固定。重装受影响的清单时，保留所有兄弟节点的地址归属，随后用完整的新部署再次检查。
 
@@ -69,14 +69,16 @@ target_link_libraries(app PRIVATE xlink::kernel)
 
 单节点镜像有两个端点和一条免时钟的 SAMPLE。调用方从 8 B 输入单元取出序号和 4 B 速度载荷，复用输入，随后验证投递、拒绝重复、停机和排空。另一个 Cortex-M0 镜像运行上方的双节点定时示例。链接映射统计各镜像的完整 Flash 和静态 SRAM。simavr 与 QEMU 记录对应路径的最低栈指针。[叶节点固件](../../tests/integration/kernel/leaf.c) · [ATtiny85 原始记录](../../tests/integration/kernel/avr.json) · [Cortex-M0 两个镜像的原始记录](../../tests/integration/kernel/arm.json)
 
+下表按当前 SDK 重新链接同一组本地内核工作负载。M2 首次交付时，ATtiny85 镜像为 5,010 B Flash、86 B 静态 SRAM、83 B 观测栈。[M2 发布时的测量](https://github.com/X-Gen-Lab/xgen-link/blob/d23b14620e0add5f94c951b6b53a079e44316471/docs/specification/m2-kernel.md)
+
 | 独立镜像 | Flash（B） | 静态 SRAM（B） | 观测栈（B） | SRAM 扣除静态区与观测栈后（B） |
 | --- | ---: | ---: | ---: | ---: |
 | M1 Compact 编解码，ATtiny85 | 2,268 | 133 | 145 | 234 |
-| M2 单节点，ATtiny85 | 5,010 | 86 | 83 | 343 |
-| M2 单节点，Cortex-M0 | 3,568 | 72 | 184 | 16,128 |
-| M2 双节点定时，Cortex-M0 | 3,504 | 128 | 204 | 16,052 |
+| M2 单节点，ATtiny85 | 5,230 | 88 | 89 | 335 |
+| M2 单节点，Cortex-M0 | 3,760 | 72 | 200 | 16,112 |
+| M2 双节点定时，Cortex-M0 | 3,692 | 128 | 204 | 16,052 |
 
-ATtiny85 的 86 B 静态区包括 Flow 27 B、槽 15 B、部署配置 14 B、节点 12 B、输入单元 8 B、Runtime 5 B、复制载荷 4 B、测试回调计数 1 B。M0 为这颗 512 B 器件配给通信区 112 B、栈 128 B，本镜像分别低于分配值 26 B 和 45 B。余下 343 B 覆盖应用 128 B 和余量 144 B 后还有 71 B。[M0 资源分配](011-resource-model.md)
+ATtiny85 的 88 B 静态区包括 Flow 27 B、槽 15 B、部署配置 15 B、节点 12 B、输入单元 8 B、Runtime 5 B、复制载荷 4 B、测试回调计数 1 B 和对齐 1 B。M0 为这颗 512 B 器件配给通信区 112 B、栈 128 B，本镜像分别低于分配值 24 B 和 39 B。余下 335 B 覆盖应用 128 B 和余量 144 B 后还有 63 B。[M0 资源分配](011-resource-model.md)
 
 M1 Compact 镜像测量线上编码和解码，其中 126 B 静态区归属于表示和配置。三份 M2 镜像测量本地交付。两个 Arm 示例经过各自的测试路径和链接段裁剪，Flash 差值无法给出增加一个节点的成本。加入物理驱动、中断嵌套或其他应用回调后，部署方应重测整条路径。[M1 比较实验](m1-results.md)
 

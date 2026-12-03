@@ -90,7 +90,7 @@ def check_translations(source, catalogues, templates):
 def edition_source(root, destination, edition):
     """Mount the bilingual design documents at the same URLs in both handbooks."""
     tree = root / "docs"
-    evidence = (root / "research/m1", root / "tests/integration/kernel")
+    evidence = (root / "research/m1", root / "tests/integration/kernel", root / "tests/integration/transport")
     shutil.copytree(tree / "zh", destination, ignore=shutil.ignore_patterns("__pycache__"))
     locations = {}
     for section in ("specification", "adr"):
@@ -147,7 +147,7 @@ def edition_source(root, destination, edition):
         f.write("\n```{toctree}\n:hidden:\n\n" + "\n".join(chapters) + "\n/adr/README\n```\n")
     with (destination / "next.md").open("a") as f:
         f.write("\n```{toctree}\n:maxdepth: 1\n\nspecification/README\nspecification/m1-results\n"
-                "specification/m2-kernel\n```\n")
+                "specification/m2-kernel\nspecification/m3-transport\n```\n")
     return destination
 
 

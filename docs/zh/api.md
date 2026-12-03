@@ -1,10 +1,11 @@
 # C SDK 接口参考
 
-同一执行域内的静态 Flow 使用 `xlink::kernel`。Wire v1 网络和设备服务使用 `xlink::xlink`，安装包的 `xlink/config.h` 列出相应能力。下方声明、参数、单位和缓冲区寿命来自公开头文件。
+同一执行域内的静态 Flow 使用 `xlink::kernel`。XLink Next 的 CAN 单跳传输使用 `xlink::transport`。Wire v1 网络和设备服务使用 `xlink::xlink`，安装包的 `xlink/config.h` 列出 Wire 能力。下方声明、参数、单位和缓冲区寿命来自公开头文件。
 
 | 我要做的事 | 从这里开始 |
 | --- | --- |
 | 在同一芯片上的节点间排队投递，或独立停止其中一个节点 | [M2 本地内核](specification/m2-kernel.md) |
+| 逐帧调度 Classic CAN 或 CAN FD，检查邮箱交接和实时预算 | [M3 单跳传输](specification/m3-transport.md) |
 | 装配节点、分配包槽、接收网络包 | {c:func}`xlink_runtime_requirements`、{c:func}`xlink_runtime_init`、{c:func}`xlink_runtime_ingress` |
 | 建立 RPC、处理回复、推进定时器 | {c:func}`xlink_messaging_init`、{c:func}`xlink_request_async`、{c:func}`xlink_executor_step` |
 | 独立解析或编码网络包 | {c:func}`xlink_wire_decode`、{c:func}`xlink_wire_encode` |
@@ -13,7 +14,7 @@
 (api-configuration)=
 ## 版本、状态与消息描述符
 
-`xlink/status.h` 定义两个库共用的状态值。`xlink/xlink.h` 提供 Wire v1 的 Runtime、Messaging 和 Executor 入口。`xlink/config.h` 的能力宏取 0 或 1。`xlink/types.h` 定义 Wire 消息种类和含借用数据的描述符。示例见[第一次运行](quickstart.md)。
+`xlink/status.h` 定义 SDK 共用的状态值。`xlink/xlink.h` 提供 Wire v1 的 Runtime、Messaging 和 Executor 入口。`xlink/config.h` 的能力宏取 0 或 1。`xlink/types.h` 定义 Wire 消息种类和含借用数据的描述符。示例见[第一次运行](quickstart.md)。
 
 ```{public-header} status.h
 ```
@@ -33,6 +34,32 @@
 包含 `xlink/kernel.h`，通过 `xlink::kernel` 链接。调用方提供表、状态和载荷存储，单一执行者推进投递。端点回调使用只读视图直至回调返回。[本地内核接入与测量](specification/m2-kernel.md)
 
 ```{public-header} kernel.h
+```
+
+(api-transport)=
+## M3 单跳传输与实时准入
+
+下方依次列出帧表示、发送调度、接收重组、端点、固定遥测发布、准入计算与 Linux SocketCAN 接口。驱动交接后的字节寿命、上层忙时的消费状态以及预算算例见 [M3 传输指南](specification/m3-transport.md)。
+
+```{public-header} transport_frame.h
+```
+
+```{public-header} transport_tx.h
+```
+
+```{public-header} transport_rx.h
+```
+
+```{public-header} transport_endpoint.h
+```
+
+```{public-header} transport_leaf.h
+```
+
+```{public-header} transport_budget.h
+```
+
+```{public-header} transport_socketcan.h
 ```
 
 (api-network)=

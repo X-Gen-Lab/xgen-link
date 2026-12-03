@@ -4,6 +4,7 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 option(XLINK_BUILD_WIRE "Build the Wire v1 SDK and its platform adapters" ON)
+option(XLINK_BUILD_TRANSPORT "Build the deterministic single-hop transport" ON)
 option(XLINK_BUILD_TESTS "Build behavioral and integration tests" OFF)
 option(XLINK_BUILD_EXAMPLES "Build executable deployments" OFF)
 
@@ -37,8 +38,13 @@ install(
 )
 
 set(XLINK_CAPABILITIES kernel)
+if(XLINK_BUILD_TRANSPORT)
+    include(cmake/Transport.cmake)
+endif()
 if(XLINK_BUILD_WIRE)
     include(cmake/Wire.cmake)
+elseif(XLINK_BUILD_TRANSPORT)
+    set(XLINK_PROFILE transport)
 else()
     set(XLINK_PROFILE kernel)
 endif()

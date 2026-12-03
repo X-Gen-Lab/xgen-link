@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
-if(KERNEL_LANGUAGE)
-    project(ExternalXLink LANGUAGES ${KERNEL_LANGUAGE})
+if(CONSUMER_LANGUAGE)
+    project(ExternalXLink LANGUAGES ${CONSUMER_LANGUAGE})
 else()
     project(ExternalXLink LANGUAGES C CXX)
 endif()
@@ -16,30 +16,38 @@ if(REJECT_COMPONENT)
     )
     message(FATAL_ERROR "Package unexpectedly accepted ${REJECT_COMPONENT}")
 endif()
-if(KERNEL_LANGUAGE)
+if(CONSUMER_LANGUAGE)
     find_package(
         XLink
         1
         CONFIG
         REQUIRED
-        COMPONENTS kernel
+        COMPONENTS "${COMPONENT}"
         PATHS "${SDK_PREFIX}"
         NO_DEFAULT_PATH
     )
     if(
-        NOT TARGET xlink::kernel
+        NOT TARGET xlink::${COMPONENT}
+        OR (COMPONENT STREQUAL "kernel" AND TARGET xlink::transport)
         OR TARGET xlink::xlink
         OR TARGET OpenSSL::Crypto
     )
         message(
             FATAL_ERROR
-            "The standalone kernel imported another SDK or has no target"
+            "Standalone ${COMPONENT} component imported an unexpected SDK or target"
         )
     endif()
-    add_executable(consumer kernel.c)
+    set(source "${COMPONENT}.c")
+    if(COMPONENT STREQUAL "socketcan_transport")
+        set(source transport.c)
+    endif()
+    add_executable(consumer "${source}")
+    if(COMPONENT STREQUAL "socketcan_transport")
+        target_compile_definitions(consumer PRIVATE XLINK_TEST_SOCKETCAN_PORT=1)
+    endif()
     set_source_files_properties(
-        kernel.c
-        PROPERTIES LANGUAGE "${KERNEL_LANGUAGE}"
+        "${source}"
+        PROPERTIES LANGUAGE "${CONSUMER_LANGUAGE}"
     )
     set_target_properties(
         consumer
@@ -51,9 +59,9 @@ if(KERNEL_LANGUAGE)
             CXX_STANDARD_REQUIRED YES
             CXX_EXTENSIONS OFF
     )
-    target_link_libraries(consumer PRIVATE xlink::kernel)
+    target_link_libraries(consumer PRIVATE xlink::${COMPONENT})
     enable_testing()
-    add_test(NAME installed.kernel COMMAND consumer)
+    add_test(NAME installed.${COMPONENT} COMMAND consumer)
     return()
 endif()
 string(REPLACE "," ";" expected "${EXPECTED_COMPONENTS}")

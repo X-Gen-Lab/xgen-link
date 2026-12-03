@@ -210,6 +210,7 @@ install(
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
     PATTERN kernel.h EXCLUDE
     PATTERN status.h EXCLUDE
+    PATTERN transport_*.h EXCLUDE
 )
 install(
     FILES "${CMAKE_CURRENT_BINARY_DIR}/generated/xlink/config.h"
