@@ -1,0 +1,165 @@
+# XGen Link developer handbook.
+msgid ""
+msgstr ""
+"Project-Id-Version: XGen Link 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-03 10:23+0800\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: X-Gen Lab\n"
+"Language: en\n"
+"Language-Team: English\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "在主机上运行两次 RPC"
+msgstr "Run two RPCs on your host"
+
+msgid ""
+"让节点 1 查询节点 10，再让节点 10 查询同一设备上的节点 11。两个请求都访问端口 `0x0001`（DEVICE_INFO）。示例在一台 Linux "
+"主机中模拟三个设备的物理端口，实际运行 Wire 编解码、路由和可靠 RPC。"
+msgstr ""
+"Have node 1 query node 10, then have node 10 independently query node 11 on the same "
+"device. Both requests address port `0x0001` (DEVICE_INFO). One Linux host simulates the"
+" interfaces of three devices while running the production wire codecs, routing and "
+"reliable RPC."
+
+msgid "构建主机示例"
+msgstr "Build the host example"
+
+msgid ""
+"准备 C11 和 C++17 编译器、CMake 3.21 或更高版本、Ninja、Python 3.10 或更高版本和 OpenSSL "
+"开发头文件。首次运行时，从准备存放工程的目录开始。已有检出可直接在仓库根目录执行 CMake 命令。host 预设启用测试与示例。首次配置会查找 GoogleTest "
+"1.16.0，或下载仓库锁定的版本。离线构建可通过 `GTest_DIR` 指向已安装的对应包。"
+msgstr ""
+"Install C11 and C++17 compilers, CMake 3.21 or later, Ninja, Python 3.10 or later and "
+"the OpenSSL development headers. Start in the directory where you want to clone the "
+"project. With an existing checkout, run the CMake commands from the repository root. "
+"The host preset enables tests and examples. Configuration looks for GoogleTest 1.16.0 "
+"or fetches the pinned revision. For offline builds, point `GTest_DIR` at a matching "
+"installed package."
+
+msgid "跟随请求到目的地"
+msgstr "Follow the requests"
+
+msgid "路径 A 从节点 1 到 10，中间经过一个零业务节点的路由器。路径 B 从节点 10 到 11，两个节点共享一个运行时。"
+msgstr ""
+"Path A runs from node 1 through a router with no application nodes to node 10. Path B "
+"runs from node 10 to node 11. Both endpoints on path B share a runtime."
+
+msgid "路径 A 和 B 是独立发起的事务。箭头标记请求方向，回复分别与各自请求关联。"
+msgstr ""
+"A and B are independent transactions. Arrows show the request directions. Each response"
+" references its own request."
+
+msgid "观察点"
+msgstr "Observation"
+
+msgid "路径 A · 远程查询"
+msgstr "Path A · remote query"
+
+msgid "路径 B · 本地查询"
+msgstr "Path B · local query"
+
+msgid "请求"
+msgstr "Request"
+
+msgid "节点 1 调用节点 10 的设备信息服务"
+msgstr "Node 1 calls the device information service on node 10"
+
+msgid "节点 10 调用节点 11 的同一服务"
+msgstr "Node 10 calls the same service on node 11"
+
+msgid "交付"
+msgstr "Delivery"
+
+msgid "Classic CAN 绑定按单跳 MTU 分段。中继还原网络包、选择出口并送入 COBS 串行链路"
+msgstr ""
+"Classic CAN segments the packet to fit the hop MTU. The router reconstructs the network"
+" packet, selects its egress and submits it to the COBS serial link"
+
+msgid "两个节点共享 Runtime。明文单播把内容复制到包槽，在后续 poll 中投递"
+msgstr ""
+"The nodes share a runtime. Plaintext unicast copies the message into a packet slot for "
+"delivery during a later poll"
+
+msgid "完成"
+msgstr "Completion"
+
+msgid "端点返回 36 B 设备信息。调用方核对回复来源、类型、长度和实例号后计入 `remote`"
+msgstr ""
+"The endpoint returns a 36-byte device information record. The client checks the "
+"response source, type, length and instance ID before incrementing `remote`"
+
+msgid "独立回调做同样的核对，成功计入 `local`"
+msgstr "An independent callback applies the same checks and increments `local` on success"
+
+msgid ""
+"`CAN frames` 统计示例两个 CAN 端口实际发出的链路帧。`serial packets` 统计串行绑定发送的网络包。本次普通运行的 19 帧和 2 "
+"个包涵盖远端请求及回复。本地业务也完成一次，两条物理链路的计数都来自路径 A。"
+msgstr ""
+"`CAN frames` counts the link frames emitted by both CAN ports. `serial packets` counts "
+"network packets sent by the serial binding. The 19 frames and two packets in this run "
+"cover the remote request and its response. The local call also completes. All physical "
+"link counts come from path A."
+
+msgid "再运行一次端到端保护"
+msgstr "Repeat with end-to-end protection"
+
+msgid ""
+"端口、目标节点和业务数据相同。安全扩展与认证标签增大了请求和回复，Classic CAN "
+"需要更多物理帧。保护策略也应用到本地查询。示例自带互操作测试密钥，设备部署时由产品配置可信关联。这里的帧数取决于此示例的消息、绑定和配置。可从[源码中的两个请求](https://github.com/X"
+"-Gen-Lab/xgen-link/blob/main/examples/flagship/network.c)追到同一服务处理器。"
+msgstr ""
+"The ports, destinations and application data are the same. The security extension and "
+"authentication tag increase the size of the request and response, so Classic CAN needs "
+"more physical frames. Protection also applies to the local query. The example uses "
+"fixed interoperability keys. Products provision their own trusted associations. The "
+"counts depend on this example's messages, bindings and configuration. Follow [the two "
+"calls in the source](https://github.com/X-Gen-Lab/xgen-"
+"link/blob/main/examples/flagship/network.c) to their common service handler."
+
+msgid "核对构建与接入"
+msgstr "Check the build and connect hardware"
+
+msgid "现象"
+msgstr "Observation"
+
+msgid "检查"
+msgstr "What to check"
+
+msgid "CMake 找不到 Ninja、OpenSSL 或 GoogleTest"
+msgstr "CMake cannot find Ninja, OpenSSL or GoogleTest"
+
+msgid "安装生成器和开发包，或用 `-DGTest_DIR=/path/to/GTest` 给出精确版本的包目录"
+msgstr ""
+"Install the generator and development packages, or specify the matching package "
+"directory with `-DGTest_DIR=/path/to/GTest`"
+
+msgid "只有普通模式可运行"
+msgstr "Only the ordinary mode runs"
+
+msgid "确认构建选用 Full 并启用主机 OpenSSL 提供者，重新配置并构建示例"
+msgstr ""
+"Check that the library uses the Full profile and includes the host OpenSSL provider. "
+"Reconfigure and rebuild the example"
+
+msgid "需要核验整套 SDK"
+msgstr "You need to qualify the installed SDK"
+
+msgid "执行下列命令构建并测试完整 host 预设，其中包含独立安装目录的 C/C++ 消费测试"
+msgstr ""
+"Run the commands below to build and test the full host preset, including independent C "
+"and C++ consumers of the installed SDK"
+
+msgid ""
+"接入实际串口时按[设备移植指南](porting.md)约定 MTU、驱动缓冲和 IRQ/DMA 的所有权。实现独立端点时从[Wire "
+"字节向量](wire.md)开始。需要解释重试、超时或读写同一服务时，参见[消息与可靠交付](messaging.md)和[标准服务端口](services.md)。"
+msgstr ""
+"When connecting a real UART, follow the [device porting guide](porting.md) to establish"
+" MTU, driver buffer and IRQ/DMA ownership. To implement an independent endpoint, start "
+"with the [wire byte vector](wire.md). For retries, timeouts and service access, see "
+"[messaging and reliable delivery](messaging.md) and the [service port "
+"registry](services.md)."

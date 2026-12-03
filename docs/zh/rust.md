@@ -1,6 +1,6 @@
 # Rust 接入
 
-`bindings/rust` 提供 `xlink-wire` crate。使用者用安全 Rust 构造报文、借用接收缓冲区、编码至调用方存储，并读写 ACK 和 RPC 响应的事务引用。字段校验、TLV、端序和 CRC32C 均由已安装 SDK 中的生产 C Wire 实现完成。
+`bindings/rust` 提供 `xlink-wire` crate。使用者用安全 Rust 构造报文、借用接收缓冲区、编码至调用方存储，并读写 ACK 和 RPC 响应的事务引用。字段校验、TLV、端序和 CRC32C 均由已安装 SDK 的 C 编解码器完成。可用这里的 Rust 端点与 Python 或 C 应用直接交换同一份报文。[Wire 字节布局](wire.md) · [主机互操作工具](ecosystem.md)
 
 ## 安装与依赖
 
@@ -22,7 +22,13 @@ cmake --install build/rust-sdk --prefix "$XLINK_SDK_DIR"
 
 ## 报文、所有权与错误
 
-下例在受信任的明文链路上回应可靠请求，并把错误返回给调用方。固定数组由调用方持有。`decode` 返回的扩展和载荷切片借用输入，Rust 会检查它们的使用期限。`encode` 返回写入输出数组的前缀。字段无效、输出空间不足和报文损坏分别返回 `Error::INVALID`、`Error::NO_SPACE` 和 `Error::CORRUPT`。编码失败时输出数组保留原内容。
+| Rust 操作 | 借用与完成 |
+| --- | --- |
+| `Packet::decode(frame)` | 调用 {c:func}`xlink_wire_decode` 校验网络包。返回值中的扩展与载荷借用输入，使用期间须保留输入字节 |
+| `packet.encode(out)` | 调用方提供固定数组。成功时得到已写入的切片，可直接交给数据报绑定 |
+| `packet.reference()` | 取得原请求方的会话和序号，供发起端匹配这笔事务 |
+
+下例在受信任的明文链路上构造对可靠请求的响应，并把错误返回给调用方。字段无效、输出空间不足和报文损坏分别返回 `Error::INVALID`、`Error::NO_SPACE` 和 `Error::CORRUPT`。编码失败时输出数组保留原内容。
 
 ```rust
 use xlink_wire::{reference_tlv, Error, Header, Kind, Packet, RELIABLE};
@@ -49,7 +55,7 @@ fn encode_reply<'a>(request: &Packet<'_>, out: &'a mut [u8]) -> Result<&'a [u8],
 
 ## 主机与 Cortex-M0 验收
 
-crate 固定使用 `#![no_std]`，可直接从标准库程序或无分配器固件调用。宿主示例使用标准输入和输出，可与真实 C 和 Python 进程交换二进制报文。先完成上面的 SDK 安装，再从仓库根目录执行。
+crate 固定使用 `#![no_std]`，可直接从标准库程序或无分配器固件调用。宿主示例使用标准输入和输出，与真实 C 和 Python 进程交换二进制报文。完成上面的 SDK 安装后从仓库根目录执行，最后应打印 `C, Python and Rust agree on DATA and both RPC response directions`。
 
 ```sh
 export CARGO_TARGET_DIR="$PWD/build/cargo"
@@ -69,4 +75,4 @@ cmake --install build/rust-m0 --prefix "$PWD/build/rust-m0-install"
 python3 bindings/rust/tests/test_cortex_m0.py --sdk build/rust-m0-install
 ```
 
-Rust 侧已执行 Linux x86-64 和 Cortex-M0 仿真。AVR 和 MSP430 的产品入口与目标验证见平台资格页。其他 Rust 目标需提供匹配的已安装 C SDK、工具链和目标执行结果。
+Rust 侧已执行 Linux x86-64 和 Cortex-M0 仿真。为其他 Rust 目标准备同一 ABI 的 C SDK、工具链和执行结果。AVR 和 MSP430 的现有 C 端点、RAM 数据及复现方法见[验证与资源占用](qualification.md)。驱动缓冲交接见[移植指南](porting.md)。
