@@ -8,13 +8,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [host, kernel, codec, messaging, network, can, asan]
+        preset: [host, kernel, codec, messaging, network, can, asan, security-linux]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: python -m pip install -r dependencies/environment-tools.txt
+      - name: Install OpenSSL headers for the optional Linux provider
+        if: matrix.preset == 'security-linux'
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libssl-dev
       - run: cmake --preset ${{ matrix.preset }} -DXLINK_TEST_GTEST=${{ matrix.preset == 'host' && 'ON' || 'OFF' }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error --output-junit ctest.xml
@@ -122,6 +125,8 @@ jobs:
         run: python3 tests/integration/messaging/measure.py ${{ matrix.arch }} --output build/m4-messaging
       - name: Execute routing workloads on the target ABI
         run: python3 tests/integration/network/measure.py ${{ matrix.arch }} --output build/m5-network
+      - name: Execute the trusted service workloads on the target ABI
+        run: python3 tests/integration/assurance/measure.py ${{ matrix.arch }} --output build/m6-assurance
       - name: Keep firmware images, link maps and measured budgets together
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -132,6 +137,7 @@ jobs:
             build/m3-transport/
             build/m4-messaging/
             build/m5-network/
+            build/m6-assurance/
             build/m3-msp430/m3-*.elf
             build/m3-msp430/m3-*.map
             build/m2-msp430/m2-leaf.elf

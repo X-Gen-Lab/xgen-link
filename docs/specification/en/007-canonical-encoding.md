@@ -44,9 +44,9 @@ Each entry is `tag:u8, value_bytes:u8, value[value_bytes]`. A set high bit requi
 | `0x85` | Referenced Message ID:u64, Stage:u8 (`1` RECEIVED, `2` DELIVERED) | ACK required |
 | `0x86` | Stream ID:u64, Offset:u32, Limit:u32, Operation:u8 | STREAM required |
 
-For each kind accept only the known entries shown for it. Both generations must be nonzero and match their active bindings. The transaction generation equals the source generation in a request and the target generation in a response. The responder supplies its own message identity. Before completion the initiator checks the reversed addresses and generations and matches the transaction key against live state. A retry retains the logical identity. A future protected representation that reseals the logical message must use a fresh independent security counter. [Messaging](005-message-semantics.md) · [Identity](006-identity.md)
+For each kind accept only the known entries shown for it. Both generations must be nonzero and match their active bindings. The transaction generation equals the source generation in a request and the target generation in a response. The responder supplies its own message identity. Before completion the initiator checks the reversed addresses and generations and matches the transaction key against live state. A retry retains the logical identity. Resealing a protected message requires a fresh independent security counter. [Messaging](005-message-semantics.md) · [Identity](006-identity.md)
 
-The endpoint admits delivery after validating structure, CRC, capabilities, identities, access policy and freshness. Rejection cannot create a transaction, advance a SAMPLE cursor or call a service. Candidate A provides accidental corruption detection. Authorization depends on trusted deployment. Reject this candidate at deployment for a flow requiring end-to-end authentication, confidentiality or source timestamps. Support for a secured representation requires joint verification of the crypto provider, immutable associated data, tag layout, security associations and replay processing. The static SAMPLE mapping admits this chapter's four-byte schema. The research RPC binds `0101/0050 → 0102/0051`, with two-byte requests and successful replies, Transactional class and reversed direction on return. Reject an unregistered endpoint, wrong class, ambiguous schema or length outside the schema. [Security](014-security-model.md)
+The endpoint admits delivery after validating structure, CRC, capabilities, identities, access policy and freshness. Rejection cannot create a transaction, advance a SAMPLE cursor or call a service. Clear Canonical A detects accidental corruption with CRC. Authorization depends on trusted deployment. A Flow that requires end-to-end protection uses the D2 security envelope below. The static SAMPLE benchmark admits this chapter's four-byte schema. The research RPC binds `0101/0050 → 0102/0051`, with two-byte requests and successful replies, Transactional class and reversed direction on return. Reject an unregistered endpoint, wrong class, ambiguous schema or length outside the schema. [Security](014-security-model.md)
 
 ## M4 delivery fields
 
@@ -69,6 +69,14 @@ The public C record gains an outcome and stream operation byte. On AVR, `sizeof(
 ## M5 group destinations
 
 `0xA7` GROUP_SAMPLE reuses the Sample TLV and interprets the target generation as the group deployment generation. `0xA8` GROUP_EVENT reuses the Message TLV. Both interpret the destination as a group ID, with a namespace separate from Node IDs. With the required TLVs the full envelopes use 47 or 51 bytes respectively, plus application payload. Static group flows control destination, ingress, group generation and duplicate history. GROUP_EVENT uses best-effort delivery. [Group forwarding and resources](m5-network.md)
+
+## M6 security envelopes
+
+The hop byte precedes `scope:u8 || association:u32 LE || counter:u64 LE`. The visible Canonical header, encrypted payload and inner CRC, 16-byte tag and outer CRC32C follow. This adds 29 B to the corresponding clear envelope. Scope `0xD1` protects one hop and `0xD2` protects end to end. Both authenticate the security descriptor and visible header as associated data. D1 appends the hop byte to that data. The 12-byte nonce concatenates the configured u32 prefix and u64 counter in little-endian order.
+
+Optional TLV `0x07` carries twelve source-time bytes consisting of a nonzero u32 clock epoch and u64 reading in µs. The security association supplies the bound clock domain. The receiver validates the extension geometry and epoch, and the tag covers its bytes. A four-byte SAMPLE with source time occupies 94 B. The historical M1 timestamp number remains discoverable in the fixed research vectors. [Route-visible envelope API](../../../include/xlink/codec/protected.h) · [Protected deployment and tests](m6-assurance.md)
+
+A D2 forwarding node retains the security descriptor, visible header, ciphertext and tag. The destination verifies the tag. A security endpoint terminates D1. A route requiring end-to-end protection admits D2 on its bound Flow and rejects a clear record on that Flow.
 
 ## Router mutation boundary
 

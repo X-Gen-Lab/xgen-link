@@ -1,0 +1,104 @@
+{
+  "mcu": "cortex-m0",
+  "source_sha256": "bd49afe37563848648a21061385fa53ac044d37a5f28f9cf0aa0638a0163939f",
+  "toolchain": {
+    "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
+    "linker": "GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616",
+    "library_sha256": {
+      "libgcc.a": "c822b64c0f5c5e345de2e16e7c19ce90afa6eba66d44c83199063b22a83c6bda",
+      "libc.a": "8f7ef1234c214684d3e0ec33f1b39e07dd74af8d948c2e372c839342f5cb860b"
+    },
+    "simulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+  },
+  "optimization": "-Os -DNDEBUG -fno-lto",
+  "cases": {
+    "policy": {
+      "linked": true,
+      "linked_api": [
+        "xlink_management_authorize",
+        "xlink_management_close",
+        "xlink_management_init",
+        "xlink_management_install",
+        "xlink_time_age",
+        "xlink_time_calibrate",
+        "xlink_time_check_age",
+        "xlink_time_check_credential"
+      ],
+      "text": 5728,
+      "data": 0,
+      "bss": 112,
+      "flash_span": 5728,
+      "static_span": 112,
+      "sram_symbols": {
+        "s_watermark": 8,
+        "s_management": 32,
+        "s_clock": 72,
+        "alignment_and_gaps": 0
+      },
+      "stack_top": 536887296,
+      "lowest_sp": 536886880,
+      "stack_bytes": 416,
+      "instructions_reset_to_exit_trap": 4993,
+      "remaining_sram": 15856
+    },
+    "protected": {
+      "linked": true,
+      "linked_api": [
+        "xlink_assurance_close",
+        "xlink_assurance_ingress",
+        "xlink_assurance_init",
+        "xlink_assurance_step",
+        "xlink_canonical_decode",
+        "xlink_canonical_encode",
+        "xlink_canonical_header_inspect",
+        "xlink_canonical_inspect",
+        "xlink_canonical_size",
+        "xlink_crc32c_value",
+        "xlink_get32",
+        "xlink_management_authorize",
+        "xlink_management_init",
+        "xlink_protected_crc",
+        "xlink_protected_inspect",
+        "xlink_protected_prepare",
+        "xlink_put32",
+        "xlink_security_counter_init",
+        "xlink_security_open",
+        "xlink_security_rx_close",
+        "xlink_security_rx_enable",
+        "xlink_security_rx_init",
+        "xlink_security_seal",
+        "xlink_security_tx_close",
+        "xlink_security_tx_init",
+        "xlink_time_age",
+        "xlink_time_calibrate",
+        "xlink_time_check_age",
+        "xlink_time_check_credential"
+      ],
+      "text": 12878,
+      "data": 0,
+      "bss": 534,
+      "flash_span": 12880,
+      "static_span": 534,
+      "sram_symbols": {
+        "s_delivered": 1,
+        "s_queue": 4,
+        "s_durable_limit": 8,
+        "s_tx": 12,
+        "s_counter": 32,
+        "s_management": 32,
+        "s_rx": 40,
+        "s_plain": 51,
+        "s_work": 65,
+        "s_clock": 72,
+        "s_wire": 94,
+        "s_guard": 112,
+        "alignment_and_gaps": 11
+      },
+      "stack_top": 536887296,
+      "lowest_sp": 536886280,
+      "stack_bytes": 1016,
+      "instructions_reset_to_exit_trap": 131860,
+      "remaining_sram": 14834
+    }
+  }
+}

@@ -41,6 +41,18 @@ else()
     if(COMPONENT STREQUAL "endpoint")
         list(APPEND expected_targets kernel codec transport)
     endif()
+    if(COMPONENT STREQUAL "security" OR COMPONENT STREQUAL "security_linux")
+        list(APPEND expected_targets codec)
+    endif()
+    if(COMPONENT STREQUAL "security_linux")
+        list(APPEND expected_targets security)
+    endif()
+    if(COMPONENT STREQUAL "management")
+        list(APPEND expected_targets time)
+    endif()
+    if(COMPONENT STREQUAL "assurance")
+        list(APPEND expected_targets codec security time management)
+    endif()
     if(COMPONENT STREQUAL "network")
         list(APPEND expected_targets codec)
     endif()
@@ -72,7 +84,8 @@ if(
     NOT "${expected_targets}" STREQUAL "${imported}"
     OR NOT "${present}" STREQUAL "${XLink_CAPABILITIES}"
     OR DEFINED XLink_PROFILE
-    OR TARGET OpenSSL::Crypto
+    OR (NOT ALLOW_SSL AND TARGET OpenSSL::Crypto)
+    OR (ALLOW_SSL AND NOT TARGET OpenSSL::Crypto)
 )
     message(
         FATAL_ERROR

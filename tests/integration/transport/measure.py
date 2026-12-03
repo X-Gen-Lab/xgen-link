@@ -56,6 +56,7 @@ def optimization(mcu):
 def build(build_dir, images, mcu=None):
     command = ["cmake", "-S", HERE, "-B", build_dir, "-G", "Ninja", "-DXLINK_BUILD_MESSAGING=OFF",
                "-DXLINK_BUILD_NETWORK=OFF", "-DXLINK_BUILD_GATEWAY=OFF",
+               "-DXLINK_BUILD_TIME=OFF", "-DXLINK_BUILD_SECURITY=OFF",
                "-DCMAKE_BUILD_TYPE=MinSizeRel", "-DCMAKE_C_FLAGS_MINSIZEREL=" + optimization(mcu)]
     if mcu:
         command.append(f"-DCMAKE_TOOLCHAIN_FILE={ROOT}/cmake/toolchains/{TARGETS[mcu][0]}.cmake")

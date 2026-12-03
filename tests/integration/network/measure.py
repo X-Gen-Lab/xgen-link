@@ -32,6 +32,7 @@ def source_digest(mcu):
         "src/codec/bytes.h",
         "src/codec/crc32c.h",
         "src/codec/canonical/record.c",
+        "src/codec/canonical/record_internal.h",
         "src/messaging/delivery.c",
         "src/messaging/port.c",
         "src/network/router.c",
@@ -52,6 +53,7 @@ def configure(build, mcu=None):
     command = ["cmake", "-S", HERE, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=MinSizeRel",
                "-DXLINK_BUILD_TRANSPORT=OFF", "-DXLINK_BUILD_CODEC=ON", "-DXLINK_BUILD_MESSAGING=ON",
                "-DXLINK_BUILD_NETWORK=ON", "-DXLINK_BUILD_GATEWAY=ON",
+               "-DXLINK_BUILD_TIME=OFF", "-DXLINK_BUILD_SECURITY=OFF",
                "-DCMAKE_C_FLAGS_MINSIZEREL=" + m4.optimization(mcu)]
     if mcu:
         toolchain = m4.TARGETS[mcu][0] if mcu in m4.TARGETS else mcu
@@ -73,7 +75,8 @@ def verify_api(names, case):
                     "xlink_gateway_step", "xlink_delivery_submit", "xlink_delivery_ingress",
                     "xlink_delivery_resolve", "xlink_delivery_step"}
         forbidden = ("xlink_router_", "xlink_stream_", "xlink_canonical_")
-    forbidden += ("xlink_kernel_", "xlink_transport_", "xlink_compact_")
+    forbidden += ("xlink_kernel_", "xlink_transport_", "xlink_compact_",
+                  "xlink_protected_", "xlink_security_", "xlink_time_", "xlink_management_")
     m1.require(required <= names.keys(), f"{case}: missing production API {sorted(required - names.keys())}")
     unexpected = m2.HEAP.intersection(names) | {name for name in names if name.startswith(forbidden)}
     m1.require(not unexpected, f"{case}: unexpected linked symbols {sorted(unexpected)}")

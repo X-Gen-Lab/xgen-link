@@ -14,6 +14,7 @@
 - [接入 CAN 端口](porting.md) 给 MCU 的复制邮箱或 Linux 的 SocketCAN 套接字接上有界传输。
 - [发送可靠事件或 RPC](specification/m4-delivery.md) 查看丢回复时如何重放一个结果，并按持久偏移恢复流。
 - [配置多跳路径和网关](specification/m5-network.md) 查看跳数、逐跳背压、组播和跨域访问规则。
+- [校验可信样本](specification/m6-assurance.md) 查看认证、源龄、重放防护、授权撤销与 Linux 恢复。
 - [查阅 C API](api.md) 按组件查找头文件、返回值、缓冲区的最后使用时刻。
 ```
 

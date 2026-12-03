@@ -55,7 +55,7 @@
 
 ## 当前源码、依赖与安装组件
 
-默认 SDK 2.2 在可移植组件外提供 Linux SocketCAN 端口。M2–M5 验收覆盖本地样本、Canonical A 与 Compact、CAN 单跳、可靠交付与 Stream，以及静态路由、组播与受权跨域 RPC。安全与管理能力进入 M6。下表列出当前可从安装包调用的代码。[组件选择](../../cmake/XLinkConfig.cmake.in)
+SDK 2.3 提供可移植组件、Linux SocketCAN 和可选 Linux 安全端口。M2–M5 覆盖本地样本、CAN 单跳、可靠交付与 Stream、静态路由、组播和受权跨域 RPC。M6 交付时间区间、D1/D2 保护、授权快照和采用复核。下表列出安装包组件。[组件选择](../../cmake/XLinkConfig.cmake.in)
 
 | 执行的操作 | 状态与职责 | 源码入口 |
 | --- | --- | --- |
@@ -70,6 +70,11 @@
 | 连接 CAN 路由通道 | `xlink::network_can` 校验入站映射并在下一个通道接纳副本 | [路由器 CAN 适配](../../src/network/can.c) |
 | 代理跨域 RPC | `xlink::gateway` 独立验证两端绑定与授权，保留有限的事务关联和回复预算 | [网关实现](../../src/network/gateway.c) |
 | 在 Linux 上收发 CAN 帧 | `xlink::socketcan_transport` 将帧映射为非阻塞 CAN_RAW 读写。产品拥有文件描述符及其停止顺序 | [Linux 端口](../../ports/linux/socketcan.c) |
+| 换算源时间与不确定度 | `xlink::time` 持有时钟映射、计算 T1–T4 时间证据 | [时钟接口](../../include/xlink/time/clock.h) |
+| 为记录签封并验证安全方向 | `xlink::security` 管理计数租约和重放窗口，获取密码提供者及可信恢复证据 | [关联接口](../../include/xlink/security/session.h) |
+| 发布完整的已准入快照 | `xlink::management` 验证版本与租期并持有独立发现候选 | [快照接口](../../include/xlink/management/snapshot.h) |
+| 按当前策略采用受保护记录 | `xlink::assurance` 组合已认证身份、源龄和授权，在回调前复核，并管理单槽队列及工作区 | [接纳与采用](../../include/xlink/security/assurance.h) |
+| 在 Linux 封装并恢复计数 | 可选的 `xlink::security_linux` 提供 OpenSSL 3 密码和耐久文件存储 | [提供者接口](../../include/xlink/ports/linux/security.h) |
 
 安装包允许分别请求 `kernel`、`codec`、`transport`。这三个目标各自独立。`endpoint` 链接三者，`socketcan_transport` 仅链接 `transport`。要制作只提供本地内核、原始传输和可用系统端口的 SDK，可在新构建目录设置 `-DXLINK_BUILD_TRANSPORT=ON -DXLINK_BUILD_CODEC=OFF`。CI 把 SDK 安装到新前缀，用独立 C 和 C++ 工程逐个请求组件，检查实际导入目标、编译并运行应用。[安装包验收](../../tests/integration/install.cmake) · [组件隔离检查](../../tests/integration/consumer/CMakeLists.txt)
 
@@ -79,4 +84,4 @@
 
 在同芯片的两个节点间发送样本时，应用只需包含 `<xlink/runtime/kernel.h>` 并链接 `xlink::kernel`。离线工具读取一份 CAN 上重组的 Canonical 记录时，只需链接 `xlink::codec`。只有实际接入远端节点的运行时才查找 Flow、判定代次和安排下一次回调。[本地示例](../../examples/multi_node/main.c) · [纯编解码合同](../../tests/contract/test_codec.c) · [端点集成验收](../../tests/integration/test_transport_endpoint.py)
 
-M4 的 Messaging 管理确认、重试、事务历史与 Stream 信用。`messaging` 链接 Codec，`messaging_can` 链接 Messaging 和原始 Transport。M5 的 `network` 依赖 Codec，`network_can` 组合 Network 与原始 Transport。`gateway` 依赖 Messaging。[路由与代理](m5-network.md)时间、安全与管理进入 M6，异构部署进入 M7。产品在 M8 用实板核对硬件最后访问、控制时限以及嵌套中断下的余量。[里程碑与验收](README.md) · [消息合同](005-message-semantics.md) · [单跳验收](m3-transport.md) · [生命周期](015-lifecycle.md)
+`messaging` 链接 Codec，`messaging_can` 链接 Messaging 和原始 Transport。`network` 依赖 Codec，`network_can` 组合 Network 与原始 Transport，`gateway` 依赖 Messaging。M6 的 `management` 依赖 Time，`security` 依赖 Codec，`assurance` 组合 Security 和 Management。M7 验收异构部署，M8 用实板核对硬件最后访问、控制时限以及嵌套中断下的余量。[M5 路由](m5-network.md) · [M6 可信接纳](m6-assurance.md) · [里程碑与验收](README.md)

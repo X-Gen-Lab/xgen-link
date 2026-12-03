@@ -15,7 +15,7 @@ ctest --preset host --no-tests=error
 python scripts/ci/style_gate.py --all
 ```
 
-The `kernel` preset builds the local runtime. The `codec` preset also builds the independent byte codecs. The `messaging` preset adds reliable delivery and streams to the codec build. The `network` preset exercises the static router and group trees with the codec. The `can` preset exercises raw frames with the codec disabled. The `host` and `asan` presets also build the endpoint that connects the runtime, codec and transport. Linux builds include a SocketCAN port. A clean production build with `-DXLINK_BUILD_TRANSPORT=OFF` selects just the kernel. Set `-DXLINK_BUILD_CODEC=ON -DXLINK_BUILD_MESSAGING=OFF -DXLINK_BUILD_NETWORK=OFF` in that configuration for a package with just the kernel and codec. [Module ownership](docs/specification/en/002-architecture.md) · [Quick start](README.md)
+The `kernel` preset builds the local runtime. The `codec` preset also builds the independent byte codecs. The `messaging` preset adds reliable delivery and streams to the codec build. The `network` preset exercises the static router and group trees with the codec. The `security-linux` preset also checks the optional OpenSSL and durable counter providers. The `can` preset exercises raw frames with the codec disabled. The `host` and `asan` presets also build the endpoint that connects the runtime, codec and transport. Linux builds include a SocketCAN port. A clean production build with `-DXLINK_BUILD_TRANSPORT=OFF` selects just the kernel. Set `-DXLINK_BUILD_CODEC=ON -DXLINK_BUILD_MESSAGING=OFF -DXLINK_BUILD_NETWORK=OFF -DXLINK_BUILD_TIME=OFF -DXLINK_BUILD_SECURITY=OFF` in that configuration for a package with just the kernel and codec. [Module ownership](docs/specification/en/002-architecture.md) · [Quick start](README.md)
 
 The optional `XLINK_TEST_GTEST` configuration exercises a C++17 codec consumer with GoogleTest 1.16.0. CMake uses an installed matching package or the locked source revision. Clang builds can enable `XLINK_BUILD_FUZZER` alongside tests and codecs to run the M1 corpus through instrumented production decoders. CI records the configure and run commands.
 
@@ -29,6 +29,7 @@ python3 tests/integration/kernel/measure.py all --output build/m2-kernel
 python3 tests/integration/transport/measure.py all --output build/m3-transport
 python3 tests/integration/messaging/measure.py all --output build/m4-messaging
 python3 tests/integration/network/measure.py all --output build/m5-network
+python3 tests/integration/assurance/measure.py all --output build/m6-assurance
 ```
 
 M0 runs fixed conformance vectors. M4 runs linked reliable-delivery and stream fixtures. The M1 host comparisons also use the Python `cryptography` package. Target runs need AVR GCC, Arm GNU, simavr and QEMU. The measurement scripts inspect linked ELF images and observe the executed stack. A source or toolchain change can move the result. Rebuild and rerun the target before updating a ledger. [Tool requirements](docs/specification/en/m1-results.md) · [Runtime measurements](docs/specification/en/m2-kernel.md) · [Transport measurements](docs/specification/en/m3-transport.md)
@@ -39,7 +40,7 @@ CI also runs the MSP430 simulator, Rust against the installed Cortex-M0 codec, a
 
 The Chinese chapters in `docs/zh/` and English gettext catalogues share the handbook navigation. The specifications and architecture decisions have full English manuscripts in their adjacent `en/` directories. Public API documentation comes from the headers of the default installed SDK. Quick start examples and qualification data are checked against the implementation.
 
-On x86-64 Linux, use the locked Python 3.12 documentation environment and Doxygen 1.14.0. The installer verifies the release archive.
+On x86-64 Linux, use the locked Python 3.12 documentation environment, Doxygen 1.14.0 and OpenSSL 3 development headers. The documentation build enables the optional Linux security port and runs the trusted SAMPLE example against it. The Doxygen installer verifies the release archive.
 
 ```sh
 python -m pip install --require-hashes -r dependencies/docs-python-linux-cp312.txt

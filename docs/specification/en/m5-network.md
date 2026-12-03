@@ -39,7 +39,7 @@ Each proxy operation owns one bounded association and result buffer. The gateway
 | `0xF2` / `0xF3` | Downstream unreachable / downstream delivery failure |
 | `0xF4` / `0xF5` | Downstream result violates the proxy capacity or schema / the upstream reply reserve was reached |
 
-The proxy relays application bytes and outcome codes admitted on both legs. Codes `0xF0` through `0xF5` are reserved for proxy outcomes. The product supplies the trusted deployment, cross-domain authorization and common schema. A service requiring continuous end-to-end identity needs a path that preserves that contract. Security associations, credential management and dynamic lease updates enter M6. [Trust boundaries](014-security-model.md)
+The proxy relays application bytes and outcome codes admitted on both legs. Codes `0xF0` through `0xF5` are reserved for proxy outcomes. The product supplies the trusted deployment, cross-domain authorization and common schema. A service requiring continuous end-to-end identity needs a path that preserves that contract. M6 supplies security associations, credential validity checks and leased snapshots. [M6 assurance](m6-assurance.md) · [Trust boundaries](014-security-model.md)
 
 ## Build and verify
 
@@ -84,11 +84,11 @@ The router workload reserves two 51-byte COPY slots and one multicast history en
 
 | Target and workload | Flash | Static SRAM | Observed stack | Remaining SRAM |
 | --- | ---: | ---: | ---: | ---: |
-| ATmega328P · router | 15,674 B | 523 B | 241 B | 1,284 B |
+| ATmega328P · router | 15,798 B | 523 B | 245 B | 1,280 B |
 | ATmega328P · gateway | 21,498 B | 476 B | 481 B | 1,091 B |
-| Cortex-M0 · router | 7,312 B | 304 B | 412 B | 15,668 B |
+| Cortex-M0 · router | 7,392 B | 304 B | 420 B | 15,660 B |
 | Cortex-M0 · gateway | 9,079 B | 376 B | 696 B | 15,312 B |
-| ATtiny85 · router | Exceeds by 6,404 B | — | — | — |
+| ATtiny85 · router | Exceeds by 6,524 B | — | — | — |
 | ATtiny85 · gateway | Exceeds by 11,526 B | — | — | — |
 
 These are optimized outputs from the reference toolchains. Remaining SRAM accounts for the static span and observed stack. The router workload combines only Network and Codec. The gateway workload drives bidirectional RPC through logical callbacks. The link maps check that neither workload pulls in a heap allocator, the M2 sampling kernel or the CAN driver. Both workloads also ran on the MSP430 simulator. [ATmega328P](../../../tests/integration/network/atmega328p.json) · [Cortex-M0](../../../tests/integration/network/cortex-m0.json) · [ATtiny85](../../../tests/integration/network/attiny85.json)

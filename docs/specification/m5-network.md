@@ -39,7 +39,7 @@ Canonical A 用 `0xA7` 表示组 SAMPLE，用 `0xA8` 表示尽力组 EVENT。目
 | `0xF2` / `0xF3` | 下游不可达 / 下游执行链路错误 |
 | `0xF4` / `0xF5` | 下游结果违反代理容量或格式合同 / 到达上游回复预留边界 |
 
-代理转发经双方准入的业务载荷与业务结果码，`0xF0` 至 `0xF5` 留给网关结果。产品提供受信部署、跨域权限和共用 Schema。要求端到端身份持续的业务需使用保留该合同的路径。安全关联、凭据管理及动态租约更新进入 M6。[信任边界](014-security-model.md)
+代理转发经双方准入的业务载荷与业务结果码，`0xF0` 至 `0xF5` 留给网关结果。产品提供受信部署、跨域权限和共用 Schema。要求端到端身份持续的业务需使用保留该合同的路径。M6 提供安全关联、凭据时效检查与带租期的快照。[M6 可信服务](m6-assurance.md) · [信任边界](014-security-model.md)
 
 ## 构建与验收
 
@@ -84,11 +84,11 @@ target_link_libraries(device PRIVATE xlink::network_can xlink::gateway)
 
 | 目标与工作负载 | Flash | 静态 SRAM | 观测栈 | 剩余 SRAM |
 | --- | ---: | ---: | ---: | ---: |
-| ATmega328P · 路由 | 15,674 B | 523 B | 241 B | 1,284 B |
+| ATmega328P · 路由 | 15,798 B | 523 B | 245 B | 1,280 B |
 | ATmega328P · 网关 | 21,498 B | 476 B | 481 B | 1,091 B |
-| Cortex-M0 · 路由 | 7,312 B | 304 B | 412 B | 15,668 B |
+| Cortex-M0 · 路由 | 7,392 B | 304 B | 420 B | 15,660 B |
 | Cortex-M0 · 网关 | 9,079 B | 376 B | 696 B | 15,312 B |
-| ATtiny85 · 路由 | 超出 6,404 B | — | — | — |
+| ATtiny85 · 路由 | 超出 6,524 B | — | — | — |
 | ATtiny85 · 网关 | 超出 11,526 B | — | — | — |
 
 以上为开启优化的参考工具链结果。剩余 SRAM 已扣除静态区和观测栈。两个镜像分别链接各自能力，路由夹具仅组合 Network 和 Codec，网关夹具通过逻辑回调驱动双向 RPC。链接映射核对堆分配、本地采样内核和 CAN 驱动的符号均未被拉入。MSP430 模拟器也执行了两个工作负载。[ATmega328P](../../tests/integration/network/atmega328p.json) · [Cortex-M0](../../tests/integration/network/cortex-m0.json) · [ATtiny85](../../tests/integration/network/attiny85.json)

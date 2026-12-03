@@ -156,7 +156,8 @@ xlink_status_t xlink_canonical_inspect(const uint8_t* wire, size_t size,
 
 /** \brief Decrement the hop count and rewrite the outer CRC once. The caller
  * owns a byte-identical copy of the successfully inspected record, disjoint
- * from its original inspection result. Use the exact inspected length.
+ * from its original inspection result. Use the exact inspected length. An
+ * END-protected envelope may use its separately inspected hop metadata.
  * The PDU and its trailing CRC stay immutable. A zero hop count returns
  * DENIED. Wrong size or a stale hop count returns INVALID. Failure preserves
  * the record. A queued retry reuses the resulting bytes.

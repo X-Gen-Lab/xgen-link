@@ -8,6 +8,14 @@
  */
 #include <xlink/network/router.h>
 
+#ifndef XLINK_NETWORK_PROTECTED
+#define XLINK_NETWORK_PROTECTED 0
+#endif
+
+#if XLINK_NETWORK_PROTECTED
+#include <xlink/codec/protected.h>
+#endif
+
 #include <string.h>
 
 enum { LINK_LIMIT = 31, MANIFEST_AREAS = 10 };
@@ -140,14 +148,34 @@ static xlink_status_t validate_flows(const xlink_router_config_t* c) {
         ((UINT32_C(1) << c->link_count) - 1U) | XLINK_ROUTER_LOCAL_ORIGIN;
     for (unsigned i = 0; i < c->flow_count; ++i) {
         const xlink_router_flow_t* f = &c->flows[i];
+#if XLINK_NETWORK_PROTECTED
+        const uint8_t supported = XLINK_TRANSPORT_TRUSTED_LINK |
+                                  XLINK_TRANSPORT_REQUIRE_AUTH |
+                                  XLINK_TRANSPORT_REQUIRE_SOURCE_CLOCK;
+        bool protected = (f->requirements & XLINK_TRANSPORT_REQUIRE_AUTH) != 0;
+        if ((f->requirements & ~supported) ||
+            (protected ? grouped(f->kind)
+                       : f->requirements != XLINK_TRANSPORT_TRUSTED_LINK)) {
+            return XLINK_UNSUPPORTED;
+        }
+#else
         if (f->requirements != XLINK_TRANSPORT_TRUSTED_LINK) {
             return XLINK_UNSUPPORTED;
         }
+#endif
         size_t minimum;
         xlink_status_t status = xlink_canonical_size(f->kind, 0, &minimum);
         if (status != XLINK_OK) {
             return status;
         }
+#if XLINK_NETWORK_PROTECTED
+        if (protected) {
+            minimum += XLINK_PROTECTED_OVERHEAD;
+            if (f->requirements & XLINK_TRANSPORT_REQUIRE_SOURCE_CLOCK) {
+                minimum += XLINK_PROTECTED_STAMP_OVERHEAD;
+            }
+        }
+#endif
         if (!f->source || !f->source_endpoint || !f->destination_first ||
             !f->destination_endpoint ||
             f->destination_last < f->destination_first || !f->id ||
@@ -481,6 +509,11 @@ static xlink_status_t unicast_ingress(const xlink_router_config_t* c,
     xlink_status_t status;
     const xlink_router_node_t* local = node(c, hop->destination);
     if (local) {
+#if XLINK_NETWORK_PROTECTED
+        if (c->flows[flow].requirements & XLINK_TRANSPORT_REQUIRE_AUTH) {
+            return XLINK_DENIED;
+        }
+#endif
         if (!local->active || local->generation != hop->target_generation) {
             return XLINK_DENIED;
         }
@@ -508,6 +541,30 @@ static xlink_status_t unicast_ingress(const xlink_router_config_t* c,
                : status;
 }
 
+#if XLINK_NETWORK_PROTECTED
+static xlink_status_t inspect(const uint8_t* data, uint16_t size,
+                              xlink_canonical_hop_t* hop, uint8_t* format) {
+    if (!data || size < 2U ||
+        (data[1] != XLINK_PROTECTED_HOP && data[1] != XLINK_PROTECTED_END)) {
+        *format = 0;
+        return xlink_canonical_inspect(data, size, hop);
+    }
+    if (data[1] == XLINK_PROTECTED_HOP) {
+        return XLINK_UNSUPPORTED;
+    }
+    xlink_protected_view_t view;
+    xlink_status_t status = xlink_protected_inspect(data, size, &view);
+    if (status == XLINK_OK) {
+        *hop = view.hop;
+        *format = XLINK_TRANSPORT_REQUIRE_AUTH;
+        if (view.stamp.epoch) {
+            *format |= XLINK_TRANSPORT_REQUIRE_SOURCE_CLOCK;
+        }
+    }
+    return status;
+}
+#endif
+
 xlink_status_t xlink_router_ingress(xlink_router_t* router, uint8_t link,
                                     uint64_t generation, const uint8_t* data,
                                     uint16_t size, uint64_t deadline,
@@ -528,7 +585,12 @@ xlink_status_t xlink_router_ingress(xlink_router_t* router, uint8_t link,
         return XLINK_DENIED;
     }
     xlink_canonical_hop_t hop;
+#if XLINK_NETWORK_PROTECTED
+    uint8_t format;
+    status = inspect(data, size, &hop, &format);
+#else
     status = xlink_canonical_inspect(data, size, &hop);
+#endif
     if (status != XLINK_OK) {
         return status;
     }
@@ -557,6 +619,15 @@ xlink_status_t xlink_router_ingress(xlink_router_t* router, uint8_t link,
              f->source_generation != hop.source_generation)) {
             return XLINK_DENIED;
         }
+#if XLINK_NETWORK_PROTECTED
+        uint8_t needed =
+            f->requirements & (XLINK_TRANSPORT_REQUIRE_AUTH |
+                               XLINK_TRANSPORT_REQUIRE_SOURCE_CLOCK);
+        if ((needed & format) != needed ||
+            ((needed ^ format) & XLINK_TRANSPORT_REQUIRE_AUTH)) {
+            return XLINK_DENIED;
+        }
+#endif
         uint64_t bound = after(now, f->max_residence_us);
         if (bound < deadline) {
             deadline = bound;

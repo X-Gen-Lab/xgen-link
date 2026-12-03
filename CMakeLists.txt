@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(XLink VERSION 2.2.0 LANGUAGES C)
+project(XLink VERSION 2.3.0 LANGUAGES C)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -40,6 +40,41 @@ if(XLINK_BUILD_NETWORK AND NOT XLINK_BUILD_CODEC)
 endif()
 if(XLINK_BUILD_GATEWAY AND NOT XLINK_BUILD_MESSAGING)
     message(FATAL_ERROR "XLINK_BUILD_GATEWAY requires XLINK_BUILD_MESSAGING")
+endif()
+option(
+    XLINK_BUILD_TIME
+    "Build bounded time and freshness evidence"
+    ${XLINK_BUILD_CODEC}
+)
+option(
+    XLINK_BUILD_SECURITY
+    "Build protected Canonical sessions"
+    ${XLINK_BUILD_CODEC}
+)
+option(
+    XLINK_BUILD_MANAGEMENT
+    "Build authenticated control-plane snapshots"
+    ${XLINK_BUILD_TIME}
+)
+option(
+    XLINK_BUILD_SECURITY_LINUX
+    "Build OpenSSL and durable Linux security providers"
+    OFF
+)
+if(XLINK_BUILD_SECURITY AND NOT XLINK_BUILD_CODEC)
+    message(FATAL_ERROR "XLINK_BUILD_SECURITY requires XLINK_BUILD_CODEC")
+endif()
+if(XLINK_BUILD_MANAGEMENT AND NOT XLINK_BUILD_TIME)
+    message(FATAL_ERROR "XLINK_BUILD_MANAGEMENT requires XLINK_BUILD_TIME")
+endif()
+if(XLINK_BUILD_SECURITY_LINUX)
+    if(NOT XLINK_BUILD_SECURITY OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(
+            FATAL_ERROR
+            "XLINK_BUILD_SECURITY_LINUX requires Linux and XLINK_BUILD_SECURITY"
+        )
+    endif()
+    find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto)
 endif()
 option(XLINK_BUILD_TESTS "Build behavioral and integration tests" OFF)
 option(XLINK_BUILD_EXAMPLES "Build executable deployments" OFF)
@@ -89,12 +124,62 @@ install(
 )
 
 if(XLINK_BUILD_CODEC)
-    xlink_component(codec src/codec/canonical/record.c src/codec/compact/sample.c)
+    xlink_component(codec
+        src/codec/canonical/record.c
+        src/codec/compact/sample.c
+        src/codec/protected/record.c
+    )
     install(
         DIRECTORY include/xlink/codec
         DESTINATION "${public_include}"
         FILES_MATCHING
         PATTERN "*.h"
+    )
+endif()
+if(XLINK_BUILD_TIME)
+    xlink_component(time src/time/clock.c)
+    install(
+        FILES include/xlink/time/clock.h
+        DESTINATION "${public_include}/time"
+    )
+endif()
+if(XLINK_BUILD_SECURITY)
+    xlink_component(security src/security/session.c)
+    target_link_libraries(xlink_security PUBLIC xlink::codec)
+    install(
+        FILES include/xlink/security/session.h
+        DESTINATION "${public_include}/security"
+    )
+endif()
+if(XLINK_BUILD_MANAGEMENT)
+    xlink_component(management src/management/snapshot.c)
+    target_link_libraries(xlink_management PUBLIC xlink::time)
+    install(
+        FILES include/xlink/management/snapshot.h
+        DESTINATION "${public_include}/management"
+    )
+endif()
+if(XLINK_BUILD_SECURITY AND XLINK_BUILD_MANAGEMENT)
+    xlink_component(assurance src/security/assurance.c)
+    target_link_libraries(
+        xlink_assurance
+        PUBLIC xlink::security xlink::management
+    )
+    install(
+        FILES include/xlink/security/assurance.h
+        DESTINATION "${public_include}/security"
+    )
+endif()
+if(XLINK_BUILD_SECURITY_LINUX)
+    xlink_component(security_linux ports/linux/aead.c ports/linux/counter_store.c)
+    target_link_libraries(
+        xlink_security_linux
+        PUBLIC xlink::security
+        PRIVATE OpenSSL::Crypto
+    )
+    install(
+        FILES include/xlink/ports/linux/security.h
+        DESTINATION "${public_include}/ports/linux"
     )
 endif()
 if(XLINK_BUILD_MESSAGING)
@@ -121,6 +206,12 @@ endif()
 if(XLINK_BUILD_NETWORK)
     xlink_component(network src/network/router.c)
     target_link_libraries(xlink_network PUBLIC xlink::codec)
+    if(XLINK_BUILD_SECURITY)
+        target_compile_definitions(
+            xlink_network
+            PRIVATE XLINK_NETWORK_PROTECTED=1
+        )
+    endif()
     install(
         FILES include/xlink/network/router.h
         DESTINATION "${public_include}/network"

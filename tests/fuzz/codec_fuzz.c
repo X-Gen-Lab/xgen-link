@@ -10,6 +10,7 @@
 #include <string.h>
 #include <xlink/codec/canonical.h>
 #include <xlink/codec/compact.h>
+#include <xlink/codec/protected.h>
 
 static void inspect_canonical(const uint8_t* bytes, size_t size) {
     xlink_canonical_record_t view = {.source_generation = UINT64_MAX,
@@ -85,9 +86,60 @@ static void inspect_transit(const uint8_t* bytes, size_t size) {
     free(forwarded);
 }
 
+static void inspect_protected(const uint8_t* bytes, size_t size) {
+    uint8_t wire[1024];
+    if (size < 5U || size > sizeof(wire) ||
+        (bytes[1] != XLINK_PROTECTED_HOP && bytes[1] != XLINK_PROTECTED_END)) {
+        return;
+    }
+    memcpy(wire, bytes, size);
+    /* Repair the mutated outer CRC to exercise bounded header parsing even
+     * when a mutation changes several geometry bytes. */
+    if (xlink_protected_crc(wire, size) != XLINK_OK) {
+        abort();
+    }
+    xlink_protected_view_t view = {.counter = UINT64_MAX};
+    unsigned char before[sizeof(view)];
+    memcpy(before, &view, sizeof(view));
+    if (xlink_protected_inspect(wire, size, &view) != XLINK_OK) {
+        if (memcmp(before, &view, sizeof(view))) {
+            abort();
+        }
+        return;
+    }
+    if (view.hop.size != size || view.hop.remaining_hops != bytes[0] ||
+        view.scope != bytes[1] || view.aad != wire + 1U ||
+        view.aad_size >= size) {
+        abort();
+    }
+    size_t text_offset = 1U + view.aad_size;
+    if (view.text != wire + text_offset ||
+        view.text_size > size - text_offset) {
+        abort();
+    }
+    size_t tag_offset = text_offset + view.text_size;
+    if (view.tag != wire + tag_offset || size - tag_offset != 20U) {
+        abort();
+    }
+    if (view.scope != XLINK_PROTECTED_END) {
+        return;
+    }
+    xlink_status_t status = xlink_canonical_forward(wire, size, &view.hop);
+    xlink_protected_view_t next;
+    if (memcmp(bytes + 1U, wire + 1U, size - 5U) ||
+        xlink_protected_inspect(wire, size, &next) != XLINK_OK ||
+        (bytes[0] == 0U
+             ? status != XLINK_DENIED || next.hop.remaining_hops != 0U
+             : status != XLINK_OK ||
+                   next.hop.remaining_hops != bytes[0] - 1U)) {
+        abort();
+    }
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t* bytes, size_t size) {
     inspect_canonical(bytes, size);
     inspect_transit(bytes, size);
+    inspect_protected(bytes, size);
     xlink_compact_sample_t sample = {.sequence = UINT32_MAX, .payload = bytes};
     xlink_status_t result = xlink_compact_decode(bytes, size, &sample);
     if (size == XLINK_COMPACT_RECORD_SIZE) {

@@ -1,9 +1,9 @@
 # XGen Link developer handbook.
 msgid ""
 msgstr ""
-"Project-Id-Version: XGen Link 2.2.0\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:30+0800\n"
+"Project-Id-Version: XGen Link 2.3.0\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-04 00:06+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: X-Gen Lab\n"
 "Language: en\n"
@@ -63,6 +63,11 @@ msgid "[配置多跳路径和网关](specification/m5-network.md) 查看跳数�
 msgstr ""
 "[Configure multi-hop paths and gateways](specification/m5-network.md) Follow the hop limit, link "
 "backpressure, multicast and cross-domain authorization."
+
+msgid "[校验可信样本](specification/m6-assurance.md) 查看认证、源龄、重放防护、授权撤销与 Linux 恢复。"
+msgstr ""
+"[Verify a trusted sample](specification/m6-assurance.md) to check authentication, age, replay "
+"protection, revocation and Linux recovery."
 
 msgid "[查阅 C API](api.md) 按组件查找头文件、返回值、缓冲区的最后使用时刻。"
 msgstr ""

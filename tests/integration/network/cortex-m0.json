@@ -1,6 +1,6 @@
 {
   "mcu": "cortex-m0",
-  "source_sha256": "bf25a59d314d2435c03a5eb9d06b0a8bf446c5de02a1c29c13246b83541363a2",
+  "source_sha256": "963868f9e8a79fb60f4519c2f2e533ce2c1f9a229b7eae12aef954e4315e220d",
   "toolchain": {
     "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
     "linker": "GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616",
@@ -17,6 +17,7 @@
       "linked_api": [
         "xlink_canonical_decode",
         "xlink_canonical_forward",
+        "xlink_canonical_header_inspect",
         "xlink_canonical_inspect",
         "xlink_canonical_size",
         "xlink_crc32c_value",
@@ -28,10 +29,10 @@
         "xlink_router_step",
         "xlink_router_stop"
       ],
-      "text": 7176,
+      "text": 7256,
       "data": 136,
       "bss": 168,
-      "flash_span": 7312,
+      "flash_span": 7392,
       "static_span": 304,
       "sram_symbols": {
         "s_group_offers": 1,
@@ -46,10 +47,10 @@
         "alignment_and_gaps": 7
       },
       "stack_top": 536887296,
-      "lowest_sp": 536886884,
-      "stack_bytes": 412,
-      "instructions_reset_to_exit_trap": 58290,
-      "remaining_sram": 15668
+      "lowest_sp": 536886876,
+      "stack_bytes": 420,
+      "instructions_reset_to_exit_trap": 58650,
+      "remaining_sram": 15660
     },
     "gateway": {
       "linked": true,

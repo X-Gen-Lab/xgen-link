@@ -67,6 +67,9 @@ typedef struct {
  * ingress allows only the listed trusted neighbors and/or local origin.
  * max_record includes the whole hop envelope. max_residence_us bounds this
  * router's queue time. The product admits path timing, rates and capacity.
+ * Protected unicast transit requires AUTH and may require SOURCE_CLOCK.
+ * Both permissions select END envelope geometry. The router does not
+ * authenticate those fields. Protected local delivery uses a security edge.
  */
 typedef struct {
     uint64_t source_generation;

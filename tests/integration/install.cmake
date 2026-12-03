@@ -21,9 +21,41 @@ set(missing
 set(expected_headers base/status.h runtime/kernel.h)
 if(WITH_CODEC)
     list(APPEND present codec)
-    list(APPEND expected_headers codec/canonical.h codec/compact.h)
+    list(
+        APPEND expected_headers
+        codec/canonical.h
+        codec/compact.h
+        codec/protected.h
+    )
 else()
     list(APPEND missing codec)
+endif()
+foreach(
+    component
+    IN
+    ITEMS time security management assurance security_linux
+)
+    string(TOUPPER "${component}" setting)
+    if(WITH_${setting})
+        list(APPEND present ${component})
+    else()
+        list(APPEND missing ${component})
+    endif()
+endforeach()
+if(WITH_TIME)
+    list(APPEND expected_headers time/clock.h)
+endif()
+if(WITH_SECURITY)
+    list(APPEND expected_headers security/session.h)
+endif()
+if(WITH_MANAGEMENT)
+    list(APPEND expected_headers management/snapshot.h)
+endif()
+if(WITH_ASSURANCE)
+    list(APPEND expected_headers security/assurance.h)
+endif()
+if(WITH_SECURITY_LINUX)
+    list(APPEND expected_headers ports/linux/security.h)
 endif()
 if(WITH_TRANSPORT)
     list(APPEND present transport)
@@ -130,7 +162,6 @@ set(configure
     "-DCMAKE_C_FLAGS=${C_FLAGS}"
     "-DCMAKE_CXX_FLAGS=${CXX_FLAGS}"
     "-DCMAKE_EXE_LINKER_FLAGS=${LINK_FLAGS}"
-    -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
 )
 if(CXX_COMPILER)
     list(APPEND configure "-DCMAKE_CXX_COMPILER=${CXX_COMPILER}")
@@ -145,12 +176,22 @@ endif()
 # A fresh consumer project per request exposes accidental imports even when
 # the missing dependencies would be available to another project on the host.
 foreach(component IN ITEMS default ${present})
+    set(allow_ssl OFF)
+    set(disable_ssl ON)
+    if(
+        WITH_SECURITY_LINUX
+        AND (component STREQUAL "default" OR component STREQUAL "security_linux")
+    )
+        set(allow_ssl ON)
+        set(disable_ssl OFF)
+    endif()
     foreach(language C CXX)
         set(build "${SDK_TEST_DIR}/${component}-${language}")
         execute_process(
             COMMAND
                 ${configure} -B "${build}" "-DCOMPONENT=${component}"
-                "-DCONSUMER_LANGUAGE=${language}"
+                "-DCONSUMER_LANGUAGE=${language}" "-DALLOW_SSL=${allow_ssl}"
+                "-DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=${disable_ssl}"
             COMMAND_ERROR_IS_FATAL ANY
         )
         execute_process(

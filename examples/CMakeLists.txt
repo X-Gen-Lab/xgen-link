@@ -66,3 +66,15 @@ if(TARGET xlink::gateway)
     add_executable(xlink_gateway_rpc gateway/main.c)
     target_link_libraries(xlink_gateway_rpc PRIVATE xlink::gateway)
 endif()
+
+if(
+    TARGET xlink::assurance
+    AND TARGET xlink::network
+    AND TARGET xlink::security_linux
+)
+    add_executable(xlink_trusted_sample trusted_sample/main.c)
+    target_link_libraries(
+        xlink_trusted_sample
+        PRIVATE xlink::assurance xlink::network xlink::security_linux
+    )
+endif()
