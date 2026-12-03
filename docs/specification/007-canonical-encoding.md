@@ -6,7 +6,7 @@
 
 **M0 合同。** 端点将逻辑 Message 编成不可变 PDU。Router 根据同域目的地址转发，逐跳信息归信封所有。Binding 将整个信封映射到链路记录，必要的分段只在该跳重组。业务 Stream 的偏移和提交进度归端点所有。[寻址](004-addressing.md) · [传输](009-transport.md)
 
-**M1 编码基线。** 下列布局覆盖同域单播的 SAMPLE、REQUEST 和成功 RESPONSE，给独立实现提供逐字节比较的输入。部署静态装配服务、Flow 与 Schema。C 接口返回的载荷视图借用原始信封，调用方在最后一次使用前保持输入有效且内容稳定。
+**M1 编码基线。** M1 布局覆盖同域单播的 SAMPLE、REQUEST 和成功 RESPONSE，固定向量为独立实现提供逐字节比较的输入。M4 在同一表示中增加 EVENT、ACK、STREAM 和 RESPONSE 的业务状态。部署静态装配服务、Flow 与 Schema。C 接口返回的载荷视图借用原始信封，调用方在最后一次使用前保持输入有效且内容稳定。
 
 ## 不可变 PDU
 
@@ -14,7 +14,7 @@
 
 | 字节偏移 | 编码 | A 候选含义 |
 | --- | --- | --- |
-| 0 | u8 | 高四位为试验标记 `0xA`，低四位 1 为 SAMPLE、3 为 REQUEST、4 为 RESPONSE |
+| 0 | u8 | 高四位为 Canonical A 标记。完整类型编号为 `0xA1` SAMPLE、`0xA2` EVENT、`0xA3` REQUEST、`0xA4` RESPONSE、`0xA5` ACK、`0xA6` STREAM |
 | 1 | u8 | flags，本候选发送零，收到任何非零值拒绝 |
 | 2 | u8 | 声明的交通类别，0 Critical、1 Realtime、2 Transactional、3 Background。部署核对该 Flow 获准的类别 |
 | 3 | u8 | `H`，从偏移 0 到负载开头，含固定头和全部 TLV |
@@ -38,13 +38,33 @@ CRC32C 覆盖从偏移 0 到负载末尾的全部字节，含可跳过的扩展�
 | tag | value 的小端布局 | 适用类型 |
 | --- | --- | --- |
 | `0x81` | 源 Generation:u64、目标 Generation:u64、Sample Sequence:u32 | SAMPLE 必需 |
-| `0x82` | 源 Generation:u64、源 Message ID:u64、预期目标 Generation:u64 | REQUEST 与 RESPONSE 必需 |
+| `0x82` | 源 Generation:u64、源 Message ID:u64、预期目标 Generation:u64 | EVENT、REQUEST、RESPONSE、ACK、STREAM 必需 |
 | `0x83` | 请求者 Generation:u64、请求者 Transaction ID:u64 | REQUEST 与 RESPONSE 必需 |
-| `0x84` | Outcome:u8。本研究用例仅实现 0，表示服务合同定义的成功结果 | RESPONSE 必需 |
+| `0x84` | Outcome:u8。0 表示成功，1–255 由具体服务合同定义 | RESPONSE 必需 |
+| `0x85` | 所引用的 Message ID:u64、阶段:u8（1 为 RECEIVED，2 为 DELIVERED） | ACK 必需 |
+| `0x86` | Stream ID:u64、偏移:u32、边界:u32、操作:u8 | STREAM 必需 |
 
 每种类型仅接纳表中对应的已知项。两端代次须为非零并与有效绑定一致。请求的事务代次等于源代次，回复的事务代次等于目标代次。回复来自应答端自己的消息身份。发起端还要检查源和目的地址与对应代次对调，事务键与在途记录相同，才允许完成。重试维持原逻辑身份。未来的安全表示若重新封装同一逻辑消息，应使用独立的新安全计数器。[消息合同](005-message-semantics.md) · [身份](006-identity.md)
 
-结构、CRC、能力、身份、端点访问策略与时效校验通过后，端点才可接纳投递。失败不能创建事务、推进 SAMPLE 水位或执行服务。A 候选只提供偶发损坏检测，授权依据来自可信部署。需要端到端认证、保密、源时标或流信用的 Flow 在部署时拒绝该候选。密码提供者、不可变关联数据、标签布局、安全关联和重放处理必须一起验证后才能宣布支持安全表示。静态 SAMPLE 映射仅接纳本章 4 B Schema。试验 RPC 绑定 `0101/0050 → 0102/0051`，请求和成功回复均为 2 B，类别为 Transactional，回程方向对调。端点或类别不符、Schema 未唯一恢复或长度违反 Schema 都拒绝投递。[安全](014-security-model.md)
+结构、CRC、能力、身份、端点访问策略与时效校验通过后，端点才可接纳投递。失败不能创建事务、推进 SAMPLE 水位或执行服务。A 候选只提供偶发损坏检测，授权依据来自可信部署。需要端到端认证、保密或源时标的 Flow 在部署时拒绝该候选。密码提供者、不可变关联数据、标签布局、安全关联和重放处理必须一起验证后才能宣布支持安全表示。静态 SAMPLE 映射仅接纳本章 4 B Schema。试验 RPC 绑定 `0101/0050 → 0102/0051`，请求和成功回复均为 2 B，类别为 Transactional，回程方向对调。端点或类别不符、Schema 未唯一恢复或长度违反 Schema 都拒绝投递。[安全](014-security-model.md)
+
+## M4 的投递字段
+
+EVENT 只带 Message TLV。ACK 无负载，既携带自己的 Message ID，也引用原事件的消息号。RESPONSE 的状态字节由服务定义。M3 内核端点继续接纳成功应答，M4 投递路径接纳全部业务状态值。
+
+| STREAM 操作 | 偏移 | 边界 | 负载 |
+| --- | --- | --- | --- |
+| 1 · OPEN | 经验证的恢复偏移 | 对象总长 | 无 |
+| 2 · DATA | 本块首字节偏移 | 0 | 非空 |
+| 3 · ACK | 下一个连续字节 | 已授权的绝对右边界 | 无 |
+| 4 · FIN | 对象总长 | 0 | 无 |
+| 5 · FIN_ACK | 对象总长 | 0 | 无 |
+| 6 · ABORT | 0 | 0 | 无 |
+| 7 · PROBE | 0 | 0 | 无 |
+
+Codec 校验字节表示和字段形状。部署的信用、授权、代次和重试条件由接收端点校验，同一份端点合同也适用于本地复制邮箱。仅包含必需 TLV 时，EVENT 占 51 B 加负载，ACK 占 62 B，STREAM 占 70 B 加 DATA 字节。[M4 状态机与准入](m4-delivery.md)
+
+公开 C 记录增加用于业务结果与流操作的字节。AVR 上的 `sizeof(xlink_canonical_record_t)` 从 57 B 增至 58 B。C 消费者使用对应的 SDK 头文件重新编译。M1 固定记录的线缆字节逐字节复验通过。
 
 ## Router 的修改范围
 

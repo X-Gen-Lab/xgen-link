@@ -65,6 +65,30 @@
 ```{public-header} bindings/can/publisher.h
 ```
 
+(api-messaging)=
+
+## 可靠事件、RPC 与有界 Stream
+
+链接 `xlink::messaging`。一个本地节点的发起、反馈和流使用同一身份分配器。运行时每次推进消耗明确工作预算，发送回调在返回成功前完成复制。历史、流块和本地邮箱由调用方分配。[可靠交付合同](specification/m4-delivery.md)
+
+```{public-header} messaging/port.h
+```
+
+```{public-header} messaging/delivery.h
+```
+
+```{public-header} messaging/stream.h
+```
+
+(api-messaging-can)=
+
+## 可靠消息的 CAN 适配器
+
+链接 `xlink::messaging_can`，将预配置的消息端点接到 Canonical 单跳通道。驱动和传输的队列仍由它们的执行者推进。[端点与传输的完成边界](specification/m4-delivery.md)
+
+```{public-header} messaging/can.h
+```
+
 (api-socketcan)=
 
 ## Linux SocketCAN 端口

@@ -10,8 +10,9 @@
 ```
 
 ```{container} entry-paths
-- [运行两个示例](quickstart.md) 查看同芯片投递的四个字节，再观察总线上哪一个控制帧先发。
+- [运行示例](quickstart.md) 查看本地投递、CAN 帧调度和丢失回复后的 RPC 重试。
 - [接入 CAN 端口](porting.md) 给 MCU 的复制邮箱或 Linux 的 SocketCAN 套接字接上有界传输。
+- [发送可靠事件或 RPC](specification/m4-delivery.md) 查看丢回复时如何重放一个结果，并按持久偏移恢复流。
 - [查阅 C API](api.md) 按组件查找头文件、返回值、缓冲区的最后使用时刻。
 ```
 

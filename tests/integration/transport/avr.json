@@ -1,6 +1,6 @@
 {
   "arch": "avr",
-  "source_sha256": "5071cd253d0b4a7c329d46af3b1072a8760c39d543492ad5bb6fd6a4acfa2b17",
+  "source_sha256": "fa3b79618ad9b5bb4493e447077f46d4f5ae2a496037b02455349b4cf44da926",
   "classic": {
     "mcu": "atmega328p",
     "toolchain": {
@@ -204,10 +204,10 @@
       "payload_bytes": 4,
       "record_bytes": 8
     },
-    "text": 15004,
+    "text": 15090,
     "data": 224,
     "bss": 29,
-    "flash_span": 15228,
+    "flash_span": 15314,
     "static_span": 253,
     "sram_symbols": {
       "s_adopted": 1,
@@ -315,10 +315,10 @@
         "payload_bytes": 4,
         "record_bytes": 8
       },
-      "text": 7652,
+      "text": 7732,
       "data": 170,
       "bss": 17,
-      "flash_span": 7822,
+      "flash_span": 7902,
       "static_span": 187,
       "sram_symbols": {
         "s_adopted": 1,
@@ -358,7 +358,7 @@
       },
       "optimization": "-Os -DNDEBUG -fno-lto -mcall-prologues",
       "flash_capacity": 8192,
-      "overflow_bytes": 5142
+      "overflow_bytes": 5222
     }
   }
 }

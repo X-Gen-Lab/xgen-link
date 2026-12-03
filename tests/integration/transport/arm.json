@@ -1,6 +1,6 @@
 {
   "arch": "arm",
-  "source_sha256": "b4a9304df0fd2f49cb9d1a254baecbbc67dfd098c19eb9e63e9d76aa5364d051",
+  "source_sha256": "419b926938293aca3013b03cfa54ba6489072aebadf72895b6d0d09fb88f497f",
   "classic": {
     "mcu": "cortex-m0",
     "toolchain": {
@@ -191,10 +191,10 @@
       "payload_bytes": 4,
       "record_bytes": 8
     },
-    "text": 8872,
+    "text": 8944,
     "data": 128,
     "bss": 44,
-    "flash_span": 9000,
+    "flash_span": 9072,
     "static_span": 172,
     "sram_symbols": {
       "s_adopted": 1,

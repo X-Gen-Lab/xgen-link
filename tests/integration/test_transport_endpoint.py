@@ -1,8 +1,9 @@
-"""Compare independently stored M1 Canonical PDU and envelope bytes to the production SDK."""
+"""Verify M1 records on the M3 endpoint and seed the standalone codec fuzzer."""
 
 import argparse
 import json
 from pathlib import Path
+import struct
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,10 +34,30 @@ def canonical_pdus():
     return {row["name"]: bytes.fromhex(row["a_pdu"]) for row in rows}
 
 
+def messaging_envelopes():
+    message = b"\x82\x18" + struct.pack("<QQQ", 7, 0x20, 9)
+    transaction = b"\x83\x10" + struct.pack("<QQ", 9, 0x40)
+    ack = b"\x85\x09" + struct.pack("<QB", 0x20, 2)
+    data = b"\x86\x11" + struct.pack("<QIIB", 0x60, 17, 0, 2)
+    for name, kind, details, payload in (
+        ("event", 0xA2, b"", b"evt"),
+        ("terminal-response", 0xA4, transaction + b"\x84\x01\x02", b""),
+        ("ack", 0xA5, ack, b""),
+        ("stream-data", 0xA6, data, b"1024"),
+    ):
+        extensions = message + details
+        header = struct.pack("<4B6H", kind, 0, 2, 16 + len(extensions), len(payload),
+                             0x101, 0x102, 0x40, 0x41, 1)
+        body = header + extensions + payload
+        yield name, envelope(body + crc32c(body))
+
+
 def write_corpus(output):
     output.mkdir(parents=True, exist_ok=True)
     for name, pdu in canonical_pdus().items():
         (output / name).write_bytes(envelope(pdu))
+    for name, record in messaging_envelopes():
+        (output / name).write_bytes(record)
     vectors = json.loads((ROOT / "docs/specification/vectors/encoding.json").read_text())
     sample = next(row for row in vectors["compact"] if row["case"] == "motion")
     (output / "compact").write_bytes(bytes.fromhex(sample["data"]))
@@ -68,7 +89,7 @@ def main(peer):
         run(i, mutate(pdu, 2, pdu[2] ^ 1), "denied")
         run(i, mutate(pdu, 18, pdu[18] ^ 1), "denied")
     pdu = known["sample4"]
-    for tag, status in ((5, "ok"), (0x85, "unsupported"), (1, "corrupt")):
+    for tag, status in ((7, "ok"), (0x87, "unsupported"), (0x85, "corrupt"), (1, "corrupt")):
         h = pdu[3]
         body = bytearray(pdu[:h] + bytes([tag, 1, 7]) + pdu[h:-4])
         body[3] += 3
@@ -76,6 +97,7 @@ def main(peer):
     run(1, mutate(pdu, 17, 19), "corrupt")
     run(1, mutate(pdu, 4, 5), "corrupt")
     run(4, mutate(known["request2"], 44, 6), "denied")
+    run(5, mutate(known["response2"], 62, 7), "unsupported")
     print("Six fixed Canonical A records, independent CRCs, TLVs, Compact generation and timed adoption passed.")
 
 

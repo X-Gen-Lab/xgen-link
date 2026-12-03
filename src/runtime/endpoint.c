@@ -280,6 +280,9 @@ xlink_transport_endpoint_accept(void* context,
     if (result != XLINK_OK) {
         return result;
     }
+    if (record.kind == XLINK_CANONICAL_RESPONSE && record.code) {
+        return XLINK_UNSUPPORTED;
+    }
     const xlink_kernel_flow_t* f = b.flow;
     if (record.kind != canonical_kind(f->kind) ||
         record.traffic_class != f->traffic_class || record.domain != b.domain ||

@@ -6,7 +6,7 @@ The production `xlink::codec` component reads and writes Canonical A, the layout
 
 **M0 contract.** An endpoint encodes the logical Message as an immutable PDU. A router forwards on the same-domain destination and owns the mutable hop envelope. A binding maps the entire envelope to link records and reassembles segments on that hop when needed. The endpoints own business stream offsets and commit progress. [Addressing](004-addressing.md) · [Transport](009-transport.md)
 
-**M1 encoding baseline.** The layout below covers same-domain unicast SAMPLE, REQUEST and successful RESPONSE. It provides byte-level inputs for independent implementations using statically bound services, flows and schemas. The C decoder returns a payload view into the supplied envelope. Keep those bytes alive and stable through their last use.
+**M1 encoding baseline.** The M1 layout covers same-domain unicast SAMPLE, REQUEST and successful RESPONSE. M4 adds EVENT, ACK, STREAM and application outcomes in the same representation. It provides byte-level inputs for independent implementations using statically bound services, flows and schemas. The C decoder returns a payload view into the supplied envelope. Keep those bytes alive and stable through their last use.
 
 ## Immutable PDU
 
@@ -14,7 +14,7 @@ All multibyte integers are little-endian, without padding. A record with an esta
 
 | Byte offset | Encoding | Candidate A meaning |
 | --- | --- | --- |
-| 0 | u8 | High nibble is research discriminator `0xA`. Low nibble 1 is SAMPLE, 3 REQUEST, 4 RESPONSE |
+| 0 | u8 | Canonical A marker in the high nibble. Kind octets are `0xA1` SAMPLE, `0xA2` EVENT, `0xA3` REQUEST, `0xA4` RESPONSE, `0xA5` ACK and `0xA6` STREAM |
 | 1 | u8 | Flags. Send zero and reject any nonzero value |
 | 2 | u8 | Claimed traffic class. 0 Critical, 1 Realtime, 2 Transactional, 3 Background. Deployment checks the admitted class for the flow |
 | 3 | u8 | `H`, the offset of the first payload byte, including base header and all TLVs |
@@ -38,13 +38,33 @@ Each entry is `tag:u8, value_bytes:u8, value[value_bytes]`. A set high bit requi
 | Tag | Little-endian value | Message kind |
 | --- | --- | --- |
 | `0x81` | Source Generation:u64, target Generation:u64, Sample Sequence:u32 | Required in SAMPLE |
-| `0x82` | Source Generation:u64, source Message ID:u64, intended target Generation:u64 | Required in REQUEST and RESPONSE |
+| `0x82` | Source Generation:u64, source Message ID:u64, expected target Generation:u64 | EVENT, REQUEST, RESPONSE, ACK and STREAM required |
 | `0x83` | Requester Generation:u64, requester Transaction ID:u64 | Required in REQUEST and RESPONSE |
-| `0x84` | Outcome:u8. This research profile implements 0 only, meaning success as defined by the service contract | Required in RESPONSE |
+| `0x84` | Outcome:u8. Zero means success. Values 1–255 are declared by the service | RESPONSE required |
+| `0x85` | Referenced Message ID:u64, Stage:u8 (`1` RECEIVED, `2` DELIVERED) | ACK required |
+| `0x86` | Stream ID:u64, Offset:u32, Limit:u32, Operation:u8 | STREAM required |
 
 For each kind accept only the known entries shown for it. Both generations must be nonzero and match their active bindings. The transaction generation equals the source generation in a request and the target generation in a response. The responder supplies its own message identity. Before completion the initiator checks the reversed addresses and generations and matches the transaction key against live state. A retry retains the logical identity. A future protected representation that reseals the logical message must use a fresh independent security counter. [Messaging](005-message-semantics.md) · [Identity](006-identity.md)
 
-The endpoint admits delivery after validating structure, CRC, capabilities, identities, access policy and freshness. Rejection cannot create a transaction, advance a SAMPLE cursor or call a service. Candidate A provides accidental corruption detection. Authorization depends on trusted deployment. Reject this candidate at deployment for a flow requiring end-to-end authentication, confidentiality, source timestamps or stream credit. Support for a secured representation requires joint verification of the crypto provider, immutable associated data, tag layout, security associations and replay processing. The static SAMPLE mapping admits this chapter's four-byte schema. The research RPC binds `0101/0050 → 0102/0051`, with two-byte requests and successful replies, Transactional class and reversed direction on return. Reject an unregistered endpoint, wrong class, ambiguous schema or length outside the schema. [Security](014-security-model.md)
+The endpoint admits delivery after validating structure, CRC, capabilities, identities, access policy and freshness. Rejection cannot create a transaction, advance a SAMPLE cursor or call a service. Candidate A provides accidental corruption detection. Authorization depends on trusted deployment. Reject this candidate at deployment for a flow requiring end-to-end authentication, confidentiality or source timestamps. Support for a secured representation requires joint verification of the crypto provider, immutable associated data, tag layout, security associations and replay processing. The static SAMPLE mapping admits this chapter's four-byte schema. The research RPC binds `0101/0050 → 0102/0051`, with two-byte requests and successful replies, Transactional class and reversed direction on return. Reject an unregistered endpoint, wrong class, ambiguous schema or length outside the schema. [Security](014-security-model.md)
+
+## M4 delivery fields
+
+An EVENT uses only the Message TLV. An ACK carries no payload and has its own Message ID in addition to the original event's referenced ID. RESPONSE uses the service's application outcome byte. The M3 runtime adapter serves the successful response contract. The M4 messaging path implements all outcomes.
+
+| STREAM op | Offset | Limit | Payload |
+| --- | --- | --- | --- |
+| 1 · OPEN | Verified resume offset | Object length | Empty |
+| 2 · DATA | First byte of this chunk | 0 | Nonempty |
+| 3 · ACK | Next contiguous byte | Absolute granted right edge | Empty |
+| 4 · FIN | Object length | 0 | Empty |
+| 5 · FIN_ACK | Object length | 0 | Empty |
+| 6 · ABORT | 0 | 0 | Empty |
+| 7 · PROBE | 0 | 0 | Empty |
+
+Codec validation covers representation and field geometry. Deployment-specific credit, authorization, generation and retry checks occur at the receiving messaging endpoint. The M4 examples use the same endpoint contract for local records and decoded CAN envelopes. With the required TLVs, EVENT uses 51 B plus payload, ACK uses 62 B and STREAM uses 70 B plus DATA bytes. [M4 state machines and admission](m4-delivery.md)
+
+The public C record gains an outcome and stream operation byte. On AVR, `sizeof(xlink_canonical_record_t)` grows from 57 to 58 bytes. Recompile C consumers against the SDK headers they link with. The fixed M1 wire records still compare byte for byte.
 
 ## Router mutation boundary
 

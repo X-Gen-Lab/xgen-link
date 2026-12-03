@@ -50,12 +50,12 @@
 ## 三条业务路径与交付阶段
 
 1. **同芯片取样（M2 已交付）。** 提交者按 COPY 合同提供数据，成功接纳后即可复用原缓冲。执行者在稍后的步骤中投递，接收端按原始年龄确认可采用；同一调用栈不会进入另一个节点。
-2. **跨链路配置 RPC（M4 事务与 M5 选路）。** Messaging 先预留在途槽和原请求身份，Network 选路，Codec 产生不可变 PDU，Transport 选择下一帧。返回方向独立准入。丢失回复时，接收端在有效历史内重放原业务结果。无资源时按反馈阶段区分拒绝与已接纳工作。
+2. **远端配置 RPC（M4）。** Messaging 先预留在途槽和原请求身份。预配置出口用 Codec 生成不可变 PDU，再由 Transport 选择下一帧。返回方向独立准入。丢失回复时，接收端在有效历史内重放原业务结果。无资源时按反馈阶段区分拒绝与已接纳工作。
 3. **跨域代理（M5 网关与 M6 安全）。** 网关终止入站合同，经鉴权后为下游建立新的请求和身份关联。原目的端能得知代理声明的业务成败。普通中继只修改逐跳信封，不能把下一跳成功解释为端到端执行完成。
 
 ## 当前源码、依赖与安装组件
 
-默认 SDK 2 有四个可移植安装组件。Linux 加上 SocketCAN 端口，共五个。M2/M3 验收覆盖本地投递、Canonical A 与 Compact 编解码、CAN 单跳及其端点接入。上图中的可靠 Messaging、Network 和管理能力是后续里程碑的设计边界。下表列出当前可从安装包调用的代码。[组件选择](../../cmake/XLinkConfig.cmake.in)
+默认 SDK 2.1 有六个可移植组件。Linux 另提供 SocketCAN 端口。M2–M4 验收覆盖本地样本、Canonical A 与 Compact、CAN 单跳、可靠事件、RPC 与有界 Stream。Network 和管理能力属于后续里程碑。下表列出当前可从安装包调用的代码。[组件选择](../../cmake/XLinkConfig.cmake.in)
 
 | 执行的操作 | 状态与职责 | 源码入口 |
 | --- | --- | --- |
@@ -64,6 +64,8 @@
 | 把一条远端记录接入本地 Flow | `xlink::endpoint` 的运行时端点适配器查找静态绑定，核对代次、权限与时效，调用 Codec，在入站接纳时将载荷复制进本地槽 | [端点适配](../../src/runtime/endpoint.c) · [公开接口](../../include/xlink/runtime/endpoint.h) |
 | 在帧边界调度、重组、计算阻塞 | `xlink::transport` 管理通道额度、TX 游标、RX 槽和驱动借用。它只需知道记录的地址和字节数 | [TX](../../src/transport/tx.c) · [RX](../../src/transport/rx.c) · [预算](../../src/transport/budget.c) |
 | 交接一帧 CAN 数据 | `xlink::transport` 的 CAN 绑定解释扩展 ID、合法 DLC、分段头和末帧填充。`xlink::endpoint` 的固定发布者核对受信绑定后将一个 Compact 样本交给同步复制端口 | [CAN 帧](../../src/bindings/can/frame.c) · [固定发布者](../../src/bindings/can/publisher.c) |
+| 接纳可靠事件、RPC 或有界流 | `xlink::messaging` 管理待定操作、接收历史、绝对信用和本地复制邮箱 | [可靠投递](m4-delivery.md) |
+| 在 CAN 上收发可靠消息 | `xlink::messaging_can` 将投递服务接到已装配的 CAN 通道，向原始传输提交 Canonical 记录 | [CAN 装配](m4-delivery.md) |
 | 在 Linux 上收发 CAN 帧 | `xlink::socketcan_transport` 将帧映射为非阻塞 CAN_RAW 读写。产品拥有文件描述符及其停止顺序 | [Linux 端口](../../ports/linux/socketcan.c) |
 
 安装包允许分别请求 `kernel`、`codec`、`transport`。这三个目标各自独立。`endpoint` 链接三者，`socketcan_transport` 仅链接 `transport`。要制作只提供本地内核、原始传输和可用系统端口的 SDK，可在新构建目录设置 `-DXLINK_BUILD_TRANSPORT=ON -DXLINK_BUILD_CODEC=OFF`。CI 把 SDK 安装到新前缀，用独立 C 和 C++ 工程逐个请求组件，检查实际导入目标、编译并运行应用。[安装包验收](../../tests/integration/install.cmake) · [组件隔离检查](../../tests/integration/consumer/CMakeLists.txt)
@@ -74,4 +76,4 @@
 
 在同芯片的两个节点间发送样本时，应用只需包含 `<xlink/runtime/kernel.h>` 并链接 `xlink::kernel`。离线工具读取一份 CAN 上重组的 Canonical 记录时，只需链接 `xlink::codec`。只有实际接入远端节点的运行时才查找 Flow、判定代次和安排下一次回调。[本地示例](../../examples/multi_node/main.c) · [纯编解码合同](../../tests/contract/test_codec.c) · [端点集成验收](../../tests/integration/test_transport_endpoint.py)
 
-M3 可以在一跳上传输 REQUEST 和成功 RESPONSE 的字段。M4 的 Messaging 将管理确认、重试、事务历史和 Stream 信用，M5 的 Network 将管理多跳转发与网关授权。时间、安全与管理进入 M6，异构部署进入 M7。产品在 M8 用实板核对硬件最后访问、控制时限以及嵌套中断下的余量。[里程碑与验收](README.md) · [消息合同](005-message-semantics.md) · [单跳验收](m3-transport.md) · [生命周期](015-lifecycle.md)
+M4 的 Messaging 管理确认、重试、事务历史与 Stream 信用。`messaging` 链接 Codec，`messaging_can` 链接 Messaging 和原始 Transport。M5 的 Network 将管理多跳转发与网关授权。时间、安全与管理进入 M6，异构部署进入 M7。产品在 M8 用实板核对硬件最后访问、控制时限以及嵌套中断下的余量。[里程碑与验收](README.md) · [消息合同](005-message-semantics.md) · [单跳验收](m3-transport.md) · [生命周期](015-lifecycle.md)

@@ -93,17 +93,17 @@ python3 tests/integration/transport/measure.py all --output build/m3-transport
 | Standalone image | Flash (B) | Static SRAM (B) | Observed stack (B) | SRAM after static and stack (B) |
 | --- | ---: | ---: | ---: | ---: |
 | ATtiny85 · Compact publisher | 1,498 | 58 | 122 | 332 |
-| ATtiny85 · Compact direct RX | 7,822 | 187 | 237 | 88 |
+| ATtiny85 · Compact direct RX | 7,902 | 187 | 237 | 88 |
 | ATmega328P · two Classic lanes | 15,338 | 816 | 191 | 1,041 |
 | ATmega328P · two FD lanes | 15,334 | 928 | 191 | 929 |
-| ATmega328P · Compact RX | 15,228 | 253 | 294 | 1,501 |
+| ATmega328P · Compact RX | 15,314 | 253 | 294 | 1,501 |
 | Cortex-M0 · two Classic lanes | 8,988 | 664 | 332 | 15,388 |
 | Cortex-M0 · two FD lanes | 8,996 | 776 | 332 | 15,276 |
-| Cortex-M0 · Compact RX | 9,000 | 172 | 496 | 15,716 |
+| Cortex-M0 · Compact RX | 9,072 | 172 | 496 | 15,716 |
 
-Compared with the first M3 release, the same toolchains and workloads give identical flash, static SRAM and observed stack for the ATtiny85 publisher and all four two-lane images. SDK 2 increases the cost of Compact receive. In flash, static SRAM and observed stack order, the increases are 112, 4 and 6 B for ATtiny85 direct RX, 186, 4 and 6 B for ATmega328P full RX, and 92, 0 and 16 B for Cortex-M0 full RX. Use the current table when budgeting a receiver. [First M3 measurements](https://github.com/X-Gen-Lab/xgen-link/blob/60d20e55f128695ca25a5b47bcb42e168e936283/docs/specification/en/m3-transport.md)
+With the SDK 2.0 toolchains and workloads, the SDK 2.1 Canonical record sizing check adds support for more types. The change adds 80 B of flash to the ATtiny85 direct receiver, 86 B to the ATmega328P Compact receiver and 72 B to the Cortex-M0 Compact receiver. All three receivers retain their previous static SRAM and observed stack figures. The ATtiny85 publisher and four two-lane images reproduce their original resource measurements. [SDK 2.0 measurements](https://github.com/X-Gen-Lab/xgen-link/blob/5b006bcf9bb7b502c87fd691eeb4e4de95696d88/docs/specification/en/m3-transport.md)
 
-**512-byte leaf.** The publisher image includes the driver's eight-byte mailbox. It rejects an old generation, retries the original sequence after BUSY and verifies the copied frame after input reuse. The observed stack is 6 B below the 128 B stack allocation. Its 332 B of free SRAM covers the 128 B application reserve and 144 B margin, leaving 60 B. Direct RX validates a normalized frame, feeds a Compact endpoint and runs a deferred M2 callback. Its 88 B of free SRAM misses that partition. With the full RX state machine and Compact endpoint, the linker reports a flash overflow of 5,142 B on the 8 KiB ATtiny85. These images use `-Os -fno-lto -mcall-prologues`. [Publisher firmware](../../../tests/integration/transport/publisher.c) · [Receiver firmware](../../../tests/integration/transport/compact.c)
+**512-byte leaf.** The publisher image includes the driver's eight-byte mailbox. It rejects an old generation, retries the original sequence after BUSY and verifies the copied frame after input reuse. The observed stack is 6 B below the 128 B stack allocation. Its 332 B of free SRAM covers the 128 B application reserve and 144 B margin, leaving 60 B. Direct RX validates a normalized frame, feeds a Compact endpoint and runs a deferred M2 callback. Its 88 B of free SRAM misses that partition. With the full RX state machine and Compact endpoint, the linker reports a flash overflow of 5,222 B on the 8 KiB ATtiny85. These images use `-Os -fno-lto -mcall-prologues`. [Publisher firmware](../../../tests/integration/transport/publisher.c) · [Receiver firmware](../../../tests/integration/transport/compact.c)
 
 **16 KiB Cortex-M0.** Reserving the M0 reference allocation of 6,144 B for the application and 3,072 B for margin leaves 6,172 B for the two-lane Classic workload and 6,060 B for FD after the measured stack. These fixtures cover the modeled driver and selected communication code. Additional nodes, application callbacks and interrupt nesting require a new budget. The 2 KiB ATmega328P results report the measured remainder for a product to allocate. [M0 resource partitions](011-resource-model.md)
 
