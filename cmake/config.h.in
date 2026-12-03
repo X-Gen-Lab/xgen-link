@@ -1,0 +1,24 @@
+/**
+ * \file            config.h
+ * \brief           Capabilities of the linked SDK selected at build time
+ * \author          X-Gen Lab
+ */
+#ifndef XLINK_CONFIG_H
+#define XLINK_CONFIG_H
+#define XLINK_LIBRARY_VERSION "@PROJECT_VERSION@"
+#define XLINK_PROFILE_NAME "@XLINK_PROFILE@"
+#define XLINK_PROFILE_LEVEL @XLINK_PROFILE_LEVEL@
+#cmakedefine01 XLINK_HAS_TOPOLOGY
+#cmakedefine01 XLINK_HAS_ROUTING
+#cmakedefine01 XLINK_HAS_SECURITY
+#cmakedefine01 XLINK_HAS_DISCOVERY
+#cmakedefine01 XLINK_HAS_PUBSUB
+#cmakedefine01 XLINK_HAS_FRAGMENTATION
+#cmakedefine01 XLINK_HAS_COMPACT_CAN
+#cmakedefine01 XLINK_HAS_SHARED_MEMORY
+#cmakedefine01 XLINK_HAS_STREAM
+#cmakedefine01 XLINK_HAS_OTA
+#cmakedefine01 XLINK_HAS_OPENSSL
+#cmakedefine01 XLINK_HAS_POSIX
+#cmakedefine01 XLINK_HAS_SOCKETCAN
+#endif /* XLINK_CONFIG_H */

@@ -1,8 +1,10 @@
 # Owned C and C++ source selected from the Git index.
 include
 src
-test
+tests
 examples
+apps
+bindings
 
 !build
 !build-*

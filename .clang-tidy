@@ -1,5 +1,5 @@
 ---
-# Editor and manual analysis. CI selects its portable C profile explicitly.
+# Editor and manual analysis of the public SDK and portable implementation.
 Checks: >
   -*,
   bugprone-*,
@@ -16,7 +16,7 @@ Checks: >
   -readability-identifier-length,
   -bugprone-easily-swappable-parameters
 WarningsAsErrors: ''
-HeaderFilterRegex: '.*[/\\](include[/\\]xgl|src[/\\](api|wire|datalink|network|transport|security|internal))[/\\].*'
+HeaderFilterRegex: '.*[/\\](include[/\\]xlink|src[/\\](bindings|codec|core|crypto|messaging|os|services))[/\\].*'
 FormatStyle: file
 CheckOptions:
   - key: readability-identifier-naming.FunctionCase

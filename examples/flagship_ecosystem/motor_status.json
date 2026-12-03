@@ -1,0 +1,12 @@
+{
+  "name": "MotorStatus",
+  "port_id": 4352,
+  "version": 1,
+  "fields": [
+    {"name": "speed_rpm", "type": "int16"},
+    {"name": "current_ma", "type": "int16"},
+    {"name": "voltage_mv", "type": "uint16"},
+    {"name": "temperature_cdeg", "type": "int16"},
+    {"name": "fault_code", "type": "uint32"}
+  ]
+}

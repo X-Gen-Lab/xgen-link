@@ -1,0 +1,11 @@
+[package]
+name = "xlink-wire"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Borrowed, allocation-free access to the installed XLink C wire codec"
+links = "xlink_wire_sdk"
+publish = false
+
+[lib]
+path = "src/lib.rs"

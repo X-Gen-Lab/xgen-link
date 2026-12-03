@@ -1,55 +1,52 @@
 #!/usr/bin/env python3
-"""Run locked actionlint on repository workflow inputs without network access."""
-
+"""Verify the pinned actionlint executable, optionally preparing it for CI."""
 import argparse
+import hashlib
+import io
+import json
 import os
 from pathlib import Path
+import platform
+import shutil
 import subprocess
-import sys
-import tempfile
+import tarfile
+import urllib.request
+import zipfile
 
-DEV = Path(__file__).resolve().parents[2] / "tools" / "dev"
-sys.path.insert(0, str(DEV))
-from environment import DEPENDENCIES, ROOT
-from prepare import prepare_actionlint
+ROOT = Path(__file__).resolve().parents[2]
 
 
-def git_paths(command, *options):
-    output = subprocess.check_output(["git", command, "-z", *options], cwd=ROOT)
-    return [os.fsdecode(path) for path in output.split(b"\0") if path]
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--staged", action="store_true")
-    parser.add_argument("--directory", type=Path, default=DEPENDENCIES)
-    args = parser.parse_args()
-    if args.staged:
-        changed = git_paths("diff", "--cached", "--no-renames", "--name-only")
-        if not any(path.startswith(".github/") or path == "dependencies/actionlint.lock.json"
-                   for path in changed):
-            return 0
-        staged_lock = subprocess.check_output(["git", "show", ":dependencies/actionlint.lock.json"], cwd=ROOT)
-        if staged_lock != (ROOT / "dependencies/actionlint.lock.json").read_bytes():
-            print("The actionlint lock in the worktree differs from the index", file=sys.stderr)
-            return 1
-    try:
-        actionlint = prepare_actionlint(args.directory.resolve(), False)
-        command = [actionlint, "-shellcheck=", "-pyflakes="]
-        if not args.staged:
-            return subprocess.call(command, cwd=ROOT)
-        with tempfile.TemporaryDirectory(prefix="xgl-workflows-") as directory:
-            root = Path(directory)
-            subprocess.run(["git", "init", "--quiet", root], check=True)
-            for name in git_paths("ls-files", "--cached", "--", ".github"):
-                target = root / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(subprocess.check_output(["git", "show", f":{name}"], cwd=ROOT))
-            return subprocess.call(command, cwd=root)
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
-        print(error, file=sys.stderr)
-        return 1
+def run(install):
+    lock = json.loads((ROOT / "dependencies/actionlint.lock.json").read_text())
+    cpu = {"x86_64": "amd64", "AMD64": "amd64", "aarch64": "arm64",
+           "arm64": "arm64"}.get(platform.machine(), platform.machine())
+    asset = lock["assets"][f"{platform.system().lower()}_{cpu}"]
+    if install:
+        with urllib.request.urlopen(asset["url"], timeout=45) as response:
+            archive = response.read(asset["bytes"] + 1)
+        if hashlib.sha256(archive).hexdigest() != asset["sha256"]:
+            raise SystemExit("actionlint archive checksum mismatch")
+        member = asset["executable"]["member"]
+        if asset["format"] == "zip":
+            with zipfile.ZipFile(io.BytesIO(archive)) as f:
+                data = f.read(member)
+        else:
+            with tarfile.open(fileobj=io.BytesIO(archive)) as f:
+                data = f.extractfile(member).read()
+        install.parent.mkdir(parents=True, exist_ok=True)
+        install.write_bytes(data)
+        install.chmod(0o755)
+    executable = install or os.environ.get("XLINK_ACTIONLINT") or shutil.which("actionlint")
+    if not executable:
+        raise SystemExit("Set XLINK_ACTIONLINT or prepare with --install PATH")
+    executable = Path(executable).resolve()
+    if hashlib.sha256(executable.read_bytes()).hexdigest() != asset["executable"]["sha256"]:
+        raise SystemExit("actionlint executable checksum mismatch")
+    workflows = sorted((ROOT / ".github/workflows").glob("*.yml"))
+    subprocess.run([executable, "-shellcheck=", "-pyflakes=", *workflows], check=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install", type=Path)
+    run(parser.parse_args().install)

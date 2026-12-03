@@ -1,96 +1,32 @@
-name: Documentation
-
+name: Bilingual reference
 on:
   push:
-    branches: [main, develop, 'feat/**']
-    paths:
-      - 'docs/**'
-      - 'include/xgl/**'
-      - 'tools/documentation/**'
-      - 'dependencies/docs*'
-      - 'cmake/**'
-      - Doxyfile
-      - CMakeLists.txt
-      - .github/workflows/pages.yml
+    branches: [main]
   pull_request:
-    branches: [main, develop]
   workflow_dispatch:
-
-concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
-
 jobs:
-  build-docs:
-    name: Build documentation site
+  docs:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Prepare hash-locked documentation tools
-        run: |
-          mkdir -p build/docs-diagnostics
-          python -B tools/documentation/install.py \
-            --prefix "$RUNNER_TEMP/xgl-docs-tools" \
-            --cache "$RUNNER_TEMP/xgl-docs-cache" --allow-network \
-            2>&1 | tee build/docs-diagnostics/prepare.log
-      - name: Verify the documentation tools
-        run: |
-          python -B tools/documentation/cli.py test --tool-prefix "$RUNNER_TEMP/xgl-docs-tools" \
-            2>&1 | tee build/docs-diagnostics/tests.log
-      - name: Build both languages and check the site
-        run: |
-          python -B tools/documentation/cli.py build --tool-prefix "$RUNNER_TEMP/xgl-docs-tools" \
-            --mode verify --language all --output build/documentation
-          test -s build/documentation/documentation-build.json
-          test -s build/documentation/site/source.json
-      - name: Preserve the verified documentation site
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - run: python -m pip install --require-hashes -r dependencies/docs-python-linux-cp312.txt
+      - run: python scripts/ci/docs.py --output build/site
+      - run: |
+          mkdir -p build/pages
+          cp -a build/site/zh_CN build/pages/zh
+          cp -a build/site/en build/pages/en
+          printf '%s\n' '<html lang="zh"><meta charset="utf-8"><title>XGen Link</title><a href="zh/">中文</a> · <a href="en/">English</a></html>' > build/pages/index.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          name: documentation
-          path: |
-            build/documentation/site/
-            build/documentation/documentation-build.json
-            build/docs-diagnostics/
-            ${{ runner.temp }}/xgl-docs-tools/installation.json
-          include-hidden-files: true
-          if-no-files-found: error
-      - name: Upload the same verified site for Pages
-        if: >-
-          github.ref == 'refs/heads/main'
-          && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: build/documentation/site
-      - name: Preserve documentation failure evidence
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: documentation-diagnostics
-          path: |
-            build/docs-diagnostics/
-            build/documentation/documentation-build.json
-            build/documentation/attempt-*/build.json
-            build/documentation/attempt-*/*.log
-            build/documentation/attempt-*/source-check.json
-            build/documentation/attempt-*/doxygen/warnings.log
-          if-no-files-found: warn
-
-  deploy:
-    name: Deploy to GitHub Pages
-    if: >-
-      github.ref == 'refs/heads/main'
-      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: build-docs
+          path: build/pages
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: docs
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -99,6 +35,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

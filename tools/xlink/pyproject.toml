@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xgen-link"
+version = "1.0.0"
+description = "XGen Link host codec, UDP client and embedded schema tools"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+security = ["cryptography>=41"]
+
+[project.scripts]
+xlinkctl = "xlink.__main__:main"
+
+[tool.setuptools]
+packages = ["xlink"]
+package-dir = {xlink = "."}
+
+[tool.setuptools.package-data]
+xlink = ["*.lua"]
