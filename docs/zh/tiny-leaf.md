@@ -1,6 +1,6 @@
 # ATtiny85 的 512 B 遥测节点
 
-ATtiny85 有 8 KiB Flash、512 B SRAM。单节点、单主机、一个模拟输入的设备可以直接调用公开的 Wire v1 编解码器和 SPI 绑定。样例在轮询主循环中接收采样指令，异步启动 ADC，随后通过 MISO 发布采样和统计。固定资源包括两个 34 字节全双工交换缓冲区和一份传感器状态。这个镜像使用尽力交付 DATA，适用于单跳、受信的板内或板间链路。
+ATtiny85 有 8 KiB Flash 和 512 B SRAM。这个固定地址的 SPI 叶节点接到采样指令后启动 ADC，在下一次完整交换中上报测量。可信单跳上的尽力 DATA 只链接 Wire 与 SPI，使用静态交换缓冲和传感器状态。需要可靠 RPC 的设备可从[单端口装配](porting.md)起步。
 
 ## 接线和交换时序
 
@@ -16,7 +16,14 @@ ATtiny85 有 8 KiB Flash、512 B SRAM。单节点、单主机、一个模拟输�
 
 ## 实测资源与重现
 
-avr-gcc 7.3.0 的 MinSizeRel 最终 ELF 使用 3022 B Flash。GNU size 的 text / data / bss 为 3022 / 0 / 87 B。静态 RAM 中，SPI 交换与游标占 72 B，传感器状态占 15 B。simavr 1.6 从复位开始逐指令观察栈指针，测得最深 174 B。此次路径静态区加栈共 261 B，占 512 B 的 51.0%，剩余 251 B。镜像使用单一轮询执行上下文，省去通用 Runtime、路由表、事务与 ACK、认证、OTA、堆和中断服务。需要可靠 RPC 的目标可运行独立的 Tiny RPC 样例。
+| 本例的测量项 | 结果 | 取得方式与范围 |
+| --- | --- | --- |
+| Flash | 3,022 B | avr-gcc 7.3.0，MinSizeRel 最终 ELF |
+| 静态 RAM | 87 B | GNU size 的 data 为 0 B，bss 为 87 B。SPI 双缓冲及游标占 72 B，传感器状态占 15 B。 |
+| 观测栈 | 174 B | simavr 1.6 逐指令记录本测试路径的 SP |
+| 静态 RAM 加观测栈 | 261 / 512 B | 本用例剩余 251 B。中断栈、驱动或应用变化需在目标板重测。 |
+
+这个镜像的单一轮询路径只维护采样状态和收发交换区。路由、事务与 ACK、认证、OTA、堆和 ISR 均未链接进此用例。可在[资源与验证](qualification.md)中比较 ATmega328P 的可靠 RPC 镜像，并按自己的工作负载评估余量。
 
 ```sh
 cmake -S . -B build/attiny85 -G Ninja \

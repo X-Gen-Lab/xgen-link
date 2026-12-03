@@ -1,0 +1,128 @@
+# XGen Link English reference.
+msgid ""
+msgstr ""
+"Project-Id-Version: XGen Link 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-03 10:22+0800\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: X-Gen Lab\n"
+"Language: en\n"
+"Language-Team: English\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "C SDK 接口参考"
+msgstr "C SDK reference"
+
+msgid ""
+"从 CMake 链接 `xlink::xlink`。应用按需包含公开头文件。下方声明、参数、单位和缓冲区寿命来自 Full 配置的 C11 SDK。安装包的 "
+"`xlink/config.h` 给出当前构建实际启用的能力。"
+msgstr ""
+"Link the CMake target `xlink::xlink` and include the headers your application uses. The"
+" declarations below describe the Full C11 SDK, including parameter units and buffer "
+"lifetimes. The installed `xlink/config.h` lists the capabilities selected for your "
+"build."
+
+msgid "我要做的事"
+msgstr "Task"
+
+msgid "从这里开始"
+msgstr "Entry points"
+
+msgid "装配节点、分配包槽、接收网络包"
+msgstr "Register nodes, reserve packet slots and receive packets"
+
+#, python-brace-format
+msgid "{c:func}`xlink_runtime_requirements`、{c:func}`xlink_runtime_init`、{c:func}`xlink_runtime_ingress`"
+msgstr ""
+"{c:func}`xlink_runtime_requirements`, {c:func}`xlink_runtime_init`, "
+"{c:func}`xlink_runtime_ingress`"
+
+msgid "建立 RPC、处理回复、推进定时器"
+msgstr "Submit RPC, accept its response and drive timers"
+
+#, python-brace-format
+msgid "{c:func}`xlink_messaging_init`、{c:func}`xlink_request_async`、{c:func}`xlink_executor_step`"
+msgstr ""
+"{c:func}`xlink_messaging_init`, {c:func}`xlink_request_async`, "
+"{c:func}`xlink_executor_step`"
+
+msgid "独立解析或编码网络包"
+msgstr "Decode or encode a network packet independently"
+
+#, python-brace-format
+msgid "{c:func}`xlink_wire_decode`、{c:func}`xlink_wire_encode`"
+msgstr "{c:func}`xlink_wire_decode`, {c:func}`xlink_wire_encode`"
+
+msgid "接入驱动、设备服务或拓扑"
+msgstr "Connect a driver, device service or topology manager"
+
+msgid "[移植端口](porting.md)、[标准服务](services.md)、[有租期的路由](topology.md)"
+msgstr ""
+"[Port a driver](porting.md), [device services](services.md), [leased "
+"routes](topology.md)"
+
+msgid "版本、状态与消息描述符"
+msgstr "Versions, status and message descriptors"
+
+msgid ""
+"`xlink/xlink.h` 提供 Runtime、Messaging 和 Executor 入口。`xlink/config.h` 由构建生成，能力宏取 0 或 "
+"1。`xlink/types.h` 定义状态、消息种类和含借用数据的消息描述符。示例见[第一次运行](quickstart.md)。"
+msgstr ""
+"`xlink/xlink.h` exposes Runtime, Messaging and Executor. The build generates "
+"`xlink/config.h` with capability flags set to 0 or 1. `xlink/types.h` defines status "
+"codes, message kinds and the descriptor for borrowed message data. See [first "
+"run](quickstart.md) for an example."
+
+msgid "Runtime 与 Executor"
+msgstr "Runtime and Executor"
+
+msgid ""
+"用 `xlink_runtime_requirements()` 取得当前目标 ABI "
+"的字节数和对齐，再初始化工作区。绑定、业务和驱动分别持有的存储及可释放时机见[多节点运行时](runtime.md)。"
+msgstr ""
+"Call `xlink_runtime_requirements()` to obtain the byte count and alignment for the "
+"target ABI before initializing the workspace. The [multi-node runtime](runtime.md) "
+"identifies the storage held by each binding, application and driver, and when it can be"
+" released."
+
+msgid "消息与可靠事务"
+msgstr "Messaging and reliable transactions"
+
+msgid "一个 Messenger 持有一个本地节点的在途事务和回复历史。调用者按对端、载荷与回复容量提供工作区。重试和会话耗尽的处理见[可靠交付](messaging.md)。"
+msgstr ""
+"Each Messenger owns a local node’s pending transactions and cached responses. The "
+"caller supplies workspace for its configured peers, payloads and replies. See [reliable"
+" delivery](messaging.md) for retry and session-exhaustion behavior."
+
+msgid "Wire 编解码"
+msgstr "Wire codec"
+
+msgid "解码成功后视图借用输入字节。查看[报文字段和测试向量](wire.md)可将以下调用的结果逐字节与线上表示核对。"
+msgstr ""
+"A decoded view borrows its input bytes. Compare the result of each call with the "
+"[packet fields and reference vector](wire.md) byte for byte."
+
+msgid "链路与操作系统端口"
+msgstr "Link and OS ports"
+
+msgid ""
+"绑定在单跳交接完整网络包。字节流、总线、数据报和共享内存的边界及背压见[链路绑定](bindings.md)。POSIX、SocketCAN、紧凑 CAN "
+"和共享内存的可用性由安装包能力宏决定。"
+msgstr ""
+"Bindings hand off complete network packets at each hop. See [link "
+"bindings](bindings.md) for frame boundaries and backpressure on byte streams, buses, "
+"datagrams and shared memory. The installed capability flags identify POSIX, SocketCAN, "
+"compact CAN and shared-memory support."
+
+msgid "安全、设备服务与拓扑"
+msgstr "Security, device services and topology"
+
+msgid "端点的密钥与计数状态、服务后端、邻接快照分别有自己的所有者。涉及设备持久化、启动选择和复位的调用，请结合[升级流程](ota.md)核对产品责任。"
+msgstr ""
+"Endpoint keys and counters, service backends and adjacency snapshots have distinct "
+"owners. The [update procedure](ota.md) identifies the product responsibilities for "
+"persistence, boot selection and restart."

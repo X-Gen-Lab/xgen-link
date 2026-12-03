@@ -1,0 +1,79 @@
+{% extends "!layout.html" %}
+{% set english = language == 'en' %}
+{% set sibling_lang = 'zh' if english else 'en' %}
+{% set sibling_url = pathto('../' ~ sibling_lang ~ '/' ~ pagename ~ '.html', 1) %}
+
+{% block extrahead %}
+  <link rel="icon" type="image/svg+xml" href="{{ pathto('_static/mark.svg', 1) }}">
+  <link rel="alternate" hreflang="{{ 'zh-CN' if english else 'en' }}" href="{{ sibling_url }}">
+{% endblock %}
+
+{% block body_tag %}<body class="handbook{% if pagename == root_doc %} handbook-home{% endif %}">{% endblock %}
+
+{% block header %}
+  <a class="skip-link" href="#guide-content">{{ 'Skip to content' if english else '跳至正文' }}</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="{{ pathto(root_doc) }}" aria-label="{{ 'XGen Link handbook' if english else 'XGen Link 手册首页' }}">
+        <img src="{{ pathto('_static/mark.svg', 1) }}" width="34" height="34" alt="">
+        <span>XGen Link</span>
+      </a>
+      <span class="edition">v{{ release }}</span>
+      <nav class="mast-actions" aria-label="{{ 'Site' if english else '站点功能' }}">
+        <form class="search-form" role="search" action="{{ pathto('search') }}">
+          <label>
+            <span class="visually-hidden">{{ 'Search the handbook' if english else '搜索手册' }}</span>
+            <input type="search" name="q" placeholder="{{ 'Search the handbook' if english else '搜索手册' }}" required>
+          </label>
+          <button aria-label="{{ 'Search' if english else '搜索' }}"><span class="glass" aria-hidden="true"></span></button>
+        </form>
+        <a class="compact-search" href="{{ pathto('search') }}" aria-label="{{ 'Search' if english else '搜索' }}"><span class="glass" aria-hidden="true"></span></a>
+        <a class="language-link" rel="alternate" hreflang="{{ 'zh-CN' if english else 'en' }}" href="{{ sibling_url }}">{{ '中文' if english else 'English' }}</a>
+        <a class="repo-link" href="https://github.com/X-Gen-Lab/xgen-link">GitHub</a>
+      </nav>
+    </div>
+  </header>
+{% endblock %}
+
+{% block content %}
+  <div class="reading-layout">
+    {% if pagename != root_doc %}
+      {% set chapters = toctree(maxdepth=1, collapse=False, includehidden=True, titles_only=True) %}
+      <aside class="chapter-rail">
+        <nav aria-label="{{ 'Handbook contents' if english else '手册目录' }}">
+          <a class="contents-home" href="{{ pathto(root_doc) }}">{{ 'Handbook contents' if english else '手册目录' }}</a>
+          {{ chapters }}
+        </nav>
+      </aside>
+      <details class="compact-nav">
+        <summary>{{ 'Browse chapters' if english else '浏览章节' }}</summary>
+        <nav aria-label="{{ 'Chapters' if english else '章节导航' }}">{{ chapters }}</nav>
+      </details>
+    {% endif %}
+    <main class="reading-column" id="guide-content" role="main">
+      <article class="body guide-article">{{ self.body() }}</article>
+      {% if pagename != root_doc and (prev or next) %}
+        <nav class="page-turn" aria-label="{{ 'Adjacent chapters' if english else '相邻章节' }}">
+          {% if prev %}<a rel="prev" href="{{ prev.link|e }}"><small>{{ 'Previous' if english else '上一页' }}</small>{{ prev.title }}</a>{% endif %}
+          {% if next %}<a rel="next" href="{{ next.link|e }}"><small>{{ 'Next' if english else '下一页' }}</small>{{ next.title }}</a>{% endif %}
+        </nav>
+      {% endif %}
+    </main>
+    {% if display_toc and pagename != root_doc %}
+      <aside class="page-rail">
+        <nav aria-label="{{ 'On this page' if english else '本页内容' }}">
+          <p class="caption">{{ 'On this page' if english else '本页内容' }}</p>
+          {{ toc }}
+        </nav>
+      </aside>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block footer %}
+  <footer class="site-footer">
+    <a href="{{ pathto(root_doc) }}">XGen Link</a>
+    <span>{{ 'Wire v1 · C11 SDK' if english else 'Wire v1 · C11 开发包' }}</span>
+    <a href="https://github.com/X-Gen-Lab/xgen-link">{{ 'Source repository' if english else '源码仓库' }}</a>
+  </footer>
+{% endblock %}

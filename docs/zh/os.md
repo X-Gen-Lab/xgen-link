@@ -1,8 +1,15 @@
 # 裸机、FreeRTOS 和 Zephyr 执行者
 
-`xlink_executor_step` 在一个串行执行者中轮转 runtime 和选定的 messaging 实例，输入为当前单调毫秒与本轮工作次数上限。`xlink_executor_deadline` 查询距离下次协议工作的毫秒数。执行者将它与任务、驱动和业务期限取最小值，然后等待相应事件。一次驱动回调的耗时、IRQ 延迟及 DMA 的内存借用需要单独预算。
+同一套 C 接口可以在主循环、任务或线程中运行。每个 Runtime 和挂接的 Messenger 由一个 owner 串行推进。{c:func}`xlink_executor_step` 轮转这些对象，每访问一次消耗一个工作预算，空轮询也计入预算。{c:func}`xlink_executor_deadline` 给出距下一次协议工作的相对毫秒数，owner 取它与驱动、应用截止时间的最小值后等待。
 
-裸机示例为 `examples/flagship/tiny_endpoint.c`。ISR 只将字节或 DMA 完成事件送进设备自己的 ring，主循环推进绑定和协议。8/16 位芯片读取由 IRQ 更新的多字节 tick 时，时钟适配器应提供一致快照。整个运行期使用同一单调时间域，比较区间小于 2³¹ 毫秒。
+| 执行环境 | 谁推进协议 | 外部事件怎样进入 |
+| --- | --- | --- |
+| 裸机 | 前台主循环 | ISR 或 DMA 只发布就绪事件，主循环消费队列 |
+| FreeRTOS | 通信任务 | 其他任务或允许的 FromISR 入口投递有界队列 |
+| Zephyr | 示例的 main 线程 | 内核定时器以 `K_NO_WAIT` 投递，由线程消费 |
+| Linux | 进程事件循环 | 合并描述符就绪和协议截止时间 |
+
+8/16 位芯片读取由中断更新的多字节时钟时，需要一致快照。同一部署使用一套单调毫秒时钟，有效比较间隔小于 2³¹ ms。驱动回调耗时、IRQ 延迟和 DMA 持有时间各自计入板级预算。[接入 MCU 端口](porting.md) · [任务和节点的状态归属](architecture.md)
 
 ## 同芯片两个节点的内核实例
 

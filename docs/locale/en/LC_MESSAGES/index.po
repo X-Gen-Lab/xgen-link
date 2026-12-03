@@ -1,9 +1,9 @@
-# XGen Link English reference.
+# XGen Link developer handbook.
 msgid ""
 msgstr ""
-"Project-Id-Version: XGen Link 1.0\n"
+"Project-Id-Version: XGen Link 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 03:58+0800\n"
+"POT-Creation-Date: 2026-12-03 10:23+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: X-Gen Lab\n"
 "Language: en\n"
@@ -14,13 +14,59 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-msgid "XGen Link 通信中间件"
-msgstr "XGen Link communication middleware"
+msgid "开始使用"
+msgstr "Getting started"
+
+msgid "理解架构"
+msgstr "Architecture"
+
+msgid "协议与 API 参考"
+msgstr "Protocol and API reference"
+
+msgid "平台与链路接入"
+msgstr "Platforms and link bindings"
+
+msgid "服务与工具"
+msgstr "Device services and tools"
+
+msgid "资源与验证"
+msgstr "Resources and verification"
+
+msgid "XGen Link 开发手册"
+msgstr "XGen Link developer handbook"
 
 msgid ""
-"XGen Link 1.0 在裸机、实时内核和主机上提供相同的逻辑寻址、可靠单播、RPC 与服务语义。安装 `xlink::xlink` "
-"后由产品装配端口、节点、存储和单调时钟。"
+"一台主机怎样通过 CAN 和串行链路查询另一块板上的节点？同一块 MCU 上的两个节点又怎样交换消息？从这两次设备查询开始，认识 XGen Link 的 C11 "
+"运行时、Wire v1 和端到端交付。"
 msgstr ""
-"XGen Link 1.0 supplies common logical addressing, reliable unicast, RPC and device "
-"services on bare metal, real-time kernels and hosts. Products link `xlink::xlink` and "
-"supply their ports, nodes, storage and monotonic clock."
+"How does a host reach a node behind CAN and a serial link? How do two nodes on one MCU "
+"exchange messages? Follow two device queries through the C11 runtime, Wire v1 and end-"
+"to-end delivery."
+
+msgid "节点 1 经 Classic CAN、中继和串行链路查询节点 10。节点 10 另经本地队列查询同一设备上的节点 11。"
+msgstr ""
+"Node 1 reaches node 10 across Classic CAN, a router and a serial link. Node 10 "
+"separately queries node 11 through a local queue on the same device."
+
+msgid "两次独立 RPC 共用设备信息端口。绿色实线经过物理接口模型，橙色虚线在一个 Runtime 内投递。"
+msgstr ""
+"Two independent RPCs use the device information port. The solid green path crosses "
+"simulated interfaces. The dashed orange path stays within one runtime."
+
+msgid "[第一次运行](quickstart.md) 在主机上发起两次 RPC，对照输出数一数链路帧。"
+msgstr ""
+"[Run your first RPC](quickstart.md) Make two calls on your host and check the link "
+"frame counts."
+
+msgid "[接入我的设备](porting.md) 选择能力档位，装配端口、工作区和执行者。"
+msgstr ""
+"[Connect a device](porting.md) Select a profile and wire up a port, workspaces and an"
+" executor."
+
+msgid "[查询 Wire 与 API](wire.md) 按字节解读报文，查找对应的 C 接口合同。"
+msgstr ""
+"[Look up the wire format and API](wire.md) Decode a packet byte by byte and find its "
+"C interface contracts."
+
+msgid "手册目录"
+msgstr "Handbook contents"

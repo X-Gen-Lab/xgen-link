@@ -15,12 +15,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install --require-hashes -r dependencies/docs-python-linux-cp312.txt
-      - run: python scripts/ci/docs.py --output build/site
-      - run: |
+      - run: python scripts/ci/docs.py --install-doxygen build/ci/doxygen --output build/site
+      - name: Assemble the two verified editions
+        run: |
           mkdir -p build/pages
-          cp -a build/site/zh_CN build/pages/zh
-          cp -a build/site/en build/pages/en
-          printf '%s\n' '<html lang="zh"><meta charset="utf-8"><title>XGen Link</title><a href="zh/">中文</a> · <a href="en/">English</a></html>' > build/pages/index.html
+          cp -a build/site/zh build/site/en build/site/index.html build/pages/
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: build/pages

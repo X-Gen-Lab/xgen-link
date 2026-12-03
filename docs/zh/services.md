@@ -1,79 +1,71 @@
 # 管理服务与固件升级
 
-每个逻辑节点可借用一份 `xlink_services_t`，把 `xlink_services_dispatch` 绑定到 Messaging 的 `default_service`，把 `xlink_services_observe` 绑定到 `on_message`。所有回调在节点 owner 的串行上下文运行。产品决定每个节点暴露的服务、持久化时机和权限。未安装服务授权回调时，节点只公开设备信息。
+设备的一个逻辑节点可以同时提供设备信息、参数和固件升级。主机向同一个 Node ID 发起 RPC，用端口选择操作。先运行[首次 RPC](quickstart.md)中的设备信息查询，再用本页核对请求与回复的字节布局。
 
+产品为该节点装配 `xlink_services_t`，将 {c:func}`xlink_services_dispatch` 设为 Messenger 的 `default_service`。服务回调在该节点的单一执行上下文运行。未装配 `authorize` 时只允许查询设备信息。管理器接收公告和心跳时，将 {c:func}`xlink_services_observe` 接到事件分发处，并在写目录前授权。[RPC 与重复执行](messaging.md) · [服务 API](api.md)
+
+(service-ports)=
 ## 标准端口
 
-下表中的整数使用小端序。RPC 请求与结果由 Wire 事务引用关联，失败原因透过 RESPONSE 的结果扩展返回。ANNOUNCE 和 HEARTBEAT 使用 EVENT。文件标识符和参数标识符在产品的 schema 中确定。
+下表的端口号用十六进制表示，多字节整数使用小端序，字段按表内顺序传输。`∅` 表示零字节。RPC 栏给出成功时的业务载荷。终态错误放在 RESPONSE 的结果扩展里。EVENT 的回复栏用横线表示。请求方根据去重和恢复要求配置在途槽、回复缓存与超时。[Wire 格式](wire.md)
 
-```text
-Port    Operation         Request                             Response
-0001    DEVICE_INFO       empty                               capability record [36]
-0002    ANNOUNCE          event: capability record [36]
-0003    HEARTBEAT         event: uptime_ms:u32, app:u8, health:u8
-0004    ASSIGN            uid[16], instance:u16, lease_ms:u32  node:u16
-0005    DIAGNOSTICS       empty                               heartbeat[6], faults:u32
-0006    CLOCK_SAMPLE      t1_us:u32                           t1_us,t2_us,t3_us (u32)
-0010    PARAMETER_GET     id:u16                              value:i32
-0011    PARAMETER_SET     id:u16, value:i32                   empty
-0020    LOG_RANGE         empty                               oldest:u32, next:u32
-0021    LOG_READ          seq:u32                             time_ms:u32, level:u8, n:u8, text[n]
-0022    LOG_EVENT         event: time_ms:u32, level:u8, n:u8, text[n]
-0030    FILE_SIZE         id:u16                              size:u32
-0031    FILE_READ         id:u16, offset:u32, size:u16        data[size]
-0032    FILE_WRITE        id:u16, offset:u32, data[...]       empty
-0040    ENTER_BOOT        empty                               empty
-0041    UPDATE_BEGIN      transfer_id:u32, size:u32           empty
-0042    UPDATE_WRITE      transfer_id:u32, offset:u32, data   empty
-0043    UPDATE_PROGRESS   empty                               phase:u8, id:u32, total:u32, committed:u32
-0044    UPDATE_FINISH     transfer_id:u32                     empty
-0045    UPDATE_ACTIVATE   transfer_id:u32                     empty
-0046    UPDATE_ABORT      transfer_id:u32                     empty
-0047    UPDATE_RESULT     transfer_id:u32                     product outcome:u8
-```
+| 端口 | 操作 | 请求或事件载荷 | 成功回复 |
+| --- | --- | --- | --- |
+| `0x0001` | `DEVICE_INFO` | ∅ | `info[36]` |
+| `0x0002` | `ANNOUNCE` · EVENT | `info[36]` | — |
+| `0x0003` | `HEARTBEAT` · EVENT | `uptime_ms:u32, app:u8, health:u8` | — |
+| `0x0004` | `ASSIGN` | `uid[16], instance:u16, lease_ms:u32` | `node:u16` |
+| `0x0005` | `DIAGNOSTICS` | ∅ | `heartbeat[6], faults:u32` |
+| `0x0006` | `CLOCK_SAMPLE` | `t1_us:u32` | `t1_us:u32, t2_us:u32, t3_us:u32` |
+| `0x0007` | `TOPOLOGY` · EVENT | `version:u8, count:u8, revision:u32, lease_ms:u32, edge[count]` | — |
+| `0x0010` | `PARAMETER_GET` | `id:u16` | `value:i32` |
+| `0x0011` | `PARAMETER_SET` | `id:u16, value:i32` | ∅ |
+| `0x0020` | `LOG_RANGE` | ∅ | `oldest:u32, next:u32` |
+| `0x0021` | `LOG_READ` | `seq:u32` | `time_ms:u32, level:u8, n:u8, text[n]` |
+| `0x0022` | `LOG_EVENT` · EVENT | `time_ms:u32, level:u8, n:u8, text[n]` | — |
+| `0x0030` | `FILE_SIZE` | `id:u16` | `size:u32` |
+| `0x0031` | `FILE_READ` | `id:u16, offset:u32, size:u16` | `data[size]` |
+| `0x0032` | `FILE_WRITE` | `id:u16, offset:u32, data[1..]` | ∅ |
+| `0x0040` | `ENTER_BOOT` | ∅ | ∅ |
+| `0x0041` | `UPDATE_BEGIN` | `id:u32, total:u32` | ∅ |
+| `0x0042` | `UPDATE_WRITE` | `id:u32, offset:u32, data[1..]` | ∅ |
+| `0x0043` | `UPDATE_PROGRESS` | ∅ | `phase:u8, id:u32, total:u32, committed:u32` |
+| `0x0044` | `UPDATE_FINISH` | `id:u32` | ∅ |
+| `0x0045` | `UPDATE_ACTIVATE` | `id:u32` | ∅ |
+| `0x0046` | `UPDATE_ABORT` | `id:u32` | ∅ |
+| `0x0047` | `UPDATE_RESULT` | `id:u32` | `outcome:u8` |
+
+`0x0007` 是可选拓扑控制端口。每条边由邻居 ID 和正代价两个 `u16` 组成。启用 `XLINK_HAS_TOPOLOGY` 的管理节点将已认证的单播事件交给 {c:func}`xlink_topology_observe`。其余标准端口的编号来自 `xlink/services.h`。文件 RPC 需要 `XLINK_HAS_STREAM`，更新 RPC 需要 `XLINK_HAS_OTA` 和对应存储后端。[拓扑快照与租期](topology.md) · [构建档位与端口装配](porting.md)
 
 ## 发现、能力与租约
 
-设备信息固定 36 字节。偏移 0 至 15 为设备 UID，16 为逻辑实例号，18 为能力位，22 为固件版本，26 为可接收的最大应用载荷，28 为最大并行事务数，29 为角色位，30 为心跳周期毫秒数，34 和 35 为协议主次版本。能力位依次描述可靠、RPC、发布订阅、流、路由、发现、AEAD、OTA 和链路分片。配置应填写本节点实际提供的能力。链路封装、路径 MTU 和回程预算由部署独立约束。
+| `info[36]` 的偏移 | 字段 | 在管理端的用途 |
+| --- | --- | --- |
+| 0–15、16–17 | `uid[16], instance:u16` | 识别物理设备上的逻辑实例 |
+| 18–21、22–25 | `capabilities:u32, firmware:u32` | 读取声明的能力与固件版本 |
+| 26–27、28、29 | `max_payload:u16, max_transactions:u8, roles:u8` | 配置该对端的业务载荷、并发上限及角色 |
+| 30–33、34、35 | `heartbeat_ms:u32, major:u8, minor:u8` | 配置存活检测并判定协议版本 |
 
-`xlink_announcer_poll()` 每次最多发布一个到期的公告或心跳，使用节点的真实序号和出口。成功后返回下次相对等待毫秒数。发布背压保留到期状态。静态叶节点也可以只响应设备信息查询。动态地址分配由已入网的受信管理节点通过 ASSIGN 代办首次预配，或由产品直接调用 `xlink_directory_assign()` 后在链路外写入目标节点。
+`capabilities` 的位 0 到 8 依次代表可靠消息、RPC、发布订阅、块流、路由、发现、端到端认证加密、OTA、链路分段。产品填写节点实际交付的能力。管理器采信公告后，可调用 {c:func}`xlink_messaging_limit_peer` 安装载荷和在途上限。往返路径还需分别满足接口 MTU 与回复空间。[链路绑定](bindings.md)
 
-管理器按设备 UID 与逻辑实例号分配单播地址。同一身份的重复申请返回原活跃地址。地址或身份与活跃公告冲突时返回 DUPLICATE。心跳必须对应已公告的源与会话，时间按管理器本地单调毫秒计。经过 1.5 个心跳周期进入怀疑状态，经过 3 个周期释放在线资格。新 incarnation 在旧租约过期后可重新公告。维护循环调用 `xlink_directory_expire()`，间隔小于 2³¹ 毫秒。查询得到的目录视图借用至下次修改。
+目录以 UID 和实例号分配单播地址。同一身份在有效期内再次申请会得到原地址。已有可信节点可用 ASSIGN 代办预配，管理端也可直接预留地址并通过产品渠道写入设备。维护程序应周期性调用 `xlink_directory_expire()`。查询结果借用到下次目录变更。
 
-服务授权回调在目录或配置写入前运行。产品可以从基础设施维护的可信绑定取身份，对保护端口要求已验证的 `XLINK_F_SECURE`。发现成功后，可把受信的负载和事务上限应用到 `xlink_messaging_limit_peer()`。密钥、节点权限和下一跳授权由部署显式建立。
+公告和心跳由 `xlink_announcer_poll()` 推进，每次至多发布一个到期事件。以心跳周期 100 ms 的已公告节点为例，最近一次接收到合法心跳后的 150 ms 进入可疑状态，到 300 ms 离线。心跳携带的应用状态、健康值与链路在线资格分别记录。重启后的新会话由管理端按可信关系接纳。[会话与权限](security.md)
 
 ## 参数、诊断、日志、文件与时间
 
-参数表定义 ID、存储、可写性和有符号 32 位边界。写入先校验范围，再调用可选持久化回调，成功后发布新值。诊断分别报告应用状态、健康和故障位。日志使用调用者提供的固定环，每项占 `6 + max_text` 字节。读取者先取得序号范围，再按序号取记录。覆盖前的序号返回 NOT_FOUND。实时观察者可订阅 LOG_EVENT。调用 `xlink_log_publish()` 按序号发布已留存的记录，默认优先级为 7，拥塞时仍可从历史日志读取。
-
-文件服务按产品映射的整数 ID 和字节偏移操作。读写范围必须落在当前文件大小内，成功写入覆盖整个请求区间。产品的文件回调负责设备错误、耐久性与对象权限。时间采样使用请求的本地 t1、服务处理时的远端 t2 和 t3、请求方收到响应时的 t4。四个值均为微秒。估算返回远端减本地的偏移和扣除服务处理时间的往返延迟。设备分别处理硬件时间戳、时钟调节和采样质量。
+| 操作 | 接纳与完成的边界 |
+| --- | --- |
+| 写参数 | 产品参数表声明 ID、可写性和有符号 32 位范围。先校验范围，再调用可选持久化回调，成功后才更新内存值 |
+| 读诊断 | `DIAGNOSTICS` 同时报告 uptime、应用状态、健康和故障位。业务用自身定义解释各状态值 |
+| 取日志 | `LOG_RANGE` 返回半开区间。按序号读取，已经覆盖的记录返回 `XLINK_NOT_FOUND`。固定环每槽占 `6 + max_text` 字节。发布一条实时日志默认用优先级 7 |
+| 读写文件 | 产品把 `u16` ID 映射到对象。非空读写区间必须落在当前文件大小内。设备错误、访问权限与何时算写入持久介质由产品后端兑现 |
+| 采样时钟 | t1、t4 来自请求方，t2、t3 来自响应方，单位均为微秒。{c:func}`xlink_clock_estimate` 算出远端减本地的偏移及扣除处理时间的往返延迟。应用决定是否调节时钟 |
 
 ## 可恢复升级
 
-设备先接纳授权的 BEGIN，按块写入不活动槽，随后核验映像和发布者，再原子选择启动映像。transfer_id 绑定到这一份确切映像，由管理端分配非零值。块请求含 8 字节的 ID 与偏移，数据容量取实际路径和节点明文载荷上限的较小值再减 8。Tiny 可用单事务 RPC 完成全部过程。若 36 字节信息回复超出路径预算，管理端可预设目标载荷上限。
-
-```text
-EMPTY → WRITING → VERIFIED → SELECTED
-          └────────┴──────→ ABORTED
-```
-
-持久 checkpoint 记录阶段、ID、总字节数和连续已写字节数。恢复后通过 PROGRESS 取得下一偏移。已提交范围内的重复块逐字节核对，匹配即成功。跳过偏移、部分重叠和内容冲突均拒绝。相同 ID 重新 BEGIN 接续原进度。已中止的操作使用新 ID 重启。
-
-`prepare` 准备不活动区域，`write` 完成可耐受掉电的设备提交，`save` 原子发布 checkpoint。两者之间掉电时，平台须能安全重写相同偏移的相同字节。仅有整页擦除的 Flash 需要产品实现合适的页级恢复。FINISH 调用 `verify` 核对已存映像并持久化 VERIFIED 阶段。平台须保持已验证区域内容稳定直至选择。ACTIVATE 的 `select` 原子提交启动选择和 SELECTED 阶段。设备启动后的确认或回滚状态通过 `result` 查询。ENTER_BOOT 请求由产品在回复排空后执行切换。
+更新端口通过一系列有偏移的 RPC 写入不活动槽。每个请求使用一个业务事务，整个映像共享一个持久的 transfer ID。中断后以 `UPDATE_PROGRESS` 返回的 `committed` 继续。可直接在主机上复现一次“写入 53 B、重启、续传、验签、请求激活”。[完整升级与恢复教程](ota.md)
 
 ## XLI1 签名映像
 
-开放的主机验证实现使用 OpenSSL 流式 SHA-256 和 Ed25519。文件由有效负载和固定 112 字节的 trailer 组成。签名覆盖前 48 字节的 manifest，其中包含魔数、目标、版本、映像长度和有效负载摘要。签名公钥和最低可接受版本由设备配置。验证器逐段读取已存字节，检查目标、版本、防篡改摘要和发布者签名。传输范围中的大小包含 trailer。
-
-```text
-payload[N] | "XLI1" | target:LE32 | version:LE32 | N:LE32 | SHA256(payload)[32] | Ed25519(manifest)[64]
-```
-
-主机可通过 CLI 签名并分块传送。恢复时沿用同一文件和 transfer ID。新的发送端进程或节点使用新会话，产品先完成相应的可信身份切换。开启固件签名验证的升级服务仍按部署策略独立授权擦写请求。
-
-```sh
-xlinkctl ota-sign firmware.bin --out firmware.xli --key release.pem --target 0x1234 --version 7
-xlinkctl ota-send firmware.xli --peer 127.0.0.1:7400 --node 1 --destination 2 --transfer-id 42 --activate
-```
-
-原生集成测试通过真实 UDP 与 C 端点传送第一个块，在确认后终止进程，重启后由 Python CLI 查询持久进度、续写并激活。第二个传输使用损坏的签名，检查上一个已选映像和选择记录。POSIX 测试用文件同步与同目录原子替换模拟持久介质；各平台通过自己的 Flash 端口验证掉电窗口和实际启动选择。
+XLI1 的映像总长度等于固件载荷字节数加 112 B。最后 112 B 由 48 B 描述和 64 B Ed25519 签名组成。描述含魔数、产品目标、版本、固件长度及 SHA-256。授权的更新服务先验证暂存区的真实字节，再请求平台选择启动映像。{ref}`签名与目标校验 <ota-image>` · [主机工具](ecosystem.md)

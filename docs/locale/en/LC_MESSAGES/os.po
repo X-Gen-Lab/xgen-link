@@ -17,28 +17,74 @@ msgstr ""
 msgid "裸机、FreeRTOS 和 Zephyr 执行者"
 msgstr "Bare-metal, FreeRTOS and Zephyr owners"
 
+#, python-brace-format
 msgid ""
-"`xlink_executor_step` 在一个串行执行者中轮转 runtime 和选定的 messaging "
-"实例，输入为当前单调毫秒与本轮工作次数上限。`xlink_executor_deadline` "
-"查询距离下次协议工作的毫秒数。执行者将它与任务、驱动和业务期限取最小值，然后等待相应事件。一次驱动回调的耗时、IRQ 延迟及 DMA 的内存借用需要单独预算。"
+"同一套 C 接口可以在主循环、任务或线程中运行。每个 Runtime 和挂接的 Messenger 由一个 owner "
+"串行推进。{c:func}`xlink_executor_step` "
+"轮转这些对象，每访问一次消耗一个工作预算，空轮询也计入预算。{c:func}`xlink_executor_deadline` 给出距下一次协议工作的相对毫秒数，owner "
+"取它与驱动、应用截止时间的最小值后等待。"
 msgstr ""
-"`xlink_executor_step` rotates through a runtime and its selected messaging instances "
-"under one serialized owner. Inputs include the current monotonic milliseconds and an "
-"upper bound on work visits. `xlink_executor_deadline` reports milliseconds to the next "
-"protocol work. The owner waits for events until the earliest protocol, driver, task or "
-"business deadline. Budget driver callback execution, IRQ latency and outstanding DMA "
-"borrows separately."
+"The same C entry points run in a main loop, task or thread. One owner serializes a "
+"Runtime and its attached Messengers. {c:func}`xlink_executor_step` rotates through "
+"these objects. Each visit costs one budget unit, including an idle poll. "
+"{c:func}`xlink_executor_deadline` returns the relative milliseconds until the next "
+"protocol work. The owner waits until the earliest protocol, driver or application "
+"deadline."
+
+msgid "执行环境"
+msgstr "Environment"
+
+msgid "谁推进协议"
+msgstr "Protocol owner"
+
+msgid "外部事件怎样进入"
+msgstr "External event delivery"
+
+msgid "裸机"
+msgstr "Bare metal"
+
+msgid "前台主循环"
+msgstr "Foreground main loop"
+
+msgid "ISR 或 DMA 只发布就绪事件，主循环消费队列"
+msgstr "ISR or DMA signals readiness. The main loop consumes queued events."
+
+msgid "FreeRTOS"
+msgstr "FreeRTOS"
+
+msgid "通信任务"
+msgstr "Communication task"
+
+msgid "其他任务或允许的 FromISR 入口投递有界队列"
+msgstr "Other tasks or permitted FromISR entry points post to a bounded queue."
+
+msgid "Zephyr"
+msgstr "Zephyr"
+
+msgid "示例的 main 线程"
+msgstr "Main thread in the example"
+
+msgid "内核定时器以 `K_NO_WAIT` 投递，由线程消费"
+msgstr "The kernel timer posts with `K_NO_WAIT`. The owner thread consumes the event."
+
+msgid "Linux"
+msgstr "Linux"
+
+msgid "进程事件循环"
+msgstr "Process event loop"
+
+msgid "合并描述符就绪和协议截止时间"
+msgstr "Combine file-descriptor readiness with the protocol deadline."
 
 msgid ""
-"裸机示例为 `examples/flagship/tiny_endpoint.c`。ISR 只将字节或 DMA 完成事件送进设备自己的 "
-"ring，主循环推进绑定和协议。8/16 位芯片读取由 IRQ 更新的多字节 tick 时，时钟适配器应提供一致快照。整个运行期使用同一单调时间域，比较区间小于 2³¹ "
-"毫秒。"
+"8/16 位芯片读取由中断更新的多字节时钟时，需要一致快照。同一部署使用一套单调毫秒时钟，有效比较间隔小于 2³¹ ms。驱动回调耗时、IRQ 延迟和 DMA "
+"持有时间各自计入板级预算。[接入 MCU 端口](porting.md) · [任务和节点的状态归属](architecture.md)"
 msgstr ""
-"The bare-metal example is `examples/flagship/tiny_endpoint.c`. The ISR posts bytes or "
-"DMA completion to the device ring. The main loop drives the binding and protocol. On 8-"
-" and 16-bit processors, a clock adapter reading a multi-byte tick updated by an IRQ "
-"must return a consistent snapshot. Use one monotonic time domain throughout the runtime"
-" and limit compared intervals to less than 2³¹ ms."
+"On 8- or 16-bit chips, take a consistent snapshot of a multi-byte clock updated by "
+"interrupts. A deployment uses one monotonic millisecond clock with comparison intervals"
+" below 2³¹ ms. Budget driver callback duration, IRQ latency and DMA ownership time on "
+"the board. [Connect an MCU port](porting.md) · [Task and node "
+"ownership](architecture.md)"
 
 msgid "同芯片两个节点的内核实例"
 msgstr "Two local nodes under an OS kernel"

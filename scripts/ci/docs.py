@@ -1,37 +1,211 @@
 #!/usr/bin/env python3
-"""Check every translatable source string and build both reference sites."""
+"""Build and verify one publishable handbook from the sources and installed SDK interface."""
+
 import argparse
+import fcntl
+from hashlib import file_digest
+from html.parser import HTMLParser
+import json
+import os
 from pathlib import Path
+import platform
+import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
+from urllib.parse import unquote, urlsplit
+from urllib.request import urlopen
+import xml.etree.ElementTree as ET
 
 from babel.messages.pofile import read_po
 
 
-def build(root, output):
-    source = root / "docs" / "zh"
-    catalogues = root / "docs" / "locale" / "en" / "LC_MESSAGES"
-    templates = output / "gettext"
-    sphinx = [sys.executable, "-m", "sphinx", "-q", "-W", "--keep-going", "-E", "-a"]
-    subprocess.run([*sphinx, "-b", "gettext", source, templates], check=True)
-    stems = {p.stem for p in source.glob("*.md")}
-    if {p.stem for p in catalogues.glob("*.po")} != stems:
+def install_doxygen(lock, install):
+    if platform.system() != "Linux" or platform.machine() != "x86_64":
+        raise SystemExit("The locked Doxygen download is for Linux x86_64")
+    install.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=install.parent) as directory:
+        archive = Path(directory) / lock["filename"]
+        with urlopen(lock["url"], timeout=60) as source, archive.open("wb") as target:
+            shutil.copyfileobj(source, target)
+        with archive.open("rb") as stream:
+            if archive.stat().st_size != lock["size"] or file_digest(stream, "sha256").hexdigest() != lock["sha256"]:
+                raise SystemExit("Doxygen download differs from dependencies/docs-tools.lock.json")
+        binary = Path(directory) / "doxygen"
+        with tarfile.open(archive) as bundle:
+            with bundle.extractfile(lock["archive_root"] + "/bin/doxygen") as src, binary.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+        binary.chmod(0o755)
+        binary.replace(install)
+
+
+def doxygen_tool(root, install):
+    lock = json.loads((root / "dependencies/docs-tools.lock.json").read_text())["doxygen"]
+    if install:
+        install = install.resolve()
+        install_doxygen(lock, install)
+    executable = install or os.environ.get("XLINK_DOXYGEN") or shutil.which("doxygen")
+    if not executable:
+        raise SystemExit("Set XLINK_DOXYGEN or use --install-doxygen build/ci/doxygen")
+    version = subprocess.check_output([executable, "--version"], text=True).split()[0]
+    if version != lock["version"]:
+        raise SystemExit(f"Expected Doxygen {lock['version']}, found {version}")
+    return executable
+
+
+def sdk_reference(root, scratch, doxygen):
+    profile = scratch / "sdk"
+    subprocess.run(["cmake", "-S", root, "-B", profile, "-DXLINK_PROFILE=full",
+                    "-DXLINK_HAS_SOCKETCAN=ON", "-DXLINK_HAS_SHARED_MEMORY=ON",
+                    "-DXLINK_HAS_OPENSSL=ON", "-DXLINK_BUILD_DAEMON=OFF"], check=True)
+    generated = profile / "generated"
+    doxy = scratch / "doxygen"
+    settings = (root / "Doxyfile").read_text() + (
+        f'\nOUTPUT_DIRECTORY = "{doxy}"\nINPUT += "{generated / "xlink/config.h"}"\n'
+        f'INCLUDE_PATH = include "{generated}"\nGENERATE_HTML = NO\nWARN_AS_ERROR = YES\n'
+    )
+    subprocess.run([doxygen, "-"], cwd=root, input=settings, text=True, check=True)
+    return doxy / "xml"
+
+
+def check_translations(source, catalogues, templates):
+    def names(directory, pattern):
+        return {p.relative_to(directory).with_suffix("") for p in directory.rglob(pattern)}
+
+    pages = names(source, "*.md")
+    if names(catalogues, "*.po") != pages:
         raise SystemExit("English catalogues must match all Chinese source pages")
-    for name in sorted(stems):
-        with (templates / (name + ".pot")).open("rb") as f:
+    for page in sorted(pages):
+        with (templates / page.with_suffix(".pot")).open("rb") as f:
             expected = {m.id for m in read_po(f) if m.id}
-        with (catalogues / (name + ".po")).open("rb") as f:
-            translations = read_po(f, locale="en")
-        actual = {m.id for m in translations if m.id and m.string and not m.fuzzy}
+        with (catalogues / page.with_suffix(".po")).open("rb") as f:
+            actual = {m.id for m in read_po(f, locale="en") if m.id and m.string and not m.fuzzy}
         if expected != actual:
-            raise SystemExit(f"{name}: incomplete or stale English strings {expected ^ actual}")
-    for lang in ("zh_CN", "en"):
-        subprocess.run([*sphinx, "-b", "html", "-D", f"language={lang}",
-                        source, output / lang], check=True)
+            raise SystemExit(f"{page}: incomplete or stale English strings {expected ^ actual}")
+
+
+class Page(HTMLParser):
+    """Record destinations exactly as a static HTTP server will receive them."""
+
+    def __init__(self):
+        super().__init__()
+        self.anchors = set()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        anchor = attrs.get("id")
+        if anchor:
+            if anchor in self.anchors:
+                raise ValueError(f"duplicate anchor #{anchor}")
+            self.anchors.add(anchor)
+        attributes = ("href", "src", "data") if tag == "object" else ("href", "src")
+        for attribute in attributes:
+            if attrs.get(attribute):
+                self.links.append(attrs[attribute])
+
+
+def check_site(output, xml):
+    pages = {}
+    for path in output.rglob("*.html"):
+        page = Page()
+        try:
+            page.feed(path.read_text(encoding="utf-8"))
+            page.close()
+        except ValueError as error:
+            raise SystemExit(f"{path}: {error}") from error
+        pages[path] = page
+    for path, page in pages.items():
+        for link in page.links:
+            url = urlsplit(link)
+            if url.scheme or url.netloc:
+                continue
+            target = (path.parent / unquote(url.path)).resolve() if url.path else path
+            if target.is_dir():
+                target /= "index.html"
+            if not target.is_relative_to(output) or not target.is_file():
+                raise SystemExit(f"{path}: missing local target {link}")
+            if url.fragment and target in pages and unquote(url.fragment) not in pages[target].anchors:
+                raise SystemExit(f"{path}: missing local anchor {link}")
+    functions = {"c." + fn.findtext("name") for fn in
+                 ET.parse(xml / "index.xml").findall("./compound[@kind='file']/member[@kind='function']")}
+    if not functions:
+        raise SystemExit("Doxygen produced no public C functions")
+    for language in ("zh", "en"):
+        missing = functions - pages[output / language / "api.html"].anchors
+        if missing:
+            raise SystemExit(f"{language}: missing public C declarations {sorted(missing)}")
+    print(f"Verified {len(pages)} HTML pages in total, with {len(functions)} public functions in each edition")
+
+
+def publish(site, output, previous):
+    # Only the two generated editions and their entry point belong to the handbook.
+    # Other contents of an existing output directory always belong to the caller.
+    names = ("zh", "en", "index.html")
+    managed = set()
+    for name in ("zh", "en"):
+        edition = output / name
+        inventory = edition / "objects.inv"
+        if inventory.is_file():
+            with inventory.open("rb") as stream:
+                stream.readline()
+                if stream.readline().strip() == b"# Project: XGen Link":
+                    managed.add(name)
+        if name not in managed and edition.exists() and (not edition.is_dir() or any(edition.iterdir())):
+            raise SystemExit(f"Output contains an unrelated {name}; choose a dedicated directory")
+    landing = output / "index.html"
+    if landing.exists() and (not landing.is_file() or managed != {"zh", "en"}):
+        raise SystemExit("Output contains an unrelated index.html; choose a dedicated directory")
+    previous.mkdir()
+    moved, installed = [], []
+    try:
+        for name in names:
+            destination = output / name
+            if destination.exists():
+                destination.rename(previous / name)
+                moved.append(name)
+            (site / name).rename(destination)
+            installed.append(name)
+    except BaseException:
+        for name in reversed(installed):
+            (output / name).rename(site / name)
+        for name in reversed(moved):
+            (previous / name).rename(output / name)
+        raise
+
+
+def build(root, output, install):
+    source = root / "docs/zh"
+    tool = doxygen_tool(root, install)
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".xlink-handbook-", dir=output) as directory:
+        scratch = Path(directory)
+        site = scratch / "site"
+        xml = sdk_reference(root, scratch, tool)
+        env = {**os.environ, "XLINK_DOCS_XML": str(xml)}
+        sphinx = [sys.executable, "-m", "sphinx", "-q", "-W", "--keep-going", "-E", "-a"]
+        templates = scratch / "gettext"
+        subprocess.run([*sphinx, "-b", "gettext", source, templates], env=env, check=True)
+        check_translations(source, root / "docs/locale/en/LC_MESSAGES", templates)
+        for lang, edition in (("zh_CN", "zh"), ("en", "en")):
+            subprocess.run([*sphinx, "-n", "-b", "html", "-D", f"language={lang}",
+                            "-d", scratch / edition, source, site / edition], env=env, check=True)
+        shutil.copyfile(root / "docs/landing.html", site / "index.html")
+        check_site(site, xml)
+        # Concurrent builds may render in parallel, then commit their three entries in order.
+        directory_fd = os.open(output, os.O_RDONLY)
+        try:
+            fcntl.flock(directory_fd, fcntl.LOCK_EX)
+            publish(site, output, scratch / "previous")
+        finally:
+            os.close(directory_fd)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("build/docs"))
+    parser.add_argument("--install-doxygen", type=Path, metavar="PATH",
+                        help="download the pinned Linux tool into PATH before building")
     args = parser.parse_args()
-    build(Path(__file__).resolve().parents[2], args.output.resolve())
+    build(Path(__file__).resolve().parents[2], args.output.resolve(), args.install_doxygen)

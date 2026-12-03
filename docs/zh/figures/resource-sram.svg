@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 212" role="img" aria-labelledby="title desc">
+  <title id="title">ATtiny85 / ATmega328P · SRAM</title>
+  <desc id="desc">ATtiny85: 512 B = 87 B + 174 B + 251 B. ATmega328P: 2,048 B = 620 B + 502 B + 926 B.</desc>
+  <defs>
+    <pattern id="stack" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#ffe9d6"/>
+      <path d="M0 0V9" fill="none" stroke="#d7a383" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="700" height="212" rx="14" fill="#f5f8f6"/>
+  <g font-family="system-ui, sans-serif" fill="#183b40">
+    <g font-size="23" font-weight="650">
+      <text x="30" y="38">ATtiny85</text>
+      <text x="30" y="135">ATmega328P</text>
+    </g>
+    <g text-anchor="end" font-size="20">
+      <text x="670" y="38">512 B</text>
+      <text x="670" y="135">2,048 B</text>
+    </g>
+    <g stroke="#183b40" stroke-width="1.4">
+      <rect x="30" y="51" width="108.75" height="42" fill="#08796c"/>
+      <rect x="138.75" y="51" width="217.5" height="42" fill="url(#stack)"/>
+      <rect x="356.25" y="51" width="313.75" height="42" fill="#fff"/>
+      <rect x="30" y="148" width="193.75" height="42" fill="#08796c"/>
+      <rect x="223.75" y="148" width="156.875" height="42" fill="url(#stack)"/>
+      <rect x="380.625" y="148" width="289.375" height="42" fill="#fff"/>
+    </g>
+    <g text-anchor="middle" font-size="20" font-weight="650">
+      <text x="84.375" y="79" fill="#fff">87 B</text>
+      <text x="247.5" y="79">174 B</text>
+      <text x="513.125" y="79">251 B</text>
+      <text x="126.875" y="176" fill="#fff">620 B</text>
+      <text x="302.188" y="176">502 B</text>
+      <text x="525.313" y="176">926 B</text>
+    </g>
+  </g>
+</svg>
