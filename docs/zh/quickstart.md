@@ -1,6 +1,6 @@
 # 从同芯片投递到 CAN 单跳
 
-先让一个 MCU 上的两个逻辑节点交换四字节速度样本，再让两份记录竞争同一个发送邮箱。两个主机示例使用 SDK 的实际内核和调度器，可直接在没有 CAN 硬件的开发机运行。
+先让一个 MCU 上的两个逻辑节点交换四字节速度样本，再让两份记录竞争同一个发送邮箱。三个主机示例分别演示本地投递、单跳调度和丢失 RPC 回复后的重试，可在普通开发机运行。
 
 ## 构建并运行
 
@@ -13,6 +13,7 @@ cmake -S . -B build/first -DXLINK_BUILD_EXAMPLES=ON
 cmake --build build/first
 ./build/first/examples/xlink_kernel_local
 ./build/first/examples/xlink_transport_schedule
+./build/first/examples/xlink_messaging_demo
 ```
 
 ## 跟随四个字节
@@ -32,6 +33,14 @@ compact channel_us=480 adoption_us=2380 slack_us=2620
 ```
 
 B 表示后台回复，C 表示控制记录。每个字符占用一个按 160 µs 建模的 Classic CAN 帧。双上下文允许控制记录在首个后台帧后立即参与仲裁，同一份记录从释放到传完由 4,960 µs 缩短到 2,080 µs。最后一行是另一条单帧 Compact Flow 的预算计算，2,380 µs 包含源处理、链路、目的投递和应用采用。[调度示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/realtime_control/main.c) · [逐帧时间线与假设](specification/m3-transport.md)
+
+## 丢掉第一次 RPC 回复
+
+```text
+rpc calls=1 completions=1 result=42 recovered_reply=1
+```
+
+示例在两个节点的本地邮箱之间发送一笔 RPC，主动丢掉服务端首份结果。发起方用同一消息号和事务号重试，服务端从历史重放结果。处理器执行一次，完成回调也发生一次。[可靠交付示例源码](https://github.com/X-Gen-Lab/xgen-link/blob/main/examples/reliable_rpc/main.c) · [切到 CAN 的装配与测试](specification/m4-delivery.md)
 
 ## 从独立工程使用安装包
 

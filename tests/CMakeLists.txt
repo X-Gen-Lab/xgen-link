@@ -30,6 +30,49 @@ if(TARGET xlink::transport)
         )
     endif()
 endif()
+if(TARGET xlink::messaging)
+    xlink_contract(messaging_ports messaging)
+    xlink_contract(delivery messaging)
+    xlink_contract(stream messaging)
+    add_test(NAME integration.messaging-demo COMMAND xlink_messaging_demo)
+    add_test(
+        NAME integration.messaging-resources
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/messaging/measure.py"
+    )
+endif()
+if(TARGET xlink::messaging_can)
+    add_test(
+        NAME integration.messaging-can-classic
+        COMMAND xlink_messaging_can_demo
+    )
+    add_test(
+        NAME integration.messaging-can-fd
+        COMMAND xlink_messaging_can_demo fd
+    )
+    add_test(
+        NAME integration.messaging-event-can
+        COMMAND xlink_messaging_can_demo event
+    )
+    add_executable(
+        xlink_messaging_stream_can
+        integration/messaging/can_stream.c
+        "${PROJECT_SOURCE_DIR}/examples/reliable_rpc/can_link.c"
+    )
+    target_include_directories(
+        xlink_messaging_stream_can
+        PRIVATE "${PROJECT_SOURCE_DIR}/examples/reliable_rpc"
+    )
+    target_link_libraries(
+        xlink_messaging_stream_can
+        PRIVATE xlink::messaging_can
+    )
+    add_test(
+        NAME integration.messaging-stream-can
+        COMMAND xlink_messaging_stream_can
+    )
+endif()
 if(TARGET xlink::endpoint)
     xlink_contract(endpoint endpoint)
     add_executable(xlink_transport_vectors integration/transport_vectors.c)
@@ -94,6 +137,8 @@ add_test(
         "-DSTATIC_PREFIX=${CMAKE_STATIC_LIBRARY_PREFIX}"
         "-DSTATIC_SUFFIX=${CMAKE_STATIC_LIBRARY_SUFFIX}"
         "-DWITH_CODEC=$<TARGET_EXISTS:xlink_codec>"
+        "-DWITH_MESSAGING=$<TARGET_EXISTS:xlink_messaging>"
+        "-DWITH_MESSAGING_CAN=$<TARGET_EXISTS:xlink_messaging_can>"
         "-DWITH_ENDPOINT=$<TARGET_EXISTS:xlink_endpoint>"
         "-DWITH_TRANSPORT=$<TARGET_EXISTS:xlink_transport>"
         "-DWITH_SOCKETCAN_TRANSPORT=$<TARGET_EXISTS:xlink_socketcan_transport>"

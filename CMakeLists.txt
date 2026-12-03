@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(XLink VERSION 2.0.0 LANGUAGES C)
+project(XLink VERSION 2.1.0 LANGUAGES C)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -13,6 +13,14 @@ option(
     "Build the independent Canonical and Compact codecs"
     ${XLINK_BUILD_TRANSPORT}
 )
+option(
+    XLINK_BUILD_MESSAGING
+    "Build reliable delivery, RPC and bounded streams"
+    ${XLINK_BUILD_CODEC}
+)
+if(XLINK_BUILD_MESSAGING AND NOT XLINK_BUILD_CODEC)
+    message(FATAL_ERROR "XLINK_BUILD_MESSAGING requires XLINK_BUILD_CODEC")
+endif()
 option(XLINK_BUILD_TESTS "Build behavioral and integration tests" OFF)
 option(XLINK_BUILD_EXAMPLES "Build executable deployments" OFF)
 
@@ -69,6 +77,21 @@ if(XLINK_BUILD_CODEC)
         PATTERN "*.h"
     )
 endif()
+if(XLINK_BUILD_MESSAGING)
+    xlink_component(messaging
+        src/messaging/delivery.c
+        src/messaging/port.c
+        src/messaging/stream.c
+    )
+    target_link_libraries(xlink_messaging PUBLIC xlink::codec)
+    install(
+        FILES
+            include/xlink/messaging/delivery.h
+            include/xlink/messaging/port.h
+            include/xlink/messaging/stream.h
+        DESTINATION "${public_include}/messaging"
+    )
+endif()
 if(XLINK_BUILD_TRANSPORT)
     xlink_component(transport
         src/bindings/can/frame.c
@@ -104,6 +127,17 @@ if(XLINK_BUILD_TRANSPORT)
         install(
             FILES include/xlink/bindings/can/publisher.h
             DESTINATION "${public_include}/bindings/can"
+        )
+    endif()
+    if(XLINK_BUILD_MESSAGING)
+        xlink_component(messaging_can src/messaging/can.c)
+        target_link_libraries(
+            xlink_messaging_can
+            PUBLIC xlink::messaging xlink::transport
+        )
+        install(
+            FILES include/xlink/messaging/can.h
+            DESTINATION "${public_include}/messaging"
         )
     endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

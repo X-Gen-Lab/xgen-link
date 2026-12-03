@@ -53,4 +53,31 @@ TEST(CanonicalConsumer, RejectedExtensionPreservesThePreviousPayloadBorrow) {
                            normalized.data() + 39));
 }
 
+TEST(CanonicalConsumer, AckHasItsOwnIdentityAndAReferencedEvent) {
+    xlink_canonical_record_t ack{};
+    ack.kind = XLINK_CANONICAL_ACK;
+    ack.code = XLINK_CANONICAL_RECEIVED;
+    ack.source_generation = 9;
+    ack.target_generation = 7;
+    ack.domain = 1;
+    ack.source = 2;
+    ack.destination = 1;
+    ack.source_endpoint = 5;
+    ack.destination_endpoint = 4;
+    ack.identity.ack.message_id = UINT64_MAX;
+    ack.identity.ack.reference = 0;
+    std::array<std::uint8_t, 62> wire{};
+    std::size_t written = 0;
+    ASSERT_EQ(XLINK_OK,
+              xlink_canonical_encode(&ack, wire.data(), wire.size(), &written));
+    ASSERT_EQ(wire.size(), written);
+    xlink_canonical_record_t decoded{};
+    ASSERT_EQ(XLINK_OK, xlink_canonical_decode(wire.data(), written, &decoded));
+    EXPECT_EQ(XLINK_CANONICAL_ACK, decoded.kind);
+    EXPECT_EQ(XLINK_CANONICAL_RECEIVED, decoded.code);
+    EXPECT_EQ(UINT64_MAX, decoded.identity.ack.message_id);
+    EXPECT_EQ(0u, decoded.identity.ack.reference);
+    EXPECT_EQ(0u, decoded.payload_size);
+}
+
 } /* namespace */

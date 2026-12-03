@@ -37,6 +37,23 @@ if(WITH_TRANSPORT)
 else()
     list(APPEND missing transport)
 endif()
+if(WITH_MESSAGING)
+    list(APPEND present messaging)
+    list(
+        APPEND expected_headers
+        messaging/delivery.h
+        messaging/port.h
+        messaging/stream.h
+    )
+else()
+    list(APPEND missing messaging)
+endif()
+if(WITH_MESSAGING_CAN)
+    list(APPEND present messaging_can)
+    list(APPEND expected_headers messaging/can.h)
+else()
+    list(APPEND missing messaging_can)
+endif()
 if(WITH_ENDPOINT)
     list(APPEND present endpoint)
     list(

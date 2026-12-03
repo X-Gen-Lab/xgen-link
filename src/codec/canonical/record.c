@@ -21,10 +21,50 @@ enum {
     MESSAGE = 0x82,
     TRANSACTION = 0x83,
     OUTCOME = 0x84,
+    ACK = 0x85,
+    STREAM = 0x86,
     SAMPLE_BYTES = 20,
     MESSAGE_BYTES = 24,
-    TRANSACTION_BYTES = 16
+    TRANSACTION_BYTES = 16,
+    OUTCOME_BYTES = 1,
+    ACK_BYTES = 9,
+    STREAM_BYTES = 17,
+    MESSAGE_HEADER = BASE + 2 + MESSAGE_BYTES,
+    REQUEST_HEADER = MESSAGE_HEADER + 2 + TRANSACTION_BYTES,
+    SAMPLE_BIT = 1U << ((SAMPLE & 0x7fU) - 1U),
+    MESSAGE_BIT = 1U << ((MESSAGE & 0x7fU) - 1U),
+    TRANSACTION_BIT = 1U << ((TRANSACTION & 0x7fU) - 1U),
+    OUTCOME_BIT = 1U << ((OUTCOME & 0x7fU) - 1U),
+    ACK_BIT = 1U << ((ACK & 0x7fU) - 1U),
+    STREAM_BIT = 1U << ((STREAM & 0x7fU) - 1U)
 };
+
+typedef struct {
+    uint8_t header_size;
+    uint8_t required_entries;
+} geometry_t;
+
+static geometry_t geometry(uint8_t kind) {
+    switch (kind) {
+        case XLINK_CANONICAL_SAMPLE:
+            return (geometry_t){BASE + 2 + SAMPLE_BYTES, SAMPLE_BIT};
+        case XLINK_CANONICAL_EVENT:
+            return (geometry_t){MESSAGE_HEADER, MESSAGE_BIT};
+        case XLINK_CANONICAL_REQUEST:
+            return (geometry_t){REQUEST_HEADER, MESSAGE_BIT | TRANSACTION_BIT};
+        case XLINK_CANONICAL_RESPONSE:
+            return (geometry_t){REQUEST_HEADER + 2 + OUTCOME_BYTES,
+                                MESSAGE_BIT | TRANSACTION_BIT | OUTCOME_BIT};
+        case XLINK_CANONICAL_ACK:
+            return (geometry_t){MESSAGE_HEADER + 2 + ACK_BYTES,
+                                MESSAGE_BIT | ACK_BIT};
+        case XLINK_CANONICAL_STREAM:
+            return (geometry_t){MESSAGE_HEADER + 2 + STREAM_BYTES,
+                                MESSAGE_BIT | STREAM_BIT};
+        default:
+            return (geometry_t){0};
+    }
+}
 
 static uint64_t get64(const uint8_t* p) {
     return ((uint64_t)xlink_get32(p + 4) << 32U) | xlink_get32(p);
@@ -35,29 +75,19 @@ static void put64(uint8_t* p, uint64_t v) {
     xlink_put32(p + 4, (uint32_t)(v >> 32U));
 }
 
-static uint8_t header_size(uint8_t kind) {
-    switch (kind) {
-        case XLINK_CANONICAL_SAMPLE:
-            return BASE + 2 + SAMPLE_BYTES;
-        case XLINK_CANONICAL_REQUEST:
-        case XLINK_CANONICAL_RESPONSE:
-            return BASE + 2 + MESSAGE_BYTES + 2 + TRANSACTION_BYTES +
-                   (kind == XLINK_CANONICAL_RESPONSE ? 3U : 0U);
-        default:
-            return 0;
-    }
-}
-
 xlink_status_t xlink_canonical_size(uint8_t kind, uint16_t payload_size,
                                     size_t* record_size) {
     if (!record_size) {
         return XLINK_INVALID;
     }
-    uint8_t h = header_size(kind);
-    if (!h) {
+    geometry_t g = geometry(kind);
+    if (!g.header_size) {
         return XLINK_UNSUPPORTED;
     }
-    size_t overhead = h + CRC_BYTES + HOP_BYTES;
+    if (kind == XLINK_CANONICAL_ACK && payload_size) {
+        return XLINK_INVALID;
+    }
+    size_t overhead = (size_t)g.header_size + CRC_BYTES + HOP_BYTES;
 #if SIZE_MAX <= UINT16_MAX
     if (payload_size > SIZE_MAX - overhead) {
         return XLINK_NO_SPACE;
@@ -70,6 +100,92 @@ xlink_status_t xlink_canonical_size(uint8_t kind, uint16_t payload_size,
 static bool address_valid(uint8_t traffic, uint16_t domain, uint16_t src,
                           uint16_t dst, uint16_t src_ep, uint16_t dst_ep) {
     return traffic <= 3U && domain && src && dst && src_ep && dst_ep;
+}
+
+static bool rpc_kind(uint8_t kind) {
+    return kind == XLINK_CANONICAL_REQUEST || kind == XLINK_CANONICAL_RESPONSE;
+}
+
+static xlink_status_t check_ack(uint8_t stage, uint16_t payload_size) {
+    if (stage != XLINK_CANONICAL_RECEIVED &&
+        stage != XLINK_CANONICAL_DELIVERED) {
+        return XLINK_UNSUPPORTED;
+    }
+    return payload_size ? XLINK_CORRUPT : XLINK_OK;
+}
+
+/* Negotiated credit and current stream progress belong to the endpoints. */
+static xlink_status_t check_stream(uint8_t operation, uint16_t payload_size,
+                                   uint32_t offset, uint32_t limit) {
+    if (operation < XLINK_CANONICAL_STREAM_OPEN ||
+        operation > XLINK_CANONICAL_STREAM_PROBE) {
+        return XLINK_UNSUPPORTED;
+    }
+    if (operation == XLINK_CANONICAL_STREAM_DATA) {
+        return payload_size && !limit && payload_size <= UINT32_MAX - offset
+                   ? XLINK_OK
+                   : XLINK_CORRUPT;
+    }
+    if (payload_size) {
+        return XLINK_CORRUPT;
+    }
+    switch (operation) {
+        case XLINK_CANONICAL_STREAM_OPEN:
+        case XLINK_CANONICAL_STREAM_ACK:
+            return offset <= limit ? XLINK_OK : XLINK_CORRUPT;
+        case XLINK_CANONICAL_STREAM_FIN:
+        case XLINK_CANONICAL_STREAM_FIN_ACK:
+            return !limit ? XLINK_OK : XLINK_CORRUPT;
+        case XLINK_CANONICAL_STREAM_ABORT:
+        case XLINK_CANONICAL_STREAM_PROBE:
+            return !offset && !limit ? XLINK_OK : XLINK_CORRUPT;
+        default:
+            return XLINK_UNSUPPORTED;
+    }
+}
+
+static void write_message(const xlink_canonical_record_t* r, uint8_t* e) {
+    e[0] = MESSAGE;
+    e[1] = MESSAGE_BYTES;
+    put64(e + 2, r->source_generation);
+    put64(e + 18, r->target_generation);
+    uint8_t* value = e + 10;
+    e += 2 + MESSAGE_BYTES;
+    switch (r->kind) {
+        case XLINK_CANONICAL_REQUEST:
+        case XLINK_CANONICAL_RESPONSE:
+            put64(value, r->identity.rpc.message_id);
+            e[0] = TRANSACTION;
+            e[1] = TRANSACTION_BYTES;
+            put64(e + 2, r->identity.rpc.requester_generation);
+            put64(e + 10, r->identity.rpc.transaction_id);
+            if (r->kind == XLINK_CANONICAL_RESPONSE) {
+                e += 2 + TRANSACTION_BYTES;
+                e[0] = OUTCOME;
+                e[1] = OUTCOME_BYTES;
+                e[2] = r->code;
+            }
+            break;
+        case XLINK_CANONICAL_EVENT:
+            put64(value, r->identity.event.message_id);
+            break;
+        case XLINK_CANONICAL_ACK:
+            put64(value, r->identity.ack.message_id);
+            e[0] = ACK;
+            e[1] = ACK_BYTES;
+            put64(e + 2, r->identity.ack.reference);
+            e[10] = r->code;
+            break;
+        case XLINK_CANONICAL_STREAM:
+            put64(value, r->identity.stream.message_id);
+            e[0] = STREAM;
+            e[1] = STREAM_BYTES;
+            put64(e + 2, r->identity.stream.stream_id);
+            xlink_put32(e + 10, r->identity.stream.offset);
+            xlink_put32(e + 14, r->identity.stream.limit);
+            e[18] = r->code;
+            break;
+    }
 }
 
 xlink_status_t xlink_canonical_encode(const xlink_canonical_record_t* r,
@@ -87,11 +203,21 @@ xlink_status_t xlink_canonical_encode(const xlink_canonical_record_t* r,
     if (!address_valid(r->traffic_class, r->domain, r->source, r->destination,
                        r->source_endpoint, r->destination_endpoint) ||
         !r->source_generation || !r->target_generation ||
-        (r->kind != XLINK_CANONICAL_SAMPLE &&
+        (rpc_kind(r->kind) &&
          r->identity.rpc.requester_generation !=
              (r->kind == XLINK_CANONICAL_REQUEST ? r->source_generation
                                                  : r->target_generation))) {
         return XLINK_DENIED;
+    }
+    if (r->kind == XLINK_CANONICAL_STREAM) {
+        status =
+            check_stream(r->code, r->payload_size, r->identity.stream.offset,
+                         r->identity.stream.limit);
+    } else if (r->kind == XLINK_CANONICAL_ACK) {
+        status = check_ack(r->code, r->payload_size);
+    }
+    if (status != XLINK_OK) {
+        return status == XLINK_CORRUPT ? XLINK_INVALID : status;
     }
     if (size > capacity) {
         return XLINK_NO_SPACE;
@@ -117,22 +243,7 @@ xlink_status_t xlink_canonical_encode(const xlink_canonical_record_t* r,
         put64(e + 10, r->target_generation);
         xlink_put32(e + 18, r->identity.sequence);
     } else {
-        e[0] = MESSAGE;
-        e[1] = MESSAGE_BYTES;
-        put64(e + 2, r->source_generation);
-        put64(e + 10, r->identity.rpc.message_id);
-        put64(e + 18, r->target_generation);
-        e += 2 + MESSAGE_BYTES;
-        e[0] = TRANSACTION;
-        e[1] = TRANSACTION_BYTES;
-        put64(e + 2, r->identity.rpc.requester_generation);
-        put64(e + 10, r->identity.rpc.transaction_id);
-        if (r->kind == XLINK_CANONICAL_RESPONSE) {
-            e += 2 + TRANSACTION_BYTES;
-            e[0] = OUTCOME;
-            e[1] = 1;
-            e[2] = 0;
-        }
+        write_message(r, e);
     }
     if (r->payload_size) {
         memcpy(p + h, r->payload, r->payload_size);
@@ -149,11 +260,15 @@ xlink_status_t xlink_canonical_encode(const xlink_canonical_record_t* r,
  * keeps the caller's view atomic without stacking another full descriptor. */
 typedef struct {
     const uint8_t* identity;
-    const uint8_t* transaction;
+    const uint8_t* detail;
+    uint8_t outcome;
 } entries_t;
 
-static xlink_status_t read_entries(const uint8_t* p, size_t left, uint8_t kind,
-                                   entries_t* entries) {
+static xlink_status_t read_entries(const uint8_t* p, size_t left,
+                                   uint8_t required, entries_t* entries) {
+    static const uint8_t widths[] = {SAMPLE_BYTES,      MESSAGE_BYTES,
+                                     TRANSACTION_BYTES, OUTCOME_BYTES,
+                                     ACK_BYTES,         STREAM_BYTES};
     uint8_t previous = 0, seen = 0;
     while (left) {
         if (left < 2U || p[1] > left - 2U) {
@@ -164,25 +279,24 @@ static xlink_status_t read_entries(const uint8_t* p, size_t left, uint8_t kind,
             return XLINK_CORRUPT;
         }
         previous = n;
-        if (n <= 4U) {
-            static const uint8_t widths[] = {SAMPLE_BYTES, MESSAGE_BYTES,
-                                             TRANSACTION_BYTES, 1U};
-            if (!(p[0] & 0x80U) || w != widths[n - 1U]) {
+        if (n <= sizeof(widths)) {
+            uint8_t bit = (uint8_t)(1U << (n - 1U));
+            if (!(p[0] & 0x80U) || w != widths[n - 1U] || !(required & bit)) {
                 return XLINK_CORRUPT;
             }
-            seen |= (uint8_t)(1U << (n - 1U));
+            seen |= bit;
             switch (p[0]) {
                 case SAMPLE:
                 case MESSAGE:
                     entries->identity = p + 2;
                     break;
                 case TRANSACTION:
-                    entries->transaction = p + 2;
+                case ACK:
+                case STREAM:
+                    entries->detail = p + 2;
                     break;
                 case OUTCOME:
-                    if (p[2]) {
-                        return XLINK_UNSUPPORTED;
-                    }
+                    entries->outcome = p[2];
                     break;
             }
         } else if (p[0] & 0x80U) {
@@ -191,9 +305,6 @@ static xlink_status_t read_entries(const uint8_t* p, size_t left, uint8_t kind,
         p += 2U + w;
         left -= 2U + w;
     }
-    uint8_t required = kind == XLINK_CANONICAL_SAMPLE
-                           ? 1U
-                           : (kind == XLINK_CANONICAL_REQUEST ? 6U : 14U);
     return seen == required ? XLINK_OK : XLINK_CORRUPT;
 }
 
@@ -218,21 +329,39 @@ xlink_status_t xlink_canonical_decode(const uint8_t* wire, size_t size,
     uint16_t src = xlink_get16(p + 6), dst = xlink_get16(p + 8);
     uint16_t src_ep = xlink_get16(p + 10), dst_ep = xlink_get16(p + 12);
     uint16_t domain = xlink_get16(p + 14);
-    if (!header_size(p[0]) || p[1] ||
+    uint8_t kind = p[0];
+    geometry_t g = geometry(kind);
+    if (!g.header_size || p[1] ||
         !address_valid(p[2], domain, src, dst, src_ep, dst_ep)) {
         return XLINK_DENIED;
     }
     entries_t e = {0};
-    xlink_status_t status = read_entries(p + BASE, h - BASE, p[0], &e);
+    xlink_status_t status =
+        read_entries(p + BASE, h - BASE, g.required_entries, &e);
     if (status != XLINK_OK) {
         return status;
     }
-    bool sample = p[0] == XLINK_CANONICAL_SAMPLE;
+    bool sample = kind == XLINK_CANONICAL_SAMPLE;
     uint64_t source = get64(e.identity);
     uint64_t target = get64(e.identity + (sample ? 8U : 16U));
-    uint64_t requester = p[0] == XLINK_CANONICAL_REQUEST ? source : target;
-    if (!source || !target || (!sample && get64(e.transaction) != requester)) {
+    uint64_t requester = kind == XLINK_CANONICAL_REQUEST ? source : target;
+    if (!source || !target ||
+        (rpc_kind(kind) && get64(e.detail) != requester)) {
         return XLINK_DENIED;
+    }
+    uint8_t code = e.outcome;
+    uint32_t offset = 0, limit = 0;
+    if (kind == XLINK_CANONICAL_STREAM) {
+        offset = xlink_get32(e.detail + 8);
+        limit = xlink_get32(e.detail + 12);
+        code = e.detail[16];
+        status = check_stream(code, length, offset, limit);
+    } else if (kind == XLINK_CANONICAL_ACK) {
+        code = e.detail[8];
+        status = check_ack(code, length);
+    }
+    if (status != XLINK_OK) {
+        return status;
     }
     *out = (xlink_canonical_record_t){.source_generation = source,
                                       .target_generation = target,
@@ -243,16 +372,28 @@ xlink_status_t xlink_canonical_decode(const uint8_t* wire, size_t size,
                                       .destination = dst,
                                       .source_endpoint = src_ep,
                                       .destination_endpoint = dst_ep,
-                                      .kind = p[0],
+                                      .kind = kind,
                                       .traffic_class = p[2],
-                                      .remaining_hops = wire[0]};
+                                      .remaining_hops = wire[0],
+                                      .code = code};
     if (sample) {
         out->identity.sequence = xlink_get32(e.identity + 16);
-    } else {
+    } else if (rpc_kind(kind)) {
         out->identity.rpc =
             (xlink_canonical_rpc_t){.message_id = get64(e.identity + 8),
                                     .requester_generation = requester,
-                                    .transaction_id = get64(e.transaction + 8)};
+                                    .transaction_id = get64(e.detail + 8)};
+    } else if (kind == XLINK_CANONICAL_EVENT) {
+        out->identity.event.message_id = get64(e.identity + 8);
+    } else if (kind == XLINK_CANONICAL_ACK) {
+        out->identity.ack.message_id = get64(e.identity + 8);
+        out->identity.ack.reference = get64(e.detail);
+    } else {
+        out->identity.stream =
+            (xlink_canonical_stream_t){.message_id = get64(e.identity + 8),
+                                       .stream_id = get64(e.detail),
+                                       .offset = offset,
+                                       .limit = limit};
     }
     return XLINK_OK;
 }

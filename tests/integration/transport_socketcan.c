@@ -7,16 +7,12 @@
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #define _POSIX_C_SOURCE 200809L
+#include "can_raw.h"
 #include "transport_peer.h"
 
 #include <errno.h>
-#include <linux/can.h>
-#include <linux/can/raw.h>
-#include <net/if.h>
 #include <poll.h>
 #include <stdio.h>
-#include <sys/socket.h>
-#include <unistd.h>
 #include <xlink/ports/linux/socketcan.h>
 
 #define CHECK(expr)                                                            \
@@ -27,26 +23,6 @@
             return 1;                                                          \
         }                                                                      \
     } while (0)
-
-/* The deployment owns the socket's options, bind, poll and final close. */
-static int open_can(const char* name) {
-    unsigned index = if_nametoindex(name);
-    if (!index)
-        return -1;
-    int fd = socket(AF_CAN, SOCK_RAW | SOCK_NONBLOCK | SOCK_CLOEXEC, CAN_RAW);
-    if (fd < 0)
-        return -1;
-    const int enabled = 1;
-    const struct sockaddr_can addr = {.can_family = AF_CAN,
-                                      .can_ifindex = (int)index};
-    if (setsockopt(fd, SOL_CAN_RAW, CAN_RAW_FD_FRAMES, &enabled,
-                   sizeof(enabled)) ||
-        bind(fd, (const struct sockaddr*)&addr, sizeof(addr))) {
-        (void)close(fd);
-        return -1;
-    }
-    return fd;
-}
 
 static int exercise(int source_fd, int target_fd, uint8_t mode, unsigned schema,
                     unsigned expected) {
@@ -186,8 +162,8 @@ int main(int argc, char** argv) {
     int fds[2];
     CHECK(argc == 1 || argc == 2);
     if (argc == 2) {
-        fds[0] = open_can(argv[1]);
-        fds[1] = open_can(argv[1]);
+        fds[0] = test_open_can(argv[1]);
+        fds[1] = test_open_can(argv[1]);
         CHECK(fds[0] >= 0 && fds[1] >= 0);
     } else {
         CHECK(socketpair(AF_UNIX, SOCK_DGRAM, 0, fds) == 0);

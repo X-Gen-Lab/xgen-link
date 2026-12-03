@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+
+M4 adds reliable EVENT delivery, bounded RPC retry and result replay, and stop-and-wait streams with absolute byte credit. `xlink::messaging` supplies the endpoint state machines and local copying mailbox. `xlink::messaging_can` attaches the same endpoints to single-hop CAN. Canonical A gains EVENT, ACK, STREAM and application response outcomes. Rebuild C consumers against the new headers. The public record grows from 57 to 58 bytes on AVR and the M1 wire vectors still compare byte for byte. [M4 guide](docs/specification/en/m4-delivery.md)
+
 ## 2.0.0
 
 XLink Next is the default SDK. Installed CMake components are `kernel`, `codec`, `transport`, `endpoint` and the Linux `socketcan_transport` port. Public headers are grouped by responsibility. Same-chip delivery and single-hop CAN use the M2 and M3 contracts. Canonical A and Compact keep their M1 byte representations.

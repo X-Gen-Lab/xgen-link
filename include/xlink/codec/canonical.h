@@ -17,23 +17,51 @@ extern "C" {
 /** \brief Complete Canonical A representation octet, including its version. */
 typedef enum {
     XLINK_CANONICAL_SAMPLE = 0xa1,
+    XLINK_CANONICAL_EVENT = 0xa2,
     XLINK_CANONICAL_REQUEST = 0xa3,
-    XLINK_CANONICAL_RESPONSE = 0xa4
+    XLINK_CANONICAL_RESPONSE = 0xa4,
+    XLINK_CANONICAL_ACK = 0xa5,
+    XLINK_CANONICAL_STREAM = 0xa6
 } xlink_canonical_kind_t;
 
+/** \brief Completion stage carried in a reliable EVENT acknowledgment. */
+typedef enum {
+    XLINK_CANONICAL_RECEIVED = 1,
+    XLINK_CANONICAL_DELIVERED = 2
+} xlink_canonical_ack_stage_t;
+
+/** \brief Stream operations. Only DATA carries application bytes. */
+typedef enum {
+    XLINK_CANONICAL_STREAM_OPEN = 1,
+    XLINK_CANONICAL_STREAM_DATA = 2,
+    XLINK_CANONICAL_STREAM_ACK = 3,
+    XLINK_CANONICAL_STREAM_FIN = 4,
+    XLINK_CANONICAL_STREAM_FIN_ACK = 5,
+    XLINK_CANONICAL_STREAM_ABORT = 6,
+    XLINK_CANONICAL_STREAM_PROBE = 7
+} xlink_canonical_stream_operation_t;
+
 /** \brief Immutable RPC identity. The requester is the source generation of a
- * REQUEST or the destination generation of a RESPONSE. The supported response
- * carries the successful outcome, zero. */
+ * REQUEST or the destination generation of a RESPONSE. */
 typedef struct {
     uint64_t message_id;
     uint64_t requester_generation;
     uint64_t transaction_id;
 } xlink_canonical_rpc_t;
 
-/** \brief Logical fields of a complete hop envelope. Use identity.sequence
- * for SAMPLE and identity.rpc for REQUEST or successful RESPONSE. Payload
- * bytes are already encoded by the application schema. The record borrows
- * this span. An empty payload requires no input storage. */
+/** \brief OPEN carries the starting offset and total length. ACK carries the
+ * contiguous receive offset and credit limit. DATA, FIN and FIN_ACK carry
+ * only an offset. ABORT and PROBE carry zero in both positions. */
+typedef struct {
+    uint64_t message_id;
+    uint64_t stream_id;
+    uint32_t offset;
+    uint32_t limit;
+} xlink_canonical_stream_t;
+
+/** \brief Logical fields of a complete hop envelope. The active identity
+ * member corresponds to kind. The payload borrows schema-encoded bytes.
+ * An empty payload requires no input storage. */
 typedef struct {
     uint64_t source_generation;
     uint64_t target_generation;
@@ -41,6 +69,17 @@ typedef struct {
     union {
         uint32_t sequence;
         xlink_canonical_rpc_t rpc;
+
+        struct {
+            uint64_t message_id;
+        } event;
+
+        struct {
+            uint64_t message_id;
+            uint64_t reference; /**< Original EVENT Message ID. */
+        } ack;
+
+        xlink_canonical_stream_t stream;
     } identity;
 
     const uint8_t* payload;
@@ -53,12 +92,15 @@ typedef struct {
     uint8_t kind;
     uint8_t traffic_class;
     uint8_t remaining_hops;
+    /** RESPONSE outcome (zero for success), ACK stage or STREAM operation.
+     * Ignored when encoding SAMPLE, EVENT and REQUEST. */
+    uint8_t code;
 } xlink_canonical_record_t;
 
 /** \brief Compute encoded bytes including all mandatory TLVs and both CRCs.
  * The full u16 payload range is supported when its envelope fits size_t. An
  * unrepresentable size returns NO_SPACE, an unknown kind returns UNSUPPORTED.
- * Failure preserves record_size. */
+ * An ACK with payload returns INVALID. Failure preserves record_size. */
 xlink_status_t xlink_canonical_size(uint8_t kind, uint16_t payload_size,
                                     size_t* record_size);
 
@@ -72,7 +114,8 @@ xlink_status_t xlink_canonical_encode(const xlink_canonical_record_t* record,
 
 /** \brief Decode one complete bounded envelope, verifying lengths, both CRCs
  * and mandatory identity fields. Unknown optional TLVs are skipped. Unknown
- * mandatory TLVs or outcomes return UNSUPPORTED. Unrecognized fixed header
+ * mandatory TLVs, ACK stages or Stream operations return UNSUPPORTED.
+ * Unrecognized fixed header
  * or invalid addressing/identity returns DENIED. Failure preserves out.
  * Input and out must be disjoint. On success, payload borrows the input until
  * its owner reuses it. Endpoint authorization and freshness remain separate. */
