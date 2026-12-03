@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 206" role="img" aria-labelledby="title desc">
+  <title id="title">Classic CAN frames for one four-byte velocity sample</title>
+  <desc id="desc">With the tested four-byte segmentation header, Canonical A needs thirteen Classic CAN frames and candidate B needs twelve. Compact needs one frame. Local delivery uses no physical frame.</desc>
+  <rect width="600" height="206" rx="12" fill="#f4f7f5"/>
+  <g font-family="sans-serif" font-size="18" fill="#183a32">
+    <text x="20" y="32" font-weight="bold">4 B SAMPLE</text>
+    <text x="570" y="32" text-anchor="end">Classic CAN</text>
+    <text x="20" y="70">Canonical A</text>
+    <text x="20" y="106">Candidate B</text>
+    <text x="20" y="142">Compact</text>
+    <text x="20" y="178">Local</text>
+  </g>
+  <g stroke="#c7d4cf" stroke-width="1">
+    <path d="M159 48v140M313 48v140M467 48v140"/>
+  </g>
+  <g fill="#226955">
+    <rect x="160" y="55" width="364" height="17" rx="3"/>
+    <rect x="160" y="91" width="336" height="17" rx="3" fill="#697f76"/>
+    <rect x="160" y="127" width="28" height="17" rx="3" fill="#be6926"/>
+  </g>
+  <g font-family="sans-serif" font-size="18" font-weight="bold" fill="#183a32">
+    <text x="534" y="70">13</text>
+    <text x="506" y="106">12</text>
+    <text x="198" y="142">1</text>
+    <text x="164" y="178">0</text>
+  </g>
+</svg>

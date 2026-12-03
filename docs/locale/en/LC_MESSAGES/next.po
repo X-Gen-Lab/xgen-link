@@ -14,14 +14,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-msgid "XLink Next · M0 架构规范"
-msgstr "XLink Next · M0 architecture specification"
+msgid "XLink Next · 架构与协议研究"
+msgstr "XLink Next · Architecture and protocol research"
 
 msgid "M0 定下逻辑节点、消息语义、资源所有权和实时 Flow 的合同。阅读 100 Hz 控制算例时，可以一路追到 CAN 帧、接收队列、最后使用样本的控制任务，以及 5 ms 有效期内的每项预算。"
 msgstr "M0 fixes the contracts for logical nodes, message semantics, resource ownership and real-time flows. Follow the 100 Hz control example from a CAN frame and receive queue to the task that adopts the sample, and account for each term in its 5 ms lifespan."
 
-msgid "下面的规范索引给出 15 章详细设计、16 项决策、可执行输入与预期结果，以及 M1 需要比较的候选方案。当前 C11 SDK 的使用说明仍可从[已发布接口](api.md)和[参考部署](deployment.md)进入。"
-msgstr "The specification index covers the 15 chapters, 16 decisions, executable inputs and expected outcomes, and the alternatives to compare in M1. The current C11 SDK is documented in the [published API](api.md) and [reference deployment](deployment.md)."
+msgid "M0 规范记录 15 章设计和 16 项架构决策。M1 研究用相同业务样本比较本地队列、单帧 CAN 和可路由编码，并在 AVR 与 Cortex-M0 上运行资源实验。两份报告的入口见下方。当前 C11 SDK 的使用说明见[已发布接口](api.md)和[参考部署](deployment.md)。"
+msgstr "The M0 specification records 15 design chapters and 16 decisions. M1 compares local queues, single-frame CAN and routable encoding on the same messages, and runs resource experiments on AVR and Cortex-M0. Both reports are linked below. The current C11 SDK is covered in the [published API](api.md) and [reference deployment](deployment.md)."
 
 msgid "通过同一 Flow 提交的消息可以进入本地队列、紧凑 CAN 通道或通用可路由 PDU。"
 msgstr "The same logical flow can be delivered through a local queue, a compact CAN channel or a routable canonical PDU."

@@ -1,0 +1,42 @@
+{
+  "format_witness": {
+    "transfer_id": 42,
+    "record": "01 02 03 04 05 06 07 08 09",
+    "classic": ["01 2a 09 00 01 02 03 04", "00 2a 04 00 05 06 07 08", "02 2a 08 00 09"],
+    "fd": ["03 2a 09 00 01 02 03 04 05 06 07 08 09 00 00 00"]
+  },
+  "geometry": [
+    {"pdu": "sample", "envelope_bytes": 51, "classic_frames": 13, "classic_data_bytes": 103, "fd_frames": 1, "fd_data_bytes": 64},
+    {"pdu": "rpc-request", "envelope_bytes": 71, "classic_frames": 18, "classic_data_bytes": 143, "fd_frames": 2, "fd_data_bytes": 80},
+    {"pdu": "rpc-response", "envelope_bytes": 74, "classic_frames": 19, "classic_data_bytes": 150, "fd_frames": 2, "fd_data_bytes": 84}
+  ],
+  "short_field_comparison": [
+    {"pdu": "sample", "classic_frames": 11, "classic_data_bytes": 84, "fd_frames": 1, "fd_data_bytes": 64},
+    {"pdu": "rpc-request", "classic_frames": 15, "classic_data_bytes": 116, "fd_frames": 2, "fd_data_bytes": 80},
+    {"pdu": "rpc-response", "classic_frames": 15, "classic_data_bytes": 119, "fd_frames": 2, "fd_data_bytes": 80}
+  ],
+  "interleaving": {
+    "background_record": "rpc-response",
+    "control_record": "sample",
+    "frame_time_us": 160,
+    "deadline_us": 10000,
+    "control_release_us": 160,
+    "single": {"delivered": ["A", "B"], "control_complete_us": 5120, "control_latency_us": 4960, "tx_peak_count": 1, "tx_peak_bytes": 74, "rx_peak_count": 1, "rx_peak_reserved_bytes": 74, "rx_peak_received_bytes": 74},
+    "multiple": {"delivered": ["B", "A"], "control_complete_us": 2240, "control_latency_us": 2080, "tx_peak_count": 2, "tx_peak_bytes": 125, "rx_peak_count": 2, "rx_peak_reserved_bytes": 125, "rx_peak_received_bytes": 74}
+  },
+  "sample_bounds": [
+    {"hz": 100, "burst": 1, "silence_us": 10000000, "residence_us": 200000, "bound": 1021, "w16": true, "w32": true},
+    {"hz": 1000, "burst": 1, "silence_us": 32666000, "residence_us": 100000, "bound": 32767, "w16": true, "w32": true},
+    {"hz": 1000, "burst": 1, "silence_us": 32666001, "residence_us": 100000, "bound": 32768, "w16": false, "w32": true},
+    {"hz": 1000, "burst": 1, "silence_us": 40000000, "residence_us": 100000, "bound": 40101, "w16": false, "w32": true},
+    {"hz": 100000, "burst": 1, "silence_us": 21474836480, "residence_us": 1, "bound": 2147483650, "w16": false, "w32": false}
+  ],
+  "arbitration": [
+    {"id": "0x1ffffff", "extended": true},
+    {"id": "0x1ff", "extended": false},
+    {"id": "0x200", "extended": false},
+    {"id": "0x08000122", "extended": true},
+    {"id": "0x08000123", "extended": true},
+    {"id": "0x201", "extended": false}
+  ]
+}

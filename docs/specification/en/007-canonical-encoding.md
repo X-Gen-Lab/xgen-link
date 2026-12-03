@@ -1,5 +1,7 @@
 # 007 · Canonical representation and hop envelope
 
+M1 selected A for the general implementation. The [M1 results](m1-results.md) compare the 12-byte alternative, prefix rejection cost and measured target decoding costs.
+
 [简体中文](../007-canonical-encoding.md)
 
 **M0 contract.** An endpoint encodes the logical Message as an immutable PDU. A router forwards on the same-domain destination and owns the mutable hop envelope. A binding maps the entire envelope to link records and reassembles segments on that hop when needed. The endpoints own business stream offsets and commit progress. [Addressing](004-addressing.md) · [Transport](009-transport.md)

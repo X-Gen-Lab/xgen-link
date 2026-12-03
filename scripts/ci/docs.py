@@ -116,8 +116,12 @@ def edition_source(root, destination, edition):
                 url = os.path.relpath(Path(language, target_page.with_suffix(".html")),
                                       Path(edition, page.parent))
                 return f'<a href="{escape(url + fragment)}">{escape(label)}</a>'
-        elif target.is_relative_to(tree) and target.is_file():
-            target_page = target.relative_to(tree)
+        elif target.is_relative_to(root / "research/m1") and target.is_dir():
+            path = target.relative_to(root).as_posix()
+            return f"[{label}](https://github.com/X-Gen-Lab/xgen-link/tree/main/{path})"
+        elif (target.is_relative_to(tree) or
+              (target.is_relative_to(root / "research/m1") and target.suffix == ".json")) and target.is_file():
+            target_page = target.relative_to(tree if target.is_relative_to(tree) else root)
             asset = destination / target_page
             asset.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(target, asset)
@@ -136,7 +140,7 @@ def edition_source(root, destination, edition):
     with (destination / "specification/README.md").open("a") as f:
         f.write("\n```{toctree}\n:hidden:\n\n" + "\n".join(chapters) + "\n/adr/README\n```\n")
     with (destination / "next.md").open("a") as f:
-        f.write("\n```{toctree}\n:maxdepth: 1\n\nspecification/README\n```\n")
+        f.write("\n```{toctree}\n:maxdepth: 1\n\nspecification/README\nspecification/m1-results\n```\n")
     return destination
 
 

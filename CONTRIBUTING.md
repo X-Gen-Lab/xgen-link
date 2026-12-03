@@ -19,6 +19,8 @@ The Chinese MyST pages in `docs/zh/` define the handbook. Update the correspondi
 
 XLink Next specifications and decision records have full manuscripts in `docs/specification/` and `docs/adr/`. Each English chapter has the same filename in its adjacent `en/` directory. Use relative Markdown links so both the checkout and the published handbook resolve the same sources. Run `python3 docs/specification/vectors/check.py` to compare candidate bytes, state transitions and budgets with their expected results. The handbook build also runs this check.
 
+Run `python3 research/m1/check.py` from a checkout with a C11 host compiler and the Python `cryptography` package to reproduce the M1 protocol comparisons. To relink AVR and Cortex-M0 images and observe their stacks in simulation, run `python3 research/m1/memory/check.py --targets all --output build/m1-memory` with the target tools on PATH. The AVR and Arm CI jobs retain their linked images and measurements. [Research results and prerequisites](docs/specification/en/m1-results.md)
+
 On x86-64 Linux, install the locked Python 3.12 documentation environment. The public API build also uses CMake, a C11 compiler and OpenSSL development headers. This command downloads Doxygen 1.14.0, verifies the release archive against the existing tool lock and builds both editions.
 
 ```sh

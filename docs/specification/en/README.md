@@ -2,6 +2,8 @@
 
 **M0 is complete and the entry conditions for M1 protocol research are met.** This milestone adopts the object model, communication semantics, resource and ownership rules, execution and time boundaries, and 16 architectural decisions. Independent prototypes can exercise these contracts and compare outcomes. The 16-byte Canonical header, Compact CAN identifier allocation, counter widths and resource examples are identified experimental inputs. M1 selects candidate encodings. Physical deadlines require subsequent board qualification. [中文](../README.md) · [Architecture decision records](../../adr/en/README.md)
 
+M1 is complete. The [M1 protocol research results](m1-results.md) record the selected encodings, AVR and Cortex-M0 measurements, and the implementation handoff to M2.
+
 The current C11 SDK and Wire v1 comparison baseline is [PR #8 at 4e8576f](https://github.com/X-Gen-Lab/xgen-link/commit/4e8576f467bdc73e6e266ad009e8689cc4cbcac7). The heap-free workspace, lost-response replay, sibling isolation and cross-architecture measurement methods carry over. Frame codes, C structures, profiles and observed stacks belong to that implementation. The symbols and state tables here specify XLink Next.
 
 ## Follow a business operation to an observable outcome

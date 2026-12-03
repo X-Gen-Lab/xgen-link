@@ -5,6 +5,7 @@ tests
 examples
 apps
 bindings
+research
 
 !build
 !build-*

@@ -18,6 +18,10 @@ jobs:
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error --output-junit ctest.xml
+      - name: Reproduce the XLink Next M1 protocol experiments
+        if: matrix.preset == 'host'
+        shell: bash
+        run: python3 research/m1/check.py | tee build/host/m1-research.txt
       - name: Exchange local and routed RPCs through Linux vcan and a PTY
         if: matrix.preset == 'host'
         shell: bash
@@ -36,7 +40,9 @@ jobs:
         if: always()
         with:
           name: ctest-${{ matrix.preset }}
-          path: '**/ctest.xml'
+          path: |
+            **/ctest.xml
+            build/host/m1-research.txt
   targets:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -102,6 +108,9 @@ jobs:
           avr-size build/attiny/examples/xlink_tiny_telemetry
           cc -std=c11 -Iinclude -Ibuild/attiny/generated tests/integration/firmware/attiny85_spi.c src/codec/wire.c src/bindings/datagram.c -lsimavr -o build/attiny/observe
           build/attiny/observe build/attiny/examples/xlink_tiny_telemetry | tee build/attiny/telemetry.txt
+      - name: Compare M1 memory layouts and codec costs on the target ABI
+        if: matrix.arch == 'avr' || matrix.arch == 'arm'
+        run: python3 research/m1/memory/check.py --targets ${{ matrix.arch }} --output build/m1-memory
       - name: Keep firmware images, link maps and measured budgets together
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -114,6 +123,7 @@ jobs:
             build/attiny/examples/xlink_tiny_telemetry*
             build/roles/xlink_*.txt
             build/roles/examples/xlink_*
+            build/m1-memory/
       - name: Compile the Rust binding against the Cortex-M0 SDK
         if: matrix.arch == 'arm'
         run: |
