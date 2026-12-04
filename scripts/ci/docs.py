@@ -71,6 +71,16 @@ def sdk_reference(root, scratch, doxygen):
         actual = subprocess.check_output([build / "examples" / example], text=True)
         if actual not in outputs:
             raise SystemExit(f"Quick start output differs from {example}:\n{actual}")
+    output = scratch / "robot"
+    lines = subprocess.check_output([sys.executable, root / "examples/robot/run.py",
+                                     "--build", build, "--output", output], text=True).splitlines()
+    if len(lines) < 2 or lines[-1] != str(output / "trace.json"):
+        raise SystemExit("The reference deployment did not report its trace")
+    summary = "\n".join(lines[:-1]) + "\n"
+    for manuscript in ("m7-deployment.md", "en/m7-deployment.md"):
+        page = (root / "docs/specification" / manuscript).read_text()
+        if summary not in re.findall(r"^```text\n(.*?)^```$", page, re.S | re.M):
+            raise SystemExit(f"{manuscript}: output differs from the robot deployment:\n{summary}")
     subprocess.run(["cmake", "--install", build, "--prefix", prefix], check=True)
     include = prefix / "include"
     headers = include / "xlink"
@@ -108,7 +118,8 @@ def edition_source(root, destination, edition):
     tree = root / "docs"
     evidence = (root / "research/m1", root / "tests/integration/kernel",
                 root / "tests/integration/transport", root / "tests/integration/messaging",
-                root / "tests/integration/network", root / "tests/integration/assurance")
+                root / "tests/integration/network", root / "tests/integration/assurance",
+                root / "tests/integration/deployment")
     shutil.copytree(tree / "zh", destination, ignore=shutil.ignore_patterns("__pycache__"))
     locations = {}
     for section in ("specification", "adr"):
@@ -166,7 +177,7 @@ def edition_source(root, destination, edition):
     with (destination / "next.md").open("a") as f:
         f.write("\n```{toctree}\n:maxdepth: 1\n\nspecification/README\nspecification/m1-results\n"
                 "specification/m2-kernel\nspecification/m3-transport\nspecification/m4-delivery\n"
-                "specification/m5-network\nspecification/m6-assurance\n```\n")
+                "specification/m5-network\nspecification/m6-assurance\nspecification/m7-deployment\n```\n")
     return destination
 
 

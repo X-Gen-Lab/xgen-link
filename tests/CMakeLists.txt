@@ -40,6 +40,77 @@ if(TARGET xlink::security_linux)
         target_link_options(test_security_linux PRIVATE "LINKER:--wrap=fsync")
     endif()
 endif()
+if(TARGET xlink_ref_leaf)
+    add_executable(
+        xlink_leaf_contract
+        integration/deployment/leaf/contract.c
+        "${PROJECT_SOURCE_DIR}/examples/robot/leaf/leaf.c"
+    )
+    target_include_directories(
+        xlink_leaf_contract
+        PRIVATE
+            "${PROJECT_SOURCE_DIR}/examples/robot/leaf"
+            "${PROJECT_SOURCE_DIR}/examples/robot"
+    )
+    target_link_libraries(xlink_leaf_contract PRIVATE xlink::endpoint)
+    add_test(NAME deployment.leaf COMMAND xlink_leaf_contract)
+endif()
+if(TARGET xlink_ref_config)
+    add_executable(
+        xlink_ref_config_lease
+        integration/deployment/config/lease.c
+        "${PROJECT_SOURCE_DIR}/examples/robot/config/client.c"
+    )
+    target_link_libraries(
+        xlink_ref_config_lease
+        PRIVATE xlink::messaging xlink_ref_files
+    )
+    add_test(NAME deployment.config-lease COMMAND xlink_ref_config_lease)
+    add_test(
+        NAME deployment.config
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/deployment/config/test.py"
+            "$<TARGET_FILE:xlink_ref_config>"
+    )
+endif()
+if(TARGET xlink_ref_relay)
+    add_executable(
+        xlink_relay_udp_contract
+        integration/deployment/relay/udp.c
+        "${PROJECT_SOURCE_DIR}/examples/robot/relay/udp.c"
+    )
+    target_include_directories(
+        xlink_relay_udp_contract
+        PRIVATE "${PROJECT_SOURCE_DIR}/examples/robot/relay"
+    )
+    target_link_libraries(xlink_relay_udp_contract PRIVATE xlink::network)
+    add_test(NAME deployment.udp COMMAND xlink_relay_udp_contract)
+endif()
+if(
+    TARGET xlink_ref_relay
+    AND TARGET xlink_ref_controller
+    AND TARGET xlink_ref_config
+)
+    add_test(
+        NAME deployment.robot-contract
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/deployment/test_robot.py"
+            --leaf "$<TARGET_FILE:xlink_ref_leaf>" --controller
+            "$<TARGET_FILE:xlink_ref_controller>" --relay
+            "$<TARGET_FILE:xlink_ref_relay>" --config
+            "$<TARGET_FILE:xlink_ref_config>" --monitor
+            "$<TARGET_FILE:xlink_ref_monitor>"
+    )
+    add_test(
+        NAME deployment.robot
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/deployment/run_native.py"
+            "${PROJECT_BINARY_DIR}" "$<CONFIG>"
+    )
+endif()
 if(TARGET xlink_trusted_sample)
     add_test(NAME integration.trusted-sample COMMAND xlink_trusted_sample)
 endif()

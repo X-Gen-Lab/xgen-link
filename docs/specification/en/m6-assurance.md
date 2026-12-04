@@ -85,4 +85,4 @@ python3 tests/integration/assurance/measure.py all --output build/m6-assurance
 
 `all` needs the AVR, Arm and MSP430 cross toolchains and simulators. [Measurement entry point](../../../tests/integration/assurance/measure.py)
 
-M7 qualifies heterogeneous systems and links. M8 measures clock error and physical delays and tests board-level persistence and the final access by cryptographic drivers and DMA. [Milestones](README.md) · [Public C API](../../zh/api.md#api-assurance)
+M7's robot reference deployment uses trusted static bindings and T2 residence evidence. M8 measures clock error and physical delays and tests board-level persistence and the final access by cryptographic drivers and DMA. [M7 deployment](m7-deployment.md) · [Milestones](README.md) · [Public C API](../../zh/api.md#api-assurance)

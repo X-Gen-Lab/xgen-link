@@ -85,4 +85,4 @@ python3 tests/integration/assurance/measure.py all --output build/m6-assurance
 
 `all` 需要 AVR、Arm 和 MSP430 的交叉工具链及模拟器。[测量入口](../../tests/integration/assurance/measure.py)
 
-M7 验收异构系统和链路。M8 使用台架核对实际时钟误差、物理时延、掉电持久性、密码驱动及 DMA 的最后访问。[里程碑](README.md) · [公开 C 接口](../zh/api.md#api-assurance)
+M7 的机器人参考部署使用可信静态绑定和 T2 驻留证据。M8 使用台架核对实际时钟误差、物理时延、掉电持久性、密码驱动及 DMA 的最后访问。[M7 参考部署](m7-deployment.md) · [里程碑](README.md) · [公开 C 接口](../zh/api.md#api-assurance)

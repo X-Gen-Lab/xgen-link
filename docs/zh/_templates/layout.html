@@ -1,7 +1,9 @@
 {% extends "!layout.html" %}
 {% set english = language == 'en' %}
 {% set architecture_spec = pagename == 'next' or pagename.split('/')[0] in ('specification', 'adr') %}
-{% set milestone = {'specification/m1-results': 'M1', 'specification/m2-kernel': 'M2', 'specification/m3-transport': 'M3', 'next': 'M0–M3'}.get(pagename, 'M0') %}
+{% set chapter = pagename.rsplit('/', 1)[-1].split('-', 1)[0] %}
+{% set milestone_page = pagename.startswith('specification/m') and chapter[1:].isdigit() %}
+{% set edition = 'M0' if architecture_spec and pagename != 'next' else 'v' ~ release %}
 {% set sibling_lang = 'zh' if english else 'en' %}
 {% set sibling_url = pathto('../' ~ sibling_lang ~ '/' ~ pagename ~ '.html', 1) %}
 
@@ -24,7 +26,7 @@
         <img src="{{ pathto('_static/mark.svg', 1) }}" width="34" height="34" alt="">
         <span>XGen Link</span>
       </a>
-      <span class="edition">{{ milestone if architecture_spec else 'v' ~ release }}</span>
+      <span class="edition">{{ chapter|upper if milestone_page else edition }}</span>
       <nav class="mast-actions" aria-label="{{ 'Site' if english else '站点功能' }}">
         <form class="search-form" role="search" action="{{ pathto('search') }}">
           <label>
@@ -79,18 +81,14 @@
 {% block footer %}
   <footer class="site-footer">
     <a href="{{ pathto(root_doc) }}">XGen Link</a>
-    {% if milestone == 'M3' %}
-      <span>{{ 'M3 · Single-hop transport' if english else 'M3 · 单跳传输' }}</span>
-    {% elif milestone == 'M2' %}
-      <span>{{ 'M2 · Local kernel' if english else 'M2 · 本地通信内核' }}</span>
-    {% elif milestone == 'M1' %}
-      <span>{{ 'M1 · Protocol research' if english else 'M1 · 协议研究' }}</span>
+    {% if milestone_page %}
+      <span>{{ title|striptags|e }}</span>
     {% elif architecture_spec %}
       <span>{{ 'Architecture and evidence' if english else '架构与验证' }}</span>
     {% elif pagename == 'api' %}
       <span>{{ 'C11 SDK · Public interfaces' if english else 'C11 开发包 · 公开接口' }}</span>
     {% else %}
-      <span>{{ 'Local delivery and single-hop CAN' if english else '本地投递与单跳 CAN' }}</span>
+      <span>{{ 'Embedded communication SDK' if english else '嵌入式通信 SDK' }}</span>
     {% endif %}
     <a href="https://github.com/X-Gen-Lab/xgen-link">{{ 'Source repository' if english else '源码仓库' }}</a>
   </footer>

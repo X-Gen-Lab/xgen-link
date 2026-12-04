@@ -15,6 +15,7 @@
 - [发送可靠事件或 RPC](specification/m4-delivery.md) 查看丢回复时如何重放一个结果，并按持久偏移恢复流。
 - [配置多跳路径和网关](specification/m5-network.md) 查看跳数、逐跳背压、组播和跨域访问规则。
 - [校验可信样本](specification/m6-assurance.md) 查看认证、源龄、重放防护、授权撤销与 Linux 恢复。
+- [运行异构机器人参考部署](specification/m7-deployment.md) 跟踪叶节点、控制器和 Linux 间的实际记录，复验断链切换与配置重试。
 - [查阅 C API](api.md) 按组件查找头文件、返回值、缓冲区的最后使用时刻。
 ```
 

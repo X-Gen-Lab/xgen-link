@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.0
+
+M7 delivers a runnable heterogeneous deployment with a 512 B Compact publisher, a multi-node controller, a 4 KiB configuration server and a Linux host and relay. The application follows a sample through adoption and status reporting, admits a standby route after a primary-link failure, and completes an RPC after losing its first reply. The deployment runner exchanges the actual records with Linux roles or simulated firmware and exports the trace and target measurements. [M7 deployment](docs/specification/en/m7-deployment.md)
+
 ## 2.3.0
 
 M6 adds bounded clock mapping, source-age evidence, D1/D2 security envelopes, directional nonce and replay state, and authorization snapshots. D2 permits opaque unicast forwarding with the authenticated body intact. The optional Linux security port uses OpenSSL 3 and a file-backed durable counter. [M6 contracts and evidence](docs/specification/en/m6-assurance.md)

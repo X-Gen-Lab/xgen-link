@@ -28,6 +28,16 @@ Run `./build/first/examples/xlink_routed_rpc` to follow an RPC from Classic CAN 
 
 On Linux with OpenSSL 3 development headers, enable `-DXLINK_BUILD_SECURITY_LINUX=ON` in a fresh example build and run `xlink_trusted_sample`. It exercises authenticated source time, a protected route and a policy update. [Trusted sample and recovery](docs/specification/en/m6-assurance.md)
 
+## Run the heterogeneous robot deployment
+
+On Linux, use the example build above and Python 3.10 or newer. A 512 B leaf publishes a Compact sample. The controller limits its linear velocity and sends the adopted value through a relay to Linux. A separate configuration RPC returns the applied limit after the first reply is lost.
+
+```sh
+python3 examples/robot/run.py --build build/first --output build/m7-native
+```
+
+The output directory holds the records exchanged by the roles and a trace of the run. The guide shows how to run the same workload on simulated ATtiny85, Cortex-M0 and ATmega644P CPUs and how to use a Linux virtual CAN interface. [Reference deployment and resource measurements](docs/specification/en/m7-deployment.md)
+
 ## Consume the installed SDK
 
 ```sh

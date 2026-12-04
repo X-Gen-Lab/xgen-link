@@ -15,11 +15,8 @@ target_include_directories(
 )
 set(FREERTOS_PORT GCC_POSIX CACHE STRING "FreeRTOS simulation port")
 add_subdirectory("${FREERTOS_KERNEL_PATH}" freertos)
-set(XLINK_BUILD_TRANSPORT OFF)
-add_subdirectory("../../.." xlink EXCLUDE_FROM_ALL)
+include("../../robot/rtos.cmake")
 
 add_executable(xlink_freertos main.c ../owner.c)
-target_link_libraries(
-    xlink_freertos
-    PRIVATE xlink::kernel freertos_kernel freertos_config
-)
+xlink_rtos_owner(xlink_freertos)
+target_link_libraries(xlink_freertos PRIVATE freertos_kernel freertos_config)

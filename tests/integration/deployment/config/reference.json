@@ -1,0 +1,62 @@
+{
+  "mcu": "atmega644p",
+  "toolchain": {
+    "compiler": "avr-gcc (GCC) 7.3.0",
+    "linker": "GNU ld (GNU Binutils) 2.26.20160125",
+    "library_sha256": {
+      "libgcc.a": "ae9fe520d9fc64dd40b8f952b0ad951eb1720ad4dc8c7962be6e5962954ed783",
+      "libc.a": "f4e9bdaa567959659f6974d75aeef8acb7ea17fbfac4bc3f85b8f8640af4f1e8",
+      "crtatmega644p.o": "79d7fcc52f867e6b8f33b8098488f20db8743b0362c0258c40f3c0d82f6f8488"
+    },
+    "simulator": "simavr 1.6"
+  },
+  "optimization": "-Os -DNDEBUG -fno-lto -mcall-prologues",
+  "elf_sha256": "43d9436b0ceada8c71514a8a3e13ce59ca9b07ca7a370e720a79850f0739c61f",
+  "linked_api": [
+    "xlink_canonical_decode",
+    "xlink_canonical_encode",
+    "xlink_canonical_size",
+    "xlink_crc32c_value",
+    "xlink_delivery_close",
+    "xlink_delivery_ingress",
+    "xlink_delivery_init",
+    "xlink_delivery_resolve",
+    "xlink_delivery_step",
+    "xlink_get32",
+    "xlink_messaging_claim"
+  ],
+  "input_sha256": {
+    "request": "c86a0d99badc9120ea19b858f07865b506811344e8d8309fe97c597409f8d7f8",
+    "retry": "c86a0d99badc9120ea19b858f07865b506811344e8d8309fe97c597409f8d7f8"
+  },
+  "reply_sha256": "9ee01ba74faea5767ebb6690aac554adb32c7f63238b885b9d9520963f36974d",
+  "request_bytes": 71,
+  "retry_bytes": 71,
+  "reply_bytes": 74,
+  "sram_capacity": 4096,
+  "flash_capacity": 65536,
+  "text": 17234,
+  "data": 212,
+  "bss": 98,
+  "flash_span": 17446,
+  "static_span": 310,
+  "sram_symbols": {
+    "widths": 6,
+    "config_request": 98,
+    "config_retry": 98,
+    "robot_config_reply": 98,
+    "alignment_and_gaps": 10
+  },
+  "stack_bytes": 657,
+  "stack_top": 4351,
+  "lowest_sp": 3694,
+  "cycles_main_to_exit": 153341,
+  "model_budget": {
+    "communication": 1024,
+    "stack": 1024,
+    "application": 1536,
+    "margin": 512
+  },
+  "remaining_sram": 3129,
+  "after_application_reserve": 1593
+}
