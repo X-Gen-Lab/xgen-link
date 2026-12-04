@@ -72,6 +72,14 @@ cmake --build build/trusted
 sample adopted=1 replay_rejected=1 expired=1 revoked=1 resumed_counter=8
 ```
 
+## 运行机器人参考系统
+
+Linux 参考部署复用上面的示例构建。运行后可以查看叶节点发出的 8 B Compact、控制器限速后的 Canonical 状态，以及穿过中继的配置请求和回复。使用新的输出目录保存这一组记录。[参考拓扑、仿真固件及资源](specification/m7-deployment.md)
+
+```sh
+python3 examples/robot/run.py --build build/first --output build/m7-native
+```
+
 ## 从独立工程使用安装包
 
 ```sh

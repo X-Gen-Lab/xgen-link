@@ -64,6 +64,39 @@ jobs:
           path: |
             **/ctest.xml
             build/host/m1-research.txt
+  robot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the AVR and Cortex-M0 simulators and compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gcc-avr avr-libc simavr libsimavr-dev gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
+          if ! sudo modprobe vcan; then
+            sudo apt-get install --no-install-recommends -y "linux-modules-extra-$(uname -r)"
+            sudo modprobe vcan
+          fi
+      - name: Build the reference roles through the SDK examples entry
+        run: |
+          cmake -S . -B build/robot -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_BUILD_EXAMPLES=ON
+          cmake --build build/robot --parallel 4
+      - name: Connect all three simulated MCUs through the Linux UDP and CAN relay
+        shell: bash
+        run: |
+          sudo unshare --net -- bash -eu -c '
+            ip link set lo up
+            ip link add xlink-robot type vcan
+            ip link set xlink-robot up
+            setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --init-groups "$@"
+            setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --init-groups python3 tests/integration/deployment/evidence.py build/m7-deployment --link xlink-robot
+          ' _ python3 examples/robot/run.py --build build/robot --emulated --vcan xlink-robot --output build/m7-deployment
+      - name: Keep the exchanged bytes, resource ledgers, firmware and maps
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-robot
+          path: build/m7-deployment/
+          if-no-files-found: error
   targets:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -162,13 +195,14 @@ jobs:
           repository: FreeRTOS/FreeRTOS-Kernel
           ref: 0adc196d4bd52a2d91102b525b0aafc1e14a2386
           path: build/kernel
-      - run: cmake -S examples/multi_node/freertos -B build/freertos -G Ninja -DFREERTOS_KERNEL_PATH="$PWD/build/kernel"
+      - run: cmake -S examples/multi_node/freertos -B build/freertos -G Ninja -DFREERTOS_KERNEL_PATH="$PWD/build/kernel" -DXLINK_DEMO_ROBOT=ON
       - run: cmake --build build/freertos --parallel 4
       - name: Run the two-node FreeRTOS deployment
         shell: bash
         run: |
           timeout 15 build/freertos/xlink_freertos | tee build/freertos/owner.log
           grep -Fx 'FreeRTOS two-node owner PASS' build/freertos/owner.log
+          grep -Fx 'FreeRTOS reference controller PASS' build/freertos/owner.log
   zephyr:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -184,13 +218,14 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y device-tree-compiler gperf
       - run: python -m pip install -r build/zephyr-src/scripts/requirements-base.txt
-      - run: ZEPHYR_BASE="$PWD/build/zephyr-src" ZEPHYR_TOOLCHAIN_VARIANT=host cmake -S examples/multi_node/zephyr -B build/zephyr -G Ninja -DBOARD=native_sim/native/64
+      - run: ZEPHYR_BASE="$PWD/build/zephyr-src" ZEPHYR_TOOLCHAIN_VARIANT=host cmake -S examples/multi_node/zephyr -B build/zephyr -G Ninja -DBOARD=native_sim/native/64 -DXLINK_DEMO_ROBOT=ON
       - run: cmake --build build/zephyr --parallel 4
       - name: Run the two-node Zephyr deployment
         shell: bash
         run: |
           timeout 15 build/zephyr/zephyr/zephyr.exe | tee build/zephyr/owner.log
           grep -F 'Zephyr two-node owner PASS' build/zephyr/owner.log
+          grep -F 'Zephyr reference controller PASS' build/zephyr/owner.log
   quality:
     runs-on: ubuntu-24.04
     steps:

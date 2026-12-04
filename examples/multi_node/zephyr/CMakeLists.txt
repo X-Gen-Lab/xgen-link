@@ -6,11 +6,18 @@ set(CMAKE_INSTALL_LIBDIR
     CACHE STRING
     "Library layout for the firmware subbuild"
 )
-set(XLINK_BUILD_TRANSPORT OFF)
-add_subdirectory("../../.." xlink EXCLUDE_FROM_ALL)
-target_link_libraries(
-    xlink_kernel
-    PRIVATE "$<BUILD_INTERFACE:zephyr_interface>"
+include("../../robot/rtos.cmake")
+foreach(
+    component
+    IN
+    ITEMS kernel codec transport endpoint time
 )
+    if(TARGET xlink_${component})
+        target_link_libraries(
+            xlink_${component}
+            PRIVATE "$<BUILD_INTERFACE:zephyr_interface>"
+        )
+    endif()
+endforeach()
 target_sources(app PRIVATE main.c ../owner.c)
-target_link_libraries(app PRIVATE xlink::kernel)
+xlink_rtos_owner(app)

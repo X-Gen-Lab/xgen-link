@@ -55,7 +55,7 @@
 
 ## 当前源码、依赖与安装组件
 
-SDK 2.3 提供可移植组件、Linux SocketCAN 和可选 Linux 安全端口。M2–M5 覆盖本地样本、CAN 单跳、可靠交付与 Stream、静态路由、组播和受权跨域 RPC。M6 交付时间区间、D1/D2 保护、授权快照和采用复核。下表列出安装包组件。[组件选择](../../cmake/XLinkConfig.cmake.in)
+SDK 2.4 提供可移植组件、Linux SocketCAN 和可选 Linux 安全端口。M2–M5 覆盖本地样本、CAN 单跳、可靠交付与 Stream、静态路由、组播和受权跨域 RPC。M6 交付时间区间、D1/D2 保护、授权快照和采用复核。下表列出安装包组件。[组件选择](../../cmake/XLinkConfig.cmake.in)
 
 | 执行的操作 | 状态与职责 | 源码入口 |
 | --- | --- | --- |
@@ -84,4 +84,4 @@ SDK 2.3 提供可移植组件、Linux SocketCAN 和可选 Linux 安全端口。M
 
 在同芯片的两个节点间发送样本时，应用只需包含 `<xlink/runtime/kernel.h>` 并链接 `xlink::kernel`。离线工具读取一份 CAN 上重组的 Canonical 记录时，只需链接 `xlink::codec`。只有实际接入远端节点的运行时才查找 Flow、判定代次和安排下一次回调。[本地示例](../../examples/multi_node/main.c) · [纯编解码合同](../../tests/contract/test_codec.c) · [端点集成验收](../../tests/integration/test_transport_endpoint.py)
 
-`messaging` 链接 Codec，`messaging_can` 链接 Messaging 和原始 Transport。`network` 依赖 Codec，`network_can` 组合 Network 与原始 Transport，`gateway` 依赖 Messaging。M6 的 `management` 依赖 Time，`security` 依赖 Codec，`assurance` 组合 Security 和 Management。M7 验收异构部署，M8 用实板核对硬件最后访问、控制时限以及嵌套中断下的余量。[M5 路由](m5-network.md) · [M6 可信接纳](m6-assurance.md) · [里程碑与验收](README.md)
+`messaging` 链接 Codec，`messaging_can` 链接 Messaging 和原始 Transport。`network` 依赖 Codec，`network_can` 组合 Network 与原始 Transport，`gateway` 依赖 Messaging。M6 的 `management` 依赖 Time，`security` 依赖 Codec，`assurance` 组合 Security 和 Management。M7 的参考应用在 `examples/robot/` 装配这些组件，示范固定叶节点、控制执行者、配置服务和 Linux 中继分别持有哪些状态，以及角色间传递的字节。M8 用实板核对硬件最后访问、控制时限以及嵌套中断下的余量。[M7 角色与路径](m7-deployment.md) · [里程碑与验收](README.md)

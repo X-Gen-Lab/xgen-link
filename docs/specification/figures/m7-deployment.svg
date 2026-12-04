@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="398" viewBox="0 0 600 398" role="img" aria-labelledby="title desc">
+  <title id="title">XLink reference deployment</title>
+  <desc id="desc">The leaf publishes a Compact sample to the controller. The controller sends its own Canonical status through the Linux relay to the host. The host also uses the relay to call the ATmega644P configuration endpoint and receive its cached reply.</desc>
+  <defs>
+    <marker id="sample" orient="auto" markerWidth="7" markerHeight="7" refX="6" refY="3.5" viewBox="0 0 7 7">
+      <path d="M0 0 7 3.5 0 7z" fill="#12695e"/>
+    </marker>
+    <marker id="rpc" orient="auto-start-reverse" markerWidth="7" markerHeight="7" refX="6" refY="3.5" viewBox="0 0 7 7">
+      <path d="M0 0 7 3.5 0 7z" fill="#8e4c29"/>
+    </marker>
+  </defs>
+  <rect width="600" height="398" rx="12" fill="#f5f8f4"/>
+  <g stroke-width="1.5">
+    <rect x="14" y="17" width="183" height="83" rx="9" fill="#e5f1ed" stroke="#86b1a7"/>
+    <rect x="397" y="17" width="189" height="83" rx="9" fill="#e5f1ed" stroke="#86b1a7"/>
+    <rect x="14" y="172" width="183" height="83" rx="9" fill="#eaf0f5" stroke="#9bafbd"/>
+    <rect x="397" y="172" width="189" height="83" rx="9" fill="#eaf0f5" stroke="#9bafbd"/>
+    <rect x="397" y="308" width="189" height="76" rx="9" fill="#faf0e6" stroke="#c59a77"/>
+  </g>
+  <g text-anchor="middle" font-family="system-ui,sans-serif" fill="#203d3b">
+    <g font-size="23" font-weight="650">
+      <text x="105" y="54">ATtiny85</text>
+      <text x="492" y="54">Cortex-M0</text>
+      <text x="105" y="208">Linux host</text>
+      <text x="492" y="207">Linux relay</text>
+      <text x="492" y="339">ATmega644P</text>
+    </g>
+    <g font-family="ui-monospace,monospace" font-size="18">
+      <text x="105" y="81">0x0101</text>
+      <text x="492" y="81">0x0102</text>
+      <text x="105" y="235">0x0201</text>
+      <text x="492" y="235">hop 2 → 1</text>
+      <text x="492" y="366">0x0103</text>
+    </g>
+  </g>
+  <g stroke="#12695e" stroke-width="2.7" fill="none" marker-end="url(#sample)">
+    <path d="M203 59H386"/>
+    <path d="M492 104V162"/>
+    <path d="M391 194H207"/>
+  </g>
+  <g stroke="#8e4c29" stroke-width="2.7" fill="none" marker-start="url(#rpc)" marker-end="url(#rpc)">
+    <path d="M208 237H386"/>
+    <path d="M492 264V299"/>
+  </g>
+  <g font-family="system-ui,sans-serif" font-size="17" font-weight="570">
+    <g fill="#12695e">
+      <text x="296" y="48" text-anchor="middle">Compact · 8 B</text>
+      <text x="482" y="137" text-anchor="end">Canonical · 51 B</text>
+      <text x="296" y="184" text-anchor="middle">SAMPLE</text>
+    </g>
+    <g fill="#84421f">
+      <text x="296" y="228" text-anchor="middle">RPC</text>
+      <text x="479" y="287" text-anchor="end">REQUEST / RESPONSE</text>
+    </g>
+  </g>
+</svg>

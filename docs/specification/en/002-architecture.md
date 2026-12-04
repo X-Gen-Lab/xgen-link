@@ -55,7 +55,7 @@ A deployment manifest lists nodes, endpoints, interfaces, links and flows. Each 
 
 ## Source modules, dependencies and installed components
 
-SDK 2.3 provides portable components, Linux SocketCAN and an optional Linux security port. M2–M5 cover local samples, bounded CAN, reliable delivery and streams, static routing, multicast and authorized cross-domain RPC. M6 supplies clock intervals, D1/D2 protection, policy snapshots and adoption checks. The package exposes the following components. [Package selection](../../../cmake/XLinkConfig.cmake.in)
+SDK 2.4 provides portable components, Linux SocketCAN and an optional Linux security port. M2–M5 cover local samples, bounded CAN, reliable delivery and streams, static routing, multicast and authorized cross-domain RPC. M6 supplies clock intervals, D1/D2 protection, policy snapshots and adoption checks. The package exposes the following components. [Package selection](../../../cmake/XLinkConfig.cmake.in)
 
 | Operation | Responsibility and state owner | Source |
 | --- | --- | --- |
@@ -84,4 +84,4 @@ Section 48 of the original design groups source by responsibility. Section 49 de
 
 A same-chip producer can include `<xlink/runtime/kernel.h>` and link `xlink::kernel`. An offline tool reading a reassembled Canonical CAN record can link just `xlink::codec`. A runtime admitting traffic for a remote node also looks up the flow, checks generations and schedules the eventual callback. [Local example](../../../examples/multi_node/main.c) · [Standalone codec contracts](../../../tests/contract/test_codec.c) · [Endpoint integration](../../../tests/integration/test_transport_endpoint.py)
 
-`messaging` links the codec. `messaging_can` links messaging and raw transport. `network` depends on Codec. `network_can` combines Network and raw Transport, and `gateway` depends on Messaging. M6 `management` depends on Time, `security` depends on Codec, and `assurance` combines Security and Management. M7 qualifies heterogeneous deployments. M8 qualifies hardware last access, control deadlines and nested interrupt margins on a product board. [M5 routing](m5-network.md) · [M6 admission](m6-assurance.md) · [Milestones and acceptance](README.md)
+`messaging` links the codec. `messaging_can` links messaging and raw transport. `network` depends on Codec. `network_can` combines Network and raw Transport, and `gateway` depends on Messaging. M6 `management` depends on Time, `security` depends on Codec, and `assurance` combines Security and Management. The M7 reference application in `examples/robot/` composes these components. It identifies state owned by the fixed leaf, controller, configuration service and Linux relay and records the bytes exchanged between them. M8 qualifies hardware last access, control deadlines and nested interrupt margins on a product board. [M7 roles and paths](m7-deployment.md) · [Milestones and acceptance](README.md)

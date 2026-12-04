@@ -11,7 +11,7 @@ M0 fixes observable communication behavior across on-chip, intra-board, inter-bo
 | Control MCU with 16 KiB or more, several local nodes | Local delivery, independent generations and quotas, time contract, bounded channels | A saturated background flow leaves capacity for control and feedback. Removing a node leaves sibling delivery active |
 | Linux host and two-interface relay | Static routing, Canonical, multiple executors, optional IPC, management and a trusted gateway | Loss of the primary path triggers alternate-path admission. The endpoint observes delivery results. Gateway authorization and security termination are traceable |
 
-These capacities are design environments. Board resources, IRQ nesting, bus load, clock uncertainty and the product's allocation determine deployability. Processor word size does not select the capability set.
+These capacities are design environments. Board resources, IRQ nesting, bus load, clock uncertainty and the product's allocation determine deployability. Processor word size does not select the capability set. M7 supplies the firmware for three MCU targets, the Linux relay and two reproducible application paths. [M7 implementation and resources](m7-deployment.md)
 
 ## Traceable requirements
 

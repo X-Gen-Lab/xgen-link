@@ -78,3 +78,7 @@ if(
         PRIVATE xlink::assurance xlink::network xlink::security_linux
     )
 endif()
+
+if(TARGET xlink::codec)
+    add_subdirectory(robot)
+endif()

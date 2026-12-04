@@ -26,7 +26,7 @@
 | 在采用前校验样本授权和时效 | `assurance` | 组合安全接纳、时钟证据及当前策略的复核。 |
 | 运行实际 Linux 密码与计数存储 | `security_linux` | 可选 OpenSSL 3 提供者和 Linux 文件计数器。 |
 
-CMake 目标以 `xlink::` 为前缀。使用 `find_package(XLink 2.3 CONFIG REQUIRED COMPONENTS …)` 选择组件。在干净构建目录关闭 Messaging 可裁剪事务和网关，关闭 Network 可裁剪路由和组播。按部署启用时间、保护和管理。Linux 安全端口默认关闭。[安装包示例](quickstart.md) · [按模块查找公开类型与函数](api.md)
+CMake 目标以 `xlink::` 为前缀。使用 `find_package(XLink 2.4 CONFIG REQUIRED COMPONENTS …)` 选择组件。在干净构建目录关闭 Messaging 可裁剪事务和网关，关闭 Network 可裁剪路由和组播。按部署启用时间、保护和管理。Linux 安全端口默认关闭。[安装包示例](quickstart.md) · [按模块查找公开类型与函数](api.md)
 
 只需要 CAN 收发时，可在新的构建目录显式启用 transport 并关闭 codec。该安装也提供本地 kernel。选择 `COMPONENTS transport` 的消费者只导入原始传输。需要让帧进入本地 Flow 时，用默认配置构建 SDK，再选择 `endpoint`。
 
@@ -44,4 +44,4 @@ cmake --install build/raw --prefix "$PWD/build/raw-sdk"
 
 ## 当前交付范围
 
-M2 交付本地样本，M3 交付有界 CAN 单跳，M4 交付可靠事件、RPC 与停等流。M5 交付静态多跳、分发树组播和受权跨域 RPC。M6 交付可信时间、D1/D2 安全关联、授权快照和接收采用复核。M8 在台架验证控制时限、硬件完成和中断栈。[部署路由和代理](specification/m5-network.md) · [可信样本与配置](specification/m6-assurance.md) · [架构与验收](next.md)
+M2 交付本地样本，M3 交付有界 CAN 单跳，M4 交付可靠事件、RPC 与停等流。M5 交付静态多跳、分发树组播和受权跨域 RPC。M6 交付可信时间、D1/D2 安全关联、授权快照和接收采用复核。M7 用三种 MCU 固件和一个 Linux 中继验收控制状态上报、备用路径准入及丢回复后的远端配置。M8 在台架验证控制时限、硬件完成和中断栈。[运行异构部署](specification/m7-deployment.md) · [架构与验收](next.md)

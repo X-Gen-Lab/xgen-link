@@ -1,7 +1,7 @@
 # XGen Link developer handbook.
 msgid ""
 msgstr ""
-"Project-Id-Version: XGen Link 2.3.0\n"
+"Project-Id-Version: XGen Link 2.4.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-04 00:06+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -76,3 +76,8 @@ msgstr ""
 
 msgid "手册目录"
 msgstr "Contents"
+
+msgid "[运行异构机器人参考部署](specification/m7-deployment.md) 跟踪叶节点、控制器和 Linux 间的实际记录，复验断链切换与配置重试。"
+msgstr ""
+"[Run the heterogeneous robot deployment](specification/m7-deployment.md) to follow records from "
+"leaf to controller to Linux and check failover and configuration retry."
