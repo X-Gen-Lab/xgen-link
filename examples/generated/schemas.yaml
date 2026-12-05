@@ -1,0 +1,18 @@
+format: 1
+schemas:
+  - name: velocity
+    id: 1
+    version: 1
+    fields:
+      - {name: linear, type: i16, unit: mm/s}
+      - {name: angular, type: i16, unit: mrad/s}
+  - name: setting
+    id: 2
+    version: 1
+    fields:
+      - {name: limit, type: u16}
+  - name: chunk
+    id: 3
+    version: 1
+    fields:
+      - {name: bytes, type: u8, count: 16}

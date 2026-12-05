@@ -11,12 +11,12 @@
 #include "can_raw.h"
 #endif
 
-#include "../reliable_rpc/can_link.h"
+#include "can_link.h"
 
 #include <stdio.h>
 #include <string.h>
+#include <xlink/bindings/can/network.h>
 #include <xlink/messaging/delivery.h>
-#include <xlink/network/can.h>
 
 #define CHECK(expr)                                                            \
     do {                                                                       \

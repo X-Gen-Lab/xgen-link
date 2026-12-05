@@ -60,13 +60,13 @@ Trusted static deployments check peer addresses, endpoints, generations, directi
 ## Assemble the same endpoints
 
 ```cmake
-find_package(XLink 2.1 CONFIG REQUIRED COMPONENTS messaging)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS messaging)
 target_link_libraries(device PRIVATE xlink::messaging)
 ```
 
 For bidirectional communication within one chip, give two `xlink_messaging_local_t` mailboxes separate copy buffers. Submit with `xlink_messaging_local_send` and deliver later with `xlink_messaging_local_step` in the main loop. Each node owns its own allocator. EVENT, RPC, ACK, RESPONSE and stream records from one node share that node's allocator. One owner serializes calls. Copy data needed beyond callback return. [Mailbox and identity](../../../include/xlink/messaging/port.h)
 
-For CAN, request `messaging_can`. Configure the admitted CAN lane, record limit, traffic class, residence and capacity independently for each direction. The send adapter encodes Canonical into dedicated scratch storage, then submits a COPY record to TX. Scratch holds one record and is separate from storage still in flight. The receive adapter verifies interface, lane and transport generation, then decodes the borrowed record using the current owner time. The destination checks the static identities and endpoint contract before admission. On `XLINK_BUSY` the original deadline and work identity still apply. Once a lower layer accepts a copy, the product waits for the driver's last access before reusing that storage. [CAN adapter](../../../include/xlink/messaging/can.h) · [Last access contract](015-lifecycle.md)
+For CAN, request `messaging_can`. Configure the admitted CAN lane, record limit, traffic class, residence and capacity independently for each direction. The send adapter encodes Canonical into dedicated scratch storage, then submits a COPY record to TX. Scratch holds one record and is separate from storage still in flight. The receive adapter verifies interface, lane and transport generation, then decodes the borrowed record using the current owner time. The destination checks the static identities and endpoint contract before admission. On `XLINK_BUSY` the original deadline and work identity still apply. Once a lower layer accepts a copy, the product waits for the driver's last access before reusing that storage. [CAN adapter](../../../include/xlink/bindings/can/messaging.h) · [Last access contract](015-lifecycle.md)
 
 `xlink_delivery_submit` admits a local copy. `xlink_delivery_step` tries sends, application admission and terminal notifications up to its budget. `xlink_delivery_ingress` receives validated records. The owner can query `xlink_delivery_next` or `xlink_stream_next` before sleeping, and wakes separately on lower-layer receive or driver completion. Once an RPC handler accepts work, the application later calls `xlink_delivery_resolve` with the history token. The history token’s local generation and ID together fence delayed application completions. The product verifies a new peer generation before `xlink_delivery_rebind_peer` and settles any running RPC for that peer first. The originating application calls `xlink_delivery_cancel` to end local waiting. Stop ingress and settle running RPCs before `xlink_delivery_close`. [Event and RPC API](../../../docs/zh/api.md#api-messaging)
 
@@ -88,7 +88,7 @@ cmake --build build/m4
 ctest --test-dir build/m4 -R '(delivery|stream|messaging)' --output-on-failure
 ```
 
-All three RPC runs print `rpc calls=1 completions=1 result=42 recovered_reply=1`. The local deployment uses two bounded mailboxes. Each CAN direction uses the production endpoint adapter, TX segmentation and RX reassembly, with the first complete response dropped at the receive entry after reassembly. On either Classic or FD, the retried original request finds the history entry and the handler runs only once. The common application entry point lets you compare the terminal semantics of local and remote operations. The CAN FD stream test drops the first FIN_ACK after completing a four-byte stream. It prints `stream bytes=4 writes=2 commits=1 recovered_finish=1`. [Example](../../../examples/reliable_rpc/main.c) · [CAN fixture](../../../examples/reliable_rpc/can_link.c) · [Event and transaction contracts](../../../tests/contract/test_delivery.c) · [Stream contracts](../../../tests/contract/test_stream.c)
+All three RPC runs print `rpc calls=1 completions=1 result=42 recovered_reply=1`. The local deployment uses two bounded mailboxes. Each CAN direction uses the production endpoint adapter, TX segmentation and RX reassembly, with the first complete response dropped at the receive entry after reassembly. On either Classic or FD, the retried original request finds the history entry and the handler runs only once. The common application entry point lets you compare the terminal semantics of local and remote operations. The CAN FD stream test drops the first FIN_ACK after completing a four-byte stream. It prints `stream bytes=4 writes=2 commits=1 recovered_finish=1`. [Example](../../../examples/rpc/main.c) · [CAN fixture](../../../tools/support/can/can_link.c) · [Event and transaction contracts](../../../tests/contract/test_delivery.c) · [Stream contracts](../../../tests/contract/test_stream.c)
 
 On Linux with an active CAN FD-capable virtual interface named `xlink-ci`, run `xlink_messaging_can_demo classic xlink-ci`, then use modes `fd` and `event` with the same interface. Two CAN_RAW endpoints replayed the dropped RPC reply over Classic and FD, and the FD EVENT reached one handler and one completion after its first ACK was dropped.
 
@@ -105,10 +105,10 @@ The RPC image runs both endpoint owners, two local copy mailboxes, one pending s
 | ATtiny85 · RPC | Overflow by 6,434 B | — | — | — |
 | ATtiny85 · Stream | Overflow by 3,590 B | — | — | — |
 
-The table counts both endpoints and the local test transport in one linked image. The remaining RAM is after statics and the observed execution stack. MSP430 also executes both images. They use instruction-level simulation and exercise the tested workloads. IRQ and DMA ownership, physical latency and persistence after power loss require the M8 bench. [ATmega328P](../../../tests/integration/messaging/atmega328p.json) · [Cortex-M0](../../../tests/integration/messaging/cortex-m0.json) · [ATtiny85](../../../tests/integration/messaging/attiny85.json)
+The table counts both endpoints and the local test transport in one linked image. The remaining RAM is after statics and the observed execution stack. MSP430 also executes both images. They use instruction-level simulation and exercise the tested workloads. IRQ and DMA ownership, physical latency and persistence after power loss require the M8 bench. [ATmega328P](../../../tests/resources/messaging/atmega328p.json) · [Cortex-M0](../../../tests/resources/messaging/cortex-m0.json) · [ATtiny85](../../../tests/resources/messaging/attiny85.json)
 
 ```sh
-python3 tests/integration/messaging/measure.py all --output build/m4-messaging
+python3 tests/resources/messaging/measure.py all --output build/m4-messaging
 ```
 
-[Measurement and output format](../../../tests/integration/messaging/measure.py) · [RPC target fixture](../../../tests/integration/messaging/reliable.c) · [Stream target fixture](../../../tests/integration/messaging/stream.c)
+[Measurement and output format](../../../tests/resources/messaging/measure.py) · [RPC target fixture](../../../tests/resources/messaging/reliable.c) · [Stream target fixture](../../../tests/resources/messaging/stream.c)

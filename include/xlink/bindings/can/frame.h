@@ -35,6 +35,8 @@ typedef enum {
 #define XLINK_TRANSPORT_FD_MTU 64U
 /** \brief Number of bytes preceding segment data. */
 #define XLINK_TRANSPORT_SEGMENT_HEADER 4U
+/** \brief Largest extended CAN identifier, without driver flags. */
+#define XLINK_CAN_EXTENDED_ID_MAX UINT32_C(0x1fffffff)
 
 /** \brief Boundary bits in the first segment header octet. */
 typedef enum {

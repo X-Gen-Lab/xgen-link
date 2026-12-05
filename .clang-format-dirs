@@ -4,8 +4,8 @@ src
 tests
 examples
 ports
-bindings
-research
+languages
+tools
 
 !build
 !build-*

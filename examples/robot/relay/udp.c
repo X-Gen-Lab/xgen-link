@@ -17,6 +17,7 @@
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
+#include <xlink/ports/linux/record_io.h>
 
 uint64_t ref_now(void) {
     struct timespec value;
@@ -75,20 +76,14 @@ bool ref_udp_open(ref_pair_t* pair) {
     for (unsigned i = 0; i < 2; ++i) {
         /* The kernel filters receive datagrams to this exact peer. */
         if (connect(opened.fd[i], (const struct sockaddr*)&peers[1U - i],
-                    sizeof(peers[i])) != 0) {
+                    sizeof(peers[i])) != 0 ||
+            xlink_linux_udp_prepare(opened.fd[i]) != XLINK_OK) {
             (void)ref_pair_close(&opened);
             return false;
         }
     }
     *pair = opened;
     return true;
-}
-
-static xlink_status_t socket_error(void) {
-    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR ||
-                   errno == ENOBUFS
-               ? XLINK_BUSY
-               : XLINK_IO;
 }
 
 xlink_status_t ref_udp_write(int fd, const uint8_t* bytes, uint16_t size) {
@@ -98,23 +93,19 @@ xlink_status_t ref_udp_write(int fd, const uint8_t* bytes, uint16_t size) {
     if (size > ROBOT_RECORD_CAPACITY) {
         return XLINK_NO_SPACE;
     }
-    ssize_t sent = send(fd, bytes, size, MSG_DONTWAIT);
-    return sent < 0 ? socket_error() : sent == size ? XLINK_OK : XLINK_IO;
+    return xlink_linux_udp_write(&fd, bytes, size);
 }
 
 xlink_status_t ref_udp_read(int fd, ref_record_t* output) {
     uint8_t bytes[ROBOT_RECORD_CAPACITY];
-    /* Linux MSG_TRUNC returns the whole datagram length even when the data
-     * area is too small. A truncated prefix is never admitted as a record. */
-    ssize_t size = recv(fd, bytes, sizeof(bytes), MSG_TRUNC | MSG_DONTWAIT);
-    if (size < 0) {
-        return socket_error();
+    uint16_t size;
+    xlink_status_t status =
+        xlink_linux_udp_read(&fd, bytes, sizeof(bytes), &size);
+    if (status != XLINK_OK) {
+        return status;
     }
-    if (size > (ssize_t)sizeof(bytes) || size == 0) {
-        return size ? XLINK_NO_SPACE : XLINK_CORRUPT;
-    }
-    memcpy(output->bytes, bytes, (size_t)size);
-    output->size = (uint16_t)size;
+    memcpy(output->bytes, bytes, size);
+    output->size = size;
     return XLINK_OK;
 }
 

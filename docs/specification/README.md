@@ -1,10 +1,6 @@
-# XLink Next · M0 架构基线
+# 协议规范与可执行合同
 
-默认 C11 SDK 可在同芯片的两个节点间投递样本，也可经 Classic CAN 或 CAN FD 发送一条单跳记录。本地内核、编解码器、传输库可独立使用。需要把远端记录交给本地 Flow 时，应用链接端点组件。Linux 的 SocketCAN 端口只依赖传输库。[源码模块和依赖](002-architecture.md) · [本地示例与资源](m2-kernel.md) · [CAN 单跳与实时预算](m3-transport.md) · [English](en/README.md)
-
-M0 的 15 章规范与 16 项 ADR 定义系统合同。M1 比较编码、资源和调度参数。M2 与 M3 使用选定的 Canonical A、Compact 和本地表示。M4 增加可靠事件、RPC 和有界 Stream。M5 增加静态单播、组播和受权 RPC 网关。M6 增加可信时间、安全关联和配置快照。M7 将叶节点、控制器、配置 MCU 和 Linux 中继接成可复验的参考系统。[M7 参考部署](m7-deployment.md) · [M1 实验](m1-results.md) · [M4 可靠投递](m4-delivery.md) · [M5 路由](m5-network.md) · [M6 可信接纳](m6-assurance.md) · [架构决策](../adr/README.md)
-
-Wire v1 的帧、API、历史工具和部署数据保存在固定的 Git 版本。复现原始比较使用 PR #8，复现目录切换前的双栈交付使用 M3 合并提交。[PR #8 比较基线](https://github.com/X-Gen-Lab/xgen-link/tree/4e8576f467bdc73e6e266ad009e8689cc4cbcac7) · [M3 历史快照](https://github.com/X-Gen-Lab/xgen-link/tree/60d20e55f128695ca25a5b47bcb42e168e936283)
+系统需求、对象、身份、字节表示和状态转移在此定义。部署者以同一份契约复算资源、期限和故障结果。[系统架构](../architecture/README.md) · [架构决策](../adr/README.md) · [English](en/README.md)
 
 ## 从业务走到可判定的结果
 
@@ -37,33 +33,18 @@ Wire v1 的帧、API、历史工具和部署数据保存在固定的 Git 版本�
 在仓库根目录运行以下命令，需要 Python 3.10 或以上版本。它读取固化的输入与独立预期，任何不符都会以非零状态结束。
 
 ```sh
-python3 docs/specification/vectors/check.py
+python3 tests/vectors/check.py
 ```
 
-这个[校验入口](vectors/check.py)会运行下列三个独立校验器。单独下载时，将四个脚本和三份 JSON 放入同一目录。
+这个[校验入口](../../tests/vectors/check.py)会运行下列三个独立校验器。单独下载时，将四个脚本和三份 JSON 放入同一目录。
 
 | 语料 | 独立比较的结果 |
 | --- | --- |
-| [编码向量](vectors/encoding.json) · [校验器](vectors/check_encoding.py) | Canonical 与 Compact 解码、Local 语义等价、RPC 反向关联、不可变 PDU 与逐跳信封、损坏及不支持的输入 |
-| [预算向量](vectors/budgets.json) · [校验器](vectors/check_budgets.py) | 带宽利用率、不可抢占阻塞、干扰与响应时间、T0–T4 适用条件、源年龄、窄时钟回绕、目标 ABI 对齐、SRAM 分账和历史槽容量 |
-| [行为轨迹](vectors/contracts.json) · [校验器](vectors/check_contracts.py) | 先后输入导致的状态、归还次数、反馈阶段、历史/信用、重启隔离及路径拒绝 |
+| [编码向量](../../tests/vectors/encoding.json) · [校验器](../../tests/vectors/check_encoding.py) | Canonical 与 Compact 解码、Local 语义等价、RPC 反向关联、不可变 PDU 与逐跳信封、损坏及不支持的输入 |
+| [预算向量](../../tests/vectors/budgets.json) · [校验器](../../tests/vectors/check_budgets.py) | 带宽利用率、不可抢占阻塞、干扰与响应时间、T0–T4 适用条件、源年龄、窄时钟回绕、目标 ABI 对齐、SRAM 分账和历史槽容量 |
+| [行为轨迹](../../tests/vectors/contracts.json) · [校验器](../../tests/vectors/check_contracts.py) | 先后输入导致的状态、归还次数、反馈阶段、历史/信用、重启隔离及路径拒绝 |
 
 在指定参考负载下，4 B 的速度样本占一帧 Compact CAN。100 Hz、1 Mbit/s、每帧预算 160 bit 对应 1.6% 总线占用。端到端采用预算为 2,380 µs，对 5,000 µs 截止余 2,620 µs。这个结论要求已列出的负载、邮箱、驱动和任务上界成立；单帧表示本身没有源时标或端到端认证。512 B 叶节点的 112 B 通信区和 128 B 栈是目标分配；旧实现已经观测到 174 B 栈。两项结果都保留了失效条件和反例。
 
-## M1 实验清单
 
-每项实验记录相同工作负载、候选参数、被拒绝的组合、原始结果与可复现命令。候选更省字节时仍须满足同一业务、信任和时效合同。实验失败则修订相应候选与向量并重跑，未解决的问题保留到对应实现或板级阶段。
-
-| 待选择的参数 | 对照输入与观测量 | 作出决定的条件 |
-| --- | --- | --- |
-| Canonical 基头与扩展 | 空载荷、4/8 B 采样、RPC 双向和大块，分别核算端到端及逐跳开销 | 独立实现逐字节互通，所需身份和边界可恢复，给出每种负载的总字节与帧数 |
-| Compact CAN ID | 同流、不同流、错误优先级和冲突发送者 | 证明一条受信链路内映射唯一，报告可用 ID、帧数、仲裁顺序与不支持的保障 |
-| SAMPLE 序号宽度 | 比较 16 与 32 位，覆盖回绕、半区、滞留和重绑 | 选定速率和最大驻留下有严格半区证明，旧代隔离可执行 |
-| TX/RX 多通道分段 | 一路受阻、两路交错、丢末段、上层背压 | 核对原始 PDU、每跳期限、队列峰值、每帧可调度边界、RX 槽释放 |
-| 目标内存布局 | AVR 与 Cortex-M0，对照静态直达和有界池及同片多节点 | 同工具链、应用和链接选项下测 Flash、静态 RAM 和观测栈，按目标 ABI 核对对齐及余量 |
-| 可靠事务窗口 | 停等与有限滑窗，丢请求/回复、满历史、对端重启 | 核对重复副作用数、吞吐、反馈时延、历史字节和取消完成次数 |
-| COPY、BORROW、TRANSFER | 同载荷与外设，先取消后归还及先归还后结算 | 最后访问与归还各可观测，报告复制字节数、延迟和额外可变状态 |
-| 安全表示与计数恢复 | 同业务的明文受信、逐跳保护与端到端保护，重启及计数租约 | 高安全 Flow 始终满足原合同，报告载荷余量、密码状态、持久写频率与恢复行为 |
-| 时间映射 | 已知/未知驻留、时钟误差增长、失锁、非对称链路 | 上界能排除超龄采用。缺失证据时给出拒绝；物理时钟和总线误差在 M8 实测 |
-
-M0 提供规范和固定语料。M1 提供候选对比、独立编解码及资源数据。M2 交付无堆本地内核，M3 交付单跳传输及预算，M4 交付可靠传输。M5 交付静态路由、组播与受权代理。M6 交付可信时间、安全、管理快照和 Linux 恢复。M7 运行两条端到端业务，记录仿真固件交接的实际字节和 Linux 中继的链路切换。M8 在产品台架检查物理时延、最坏实时上界、DMA 排空及断电持久性。产品台架仍待提供。[M7 验收入口](m7-deployment.md)
+验证与里程碑数据按用途查阅。[验证与产品验收](../qualification/README.md)

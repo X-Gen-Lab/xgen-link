@@ -60,13 +60,13 @@ M3 CAN 帧发送完成以驱动的逐跳合同为准。M4 等待的是目的端�
 ## 装配同一套端点
 
 ```cmake
-find_package(XLink 2.1 CONFIG REQUIRED COMPONENTS messaging)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS messaging)
 target_link_libraries(device PRIVATE xlink::messaging)
 ```
 
 同芯片有两个方向的通信时，给两个 `xlink_messaging_local_t` 邮箱各自提供复制区，用 `xlink_messaging_local_send` 提交，并在主循环稍后用 `xlink_messaging_local_step` 投递。两个节点分别持有自己的消息号分配器，一个节点的 EVENT、RPC、ACK、RESPONSE 和 Stream 共用该节点的分配器。所有调用都在同一个所有者内串行化。应用在回调返回前复制需要继续使用的数据。[本地邮箱与身份](../../include/xlink/messaging/port.h)
 
-CAN 版本请求 `messaging_can` 组件。部署为前向和反馈路径分别配置允许的 CAN 通道、记录长度、流量类别、最大驻留时间及容量。发送适配器把 Canonical 编入独立暂存区，再将记录以 COPY 入 TX。暂存区只需存一份记录，并与在途缓冲分离。接收适配器从 RX 拿到借用记录后核对接口、通道和传输代次，读取当前时刻再解码。目的端根据静态身份和端点合同接纳消息。端点或邮箱返回 `XLINK_BUSY` 时，原截止与工作身份仍有效。若底层已经接纳，产品负责等最后一次驱动访问再复用其缓冲。[CAN 适配器](../../include/xlink/messaging/can.h) · [最后访问合同](015-lifecycle.md)
+CAN 版本请求 `messaging_can` 组件。部署为前向和反馈路径分别配置允许的 CAN 通道、记录长度、流量类别、最大驻留时间及容量。发送适配器把 Canonical 编入独立暂存区，再将记录以 COPY 入 TX。暂存区只需存一份记录，并与在途缓冲分离。接收适配器从 RX 拿到借用记录后核对接口、通道和传输代次，读取当前时刻再解码。目的端根据静态身份和端点合同接纳消息。端点或邮箱返回 `XLINK_BUSY` 时，原截止与工作身份仍有效。若底层已经接纳，产品负责等最后一次驱动访问再复用其缓冲。[CAN 适配器](../../include/xlink/bindings/can/messaging.h) · [最后访问合同](015-lifecycle.md)
 
 `xlink_delivery_submit` 接纳本地副本。`xlink_delivery_step` 按预算尝试发送、接纳业务或结算终态，`xlink_delivery_ingress` 接入已验证的记录。休眠前用 `xlink_delivery_next` 或 `xlink_stream_next` 查询最近唤醒点，底层收包或驱动完成也可唤醒所有者。RPC 处理器按合同接纳后，应用在后续执行步骤用对应历史令牌调用 `xlink_delivery_resolve`。历史令牌的本地 `generation` 和 `id` 一起防止迟到的应用结果结算到另一代。换代由产品验证并调用 `xlink_delivery_rebind_peer`，该对端尚有运行中的 RPC 时须先结算。发起方使用 `xlink_delivery_cancel` 主动结束等待，停止入口并完成运行中 RPC 后可 `xlink_delivery_close`。[事件与 RPC API](../../docs/zh/api.md#api-messaging)
 
@@ -88,7 +88,7 @@ cmake --build build/m4
 ctest --test-dir build/m4 -R '(delivery|stream|messaging)' --output-on-failure
 ```
 
-三次 RPC 运行均打印 `rpc calls=1 completions=1 result=42 recovered_reply=1`。本地版通过两个有界邮箱通信。CAN 版每个方向运行生产端点适配器、实际 TX 分段和 RX 重组，在收件入口丢弃重组后的第一份完整回复。Classic 与 FD 均将重试的原请求交给接收历史，业务处理器只执行一次。借助相同的应用入口可以比较本地和远端的结算语义。CAN FD 流夹具传输 4 B 并丢掉第一份 FIN_ACK，输出 `stream bytes=4 writes=2 commits=1 recovered_finish=1`。[示例入口](../../examples/reliable_rpc/main.c) · [CAN 夹具](../../examples/reliable_rpc/can_link.c) · [独立事件与事务合同](../../tests/contract/test_delivery.c) · [Stream 合同](../../tests/contract/test_stream.c)
+三次 RPC 运行均打印 `rpc calls=1 completions=1 result=42 recovered_reply=1`。本地版通过两个有界邮箱通信。CAN 版每个方向运行生产端点适配器、实际 TX 分段和 RX 重组，在收件入口丢弃重组后的第一份完整回复。Classic 与 FD 均将重试的原请求交给接收历史，业务处理器只执行一次。借助相同的应用入口可以比较本地和远端的结算语义。CAN FD 流夹具传输 4 B 并丢掉第一份 FIN_ACK，输出 `stream bytes=4 writes=2 commits=1 recovered_finish=1`。[示例入口](../../examples/rpc/main.c) · [CAN 夹具](../../tools/support/can/can_link.c) · [独立事件与事务合同](../../tests/contract/test_delivery.c) · [Stream 合同](../../tests/contract/test_stream.c)
 
 Linux 启用支持 CAN FD 的虚拟接口 `xlink-ci` 后，可依次运行 `xlink_messaging_can_demo classic xlink-ci`、`xlink_messaging_can_demo fd xlink-ci` 和 `xlink_messaging_can_demo event xlink-ci`。两个 CAN_RAW 端点已在 Classic 和 FD 上复验丢失的 RPC 回复，FD 可靠事件首份 ACK 丢失后仍只触发一次业务接纳与一次完成。
 
@@ -105,10 +105,10 @@ RPC 镜像包含两个端点执行者、双向本地复制邮箱、一个待定�
 | ATtiny85 · RPC | 超出 6,434 B | — | — | — |
 | ATtiny85 · Stream | 超出 3,590 B | — | — | — |
 
-表中每个镜像包含两个端点和本地测试传输。剩余 RAM 已扣除静态数据及本次执行观测栈。MSP430 也运行了两种镜像。数据来自指令级模拟，IRQ 与 DMA 所有权、物理时延和掉电后的持久性由 M8 台架验收。[ATmega328P](../../tests/integration/messaging/atmega328p.json) · [Cortex-M0](../../tests/integration/messaging/cortex-m0.json) · [ATtiny85](../../tests/integration/messaging/attiny85.json)
+表中每个镜像包含两个端点和本地测试传输。剩余 RAM 已扣除静态数据及本次执行观测栈。MSP430 也运行了两种镜像。数据来自指令级模拟，IRQ 与 DMA 所有权、物理时延和掉电后的持久性由 M8 台架验收。[ATmega328P](../../tests/resources/messaging/atmega328p.json) · [Cortex-M0](../../tests/resources/messaging/cortex-m0.json) · [ATtiny85](../../tests/resources/messaging/attiny85.json)
 
 ```sh
-python3 tests/integration/messaging/measure.py all --output build/m4-messaging
+python3 tests/resources/messaging/measure.py all --output build/m4-messaging
 ```
 
-[测量入口与输出格式](../../tests/integration/messaging/measure.py) · [RPC 目标夹具](../../tests/integration/messaging/reliable.c) · [Stream 目标夹具](../../tests/integration/messaging/stream.c)
+[测量入口与输出格式](../../tests/resources/messaging/measure.py) · [RPC 目标夹具](../../tests/resources/messaging/reliable.c) · [Stream 目标夹具](../../tests/resources/messaging/stream.c)

@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <xlink/transport/rx.h>
+#include <xlink/bindings/can/rx.h>
 
 #define CHECK(test)                                                            \
     do {                                                                       \

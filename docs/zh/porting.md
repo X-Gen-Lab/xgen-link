@@ -1,6 +1,6 @@
 # 把一个 CAN 接口接入运行时
 
-先确定接口上有哪些静态 Flow、发送者与接收者、CAN ID 和流量上限，再给每个方向配槽。以下流程适用于一个执行者管理一个接口的 MCU 主循环、RTOS 任务或 Linux 事件循环。为逻辑节点收发链接 `xlink::endpoint`，已经持有编码记录的端口可直接链接 `xlink::transport`。
+先确定接口上有哪些静态 Flow、发送者与接收者、CAN ID 和流量上限，再给每个方向配槽。以下流程适用于一个执行者管理一个接口的 MCU 主循环、RTOS 任务或 Linux 事件循环。为逻辑节点收发链接 `xlink::endpoint_can`，已经持有编码记录的端口可直接链接 `xlink::can`。
 
 ## 选择表示并分配工作区
 
@@ -19,11 +19,11 @@
 
 接收记录经过端点接纳后，由 {c:func}`xlink_kernel_step` 稍后调用本地处理器。处理器借用数据直到返回，需要跨任务保留时先复制。停止时关闭新提交，排空驱动、IRQ/DMA 和完成回调，两端确认旧帧驻留上界后再换代复用通道。[执行合同](specification/012-execution-model.md) · [停止与重绑](specification/015-lifecycle.md)
 
-FreeRTOS 和 Zephyr 示例各用 OS 队列提交两个事件。唯一执行者从队列取出事件，在两个本地节点之间分别交付一个 SAMPLE，随后排空。示例链接同一 `xlink::kernel`。任务和队列的存储由端口工程提供。[FreeRTOS 多节点示例](https://github.com/X-Gen-Lab/xgen-link/tree/main/examples/multi_node/freertos) · [Zephyr 多节点示例](https://github.com/X-Gen-Lab/xgen-link/tree/main/examples/multi_node/zephyr) · [CI 复验命令](https://github.com/X-Gen-Lab/xgen-link/blob/main/.github/workflows/ci.yml)
+FreeRTOS 和 Zephyr 示例各用 OS 队列提交两个事件。唯一执行者从队列取出事件，在两个本地节点之间分别交付一个 SAMPLE，随后排空。示例链接同一 `xlink::kernel`。任务和队列的存储由端口工程提供。[FreeRTOS 多节点示例](https://github.com/X-Gen-Lab/xgen-link/tree/main/examples/local/freertos) · [Zephyr 多节点示例](https://github.com/X-Gen-Lab/xgen-link/tree/main/examples/local/zephyr) · [CI 复验命令](https://github.com/X-Gen-Lab/xgen-link/blob/main/.github/workflows/ci.yml)
 
 ## 在 Linux 上复验单跳
 
-Linux 端口 `xlink::socketcan_transport` 借用已配置的 CAN_RAW 描述符，使用原始 transport 收发帧。下方测试另外链接 endpoint，把记录交付给本地节点。应用负责接口配置、事件循环和关闭顺序。普通主机测试使用数据报模拟核对 Linux 帧 ABI。要通过完整 SocketCAN 内核路径收发，可在已启用的 `vcan0` 上运行下列程序。该接口需支持 CAN FD，MTU 为 72 B。
+Linux 端口 `xlink::socketcan_transport` 借用已配置的 CAN_RAW 描述符，使用 CAN Binding 收发帧。下方测试另外链接 endpoint_can，把记录交付给本地节点。应用负责接口配置、事件循环和关闭顺序。普通主机测试使用数据报模拟核对 Linux 帧 ABI。要通过完整 SocketCAN 内核路径收发，可在已启用的 `vcan0` 上运行下列程序。该接口需支持 CAN FD，MTU 为 72 B。
 
 ```sh
 cmake -S . -B build/check -DXLINK_BUILD_TESTS=ON
@@ -35,8 +35,8 @@ cmake --build build/check --target xlink_transport_socketcan
 
 ## 从 Rust 接入 Compact
 
-`bindings/rust/` 的 `xlink-codec` crate 使用已安装的 C Codec。`Sample` 提供 u32 序号和四字节载荷。编码写入调用者的八字节数组，解码结果借用原始输入。准备好本机 SDK 后可运行离线合同测试。[Rust 绑定](https://github.com/X-Gen-Lab/xgen-link/tree/main/bindings/rust)
+`languages/rust/` 的 `xlink-codec` crate 使用已安装的 C Codec。`Sample` 提供 u32 序号和四字节载荷。编码写入调用者的八字节数组，解码结果借用原始输入。准备好本机 SDK 后可运行离线合同测试。[Rust 绑定](https://github.com/X-Gen-Lab/xgen-link/tree/main/languages/rust)
 
 ```sh
-XLINK_SDK_DIR="$PWD/build/first-sdk" cargo test --locked --offline --manifest-path bindings/rust/Cargo.toml
+XLINK_SDK_DIR="$PWD/build/first-sdk" cargo test --locked --offline --manifest-path languages/rust/Cargo.toml
 ```

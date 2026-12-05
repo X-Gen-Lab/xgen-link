@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "docs/specification/vectors"))
+sys.path.insert(0, str(ROOT / "tests/vectors"))
 from check_encoding import canonical, checked_record, crc32c
 
 

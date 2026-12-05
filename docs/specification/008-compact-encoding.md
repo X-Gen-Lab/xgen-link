@@ -10,9 +10,9 @@ M1 已复核 29 位 CAN 标识符、32 位 SAMPLE 序号和单槽本地 COPY。�
 
 ## 八个数据字节如何恢复完整采样
 
-`xlink::codec` 独立编解码 8 B 数据区。输入为 u32 序号与已经按 Schema 编码的 4 B 业务值。解码视图借用原始输入，产品的静态绑定负责恢复源、目的、Schema 和两端代次。在一条受信通道上发布样本时，`xlink::endpoint` 的固定 CAN 发布端核对绑定状态后向驱动交接。[Compact 接口](../../include/xlink/codec/compact.h) · [固定 CAN 发布端](../../include/xlink/bindings/can/publisher.h)
+`xlink::codec` 独立编解码 8 B 数据区。输入为 u32 序号与已经按 Schema 编码的 4 B 业务值。解码视图借用原始输入，产品的静态绑定负责恢复源、目的、Schema 和两端代次。在一条受信通道上发布样本时，`xlink::endpoint_can` 的固定 CAN 发布端核对绑定状态后向驱动交接。[Compact 接口](../../include/xlink/codec/compact.h) · [固定 CAN 发布端](../../include/xlink/bindings/can/publisher.h)
 
-Rust 的 `no_std` 绑定调用同一个 C Codec。解码结果的载荷借用输入数组，Rust 类型把视图的有效期限制在该数组的借用期内。[Rust 绑定与互操作测试](../../bindings/rust)
+Rust 的 `no_std` 绑定调用同一个 C Codec。解码结果的载荷借用输入数组，Rust 类型把视图的有效期限制在该数组的借用期内。[Rust 绑定与互操作测试](../../languages/rust)
 
 | 位置 | 编码与单位 |
 | --- | --- |
@@ -47,4 +47,4 @@ Rust 的 `no_std` 绑定调用同一个 C Codec。解码结果的载荷借用输
 
 同一 Runtime 的静态 Flow 以已验证的地址、两端代次、Schema、序号、时间依据和 payload 描述符入队，可省去 PDU、CRC 与分段。投递经过有界队列，回调在所有者的后续执行步骤运行。COPY 在成功接纳后允许调用方复用，BORROW 和 TRANSFER 遵循归还合同。控制样本在最终采用前仍须检查有效期，可靠事务仍须有定义好的完成阶段。队列满、停机、授权失败和目标代次变化都要经过对应的错误路径。[执行模型](012-execution-model.md) · [资源模型](011-resource-model.md)
 
-在仓库根运行 `python3 docs/specification/vectors/check_encoding.py`。固定向量将独立给出的 Local 逻辑记录与 Canonical 和 Compact 解码结果逐字段比较，含两端地址和代次、Flow、Schema、类别、序号和载荷。另测零差、半区、回绕、超窗、未激活绑定、错误优先级、缺少安全或源时标能力等输入。键隔离和排空时序在 M1/M3 做链路实验，实板邮箱顺序、仲裁及采用时间留到目标系统验证。[向量](vectors/encoding.json)
+在仓库根运行 `python3 tests/vectors/check_encoding.py`。固定向量将独立给出的 Local 逻辑记录与 Canonical 和 Compact 解码结果逐字段比较，含两端地址和代次、Flow、Schema、类别、序号和载荷。另测零差、半区、回绕、超窗、未激活绑定、错误优先级、缺少安全或源时标能力等输入。键隔离和排空时序在 M1/M3 做链路实验，实板邮箱顺序、仲裁及采用时间留到目标系统验证。[向量](../../tests/vectors/encoding.json)

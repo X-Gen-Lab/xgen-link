@@ -41,4 +41,4 @@ Canonical 原型以 u64 表示 Generation、Message ID 和 Transaction ID。每�
 - **RPC-CLIENT**。新代次的事务 0 收到旧 RESPONSE、旧应答方代次或错误应答端点，完成计数均保持不变。匹配的响应只可结算一次。
 - **SECURITY-LEASE**。发送端预留计数区间 [0,8)，用去 0、1 后复位。成功时新租约从 8 起步，只改密钥编号仍使用同一分配器。接收窗口高水位为 10 时收到计数 50 的无效标签，水位保持 10。之后合法计数按同一窗口判定。
 
-[可执行合同轨迹](vectors/contracts.json) · [English](en/006-identity.md)
+[可执行合同轨迹](../../tests/vectors/contracts.json) · [English](en/006-identity.md)

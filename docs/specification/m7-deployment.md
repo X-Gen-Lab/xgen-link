@@ -97,16 +97,16 @@ python3 tests/integration/deployment/evidence.py build/m7-cpu
 
 | 固件与可用 SRAM | Flash | 静态 SRAM | 观测栈 | 剩余 SRAM |
 | --- | ---: | ---: | ---: | ---: |
-| ATtiny85 叶节点 · 512 B | 1,632 B | 45 B | 119 B | 348 B |
+| ATtiny85 叶节点 · 512 B | 1,600 B | 45 B | 115 B | 352 B |
 | ATmega644P 配置服务 · 4,096 B | 17,446 B | 310 B | 657 B | 3,129 B |
-| Cortex-M0 控制器 · 16,384 B | 15,188 B | 0 B | 1,544 B | 14,840 B |
+| Cortex-M0 控制器 · 16,384 B | 15,188 B | 0 B | 1,552 B | 14,832 B |
 
-参考数据可下载逐目标的 JSON，包含编译器、链接范围和观测栈。[ATtiny85 数据](../../tests/integration/deployment/leaf/reference.json) · [ATmega644P 数据](../../tests/integration/deployment/config/reference.json) · [Cortex-M0 数据](../../tests/integration/deployment/controller/reference.json)
+参考数据可下载逐目标的 JSON，包含编译器、链接范围和观测栈。[ATtiny85 数据](../../tests/resources/robot/leaf.json) · [ATmega644P 数据](../../tests/resources/robot/config.json) · [Cortex-M0 数据](../../tests/resources/robot/controller.json)
 
-这次参考构建使用 AVR GCC 7.3、Arm GNU 14.3、`-Os`，关闭 LTO。AVR 的模拟器从成功执行后的 SRAM 邮箱取出发送字节。ATmega644P 交叉构建将本次已路由的请求与重试作为输入放入镜像。Cortex-M0 固件在运行时通过 semihosting 读取本次叶节点输出，写回控制器自己的状态。可在结果目录的 `leaf/leaf.json`、`config/config.json`、`controller/controller.json` 查看本次工具版本和栈观测。[叶节点测量](../../tests/integration/deployment/leaf/run.py) · [配置端测量](../../tests/integration/deployment/config/run.py) · [控制器测量](../../tests/integration/deployment/controller/run.py)
+SDK 3.0 的参考构建使用 AVR GCC 7.3、Arm GNU 14.3、`-Os`，关闭 LTO。AVR 的模拟器从成功执行后的 SRAM 邮箱取出发送字节。ATmega644P 交叉构建将本次已路由的请求与重试作为输入放入镜像。Cortex-M0 固件在运行时通过 semihosting 读取本次叶节点输出，写回控制器自己的状态。可在结果目录的 `leaf/leaf.json`、`config/config.json`、`controller/controller.json` 查看本次工具版本和栈观测。[叶节点测量](../../examples/robot/firmware/leaf/run.py) · [配置端测量](../../examples/robot/firmware/config/run.py) · [控制器测量](../../examples/robot/firmware/controller/run.py)
 
-叶节点扣除假设的 128 B 应用预留后余 220 B，其中模型要求保留 144 B。配置服务扣除假设的 1,536 B 应用预留后余 1,593 B，其中模型要求保留 512 B。这些预留是部署算例。Cortex-M0 的运行时和测试缓冲都在执行者栈上，因此静态 SRAM 为 0 B，观测栈包含这些状态。扣除假设的 6,144 B 应用预留后余 8,696 B，其中模型要求保留 3,072 B。
+叶节点扣除假设的 128 B 应用预留后余 224 B，其中模型要求保留 144 B。配置服务扣除假设的 1,536 B 应用预留后余 1,593 B，其中模型要求保留 512 B。这些预留是部署算例。Cortex-M0 的运行时和测试缓冲都在执行者栈上，因此静态 SRAM 为 0 B，观测栈包含这些状态。扣除假设的 6,144 B 应用预留后余 8,688 B，其中模型要求保留 3,072 B。
 
-在 FreeRTOS POSIX 或 Zephyr native_sim 示例的 CMake 配置中加 `-DXLINK_DEMO_ROBOT=ON`，分别由生产者任务或定时器把 8 B 复制给所有者，由其执行同一控制器。示例输出 `FreeRTOS reference controller PASS` 或 `Zephyr reference controller PASS`。上述 Cortex-M0 数字来自裸机镜像。RTOS 部署须另计内核和任务栈。[FreeRTOS 示例](../../examples/multi_node/freertos) · [Zephyr 示例](../../examples/multi_node/zephyr)
+在 FreeRTOS POSIX 或 Zephyr native_sim 示例的 CMake 配置中加 `-DXLINK_DEMO_ROBOT=ON`，分别由生产者任务或定时器把 8 B 复制给所有者，由其执行同一控制器。示例输出 `FreeRTOS reference controller PASS` 或 `Zephyr reference controller PASS`。上述 Cortex-M0 数字来自裸机镜像。RTOS 部署须另计内核和任务栈。[FreeRTOS 示例](../../examples/local/freertos) · [Zephyr 示例](../../examples/local/zephyr)
 
 Flash 按镜像链接范围统计，静态 SRAM 来自目标 ELF，栈按固件执行过程中观测到的最深位置统计。应用预留应从扣除静态区和观测栈后的空间中再分配。Linux 的 UDP 提交、虚拟 CAN 的帧交换和模拟器的 CPU 执行可复验协议行为。CI 的 `reference-robot` 产物包含该次运行的 trace、原始字节、ELF、映射和账本，可与参考值对照。实际总线负载、驱动邮箱深度、嵌套 IRQ/DMA、时钟误差、物理断链检测和执行器响应留在 M8 产品台架测量。[资源合同](011-resource-model.md) · [控制与安全边界](014-security-model.md)

@@ -1,0 +1,23 @@
+{
+  "leaf": {
+    "capacity": 512,
+    "communication": 112,
+    "stack": 128,
+    "application": 128,
+    "margin": 144
+  },
+  "controller": {
+    "capacity": 16384,
+    "communication": 4096,
+    "stack": 3072,
+    "application": 6144,
+    "margin": 3072
+  },
+  "config": {
+    "capacity": 4096,
+    "communication": 1024,
+    "stack": 1024,
+    "application": 1536,
+    "margin": 512
+  }
+}

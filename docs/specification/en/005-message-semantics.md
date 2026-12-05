@@ -68,4 +68,4 @@ Optional out-of-order buffering requires declared limits on reorder slots, gaps 
 - **EVENT-ACK**. An event waiting for DELIVERED receives RECEIVED first and keeps waiting. An incorrect generation or reference makes no progress. Retry with the original identity and accept a valid DELIVERED. Subsequent feedback cannot produce another callback.
 - **STREAM-CREDIT**. Start at next=0, limit=4, repeat the same grant, then send two bytes. A three-byte block at offset 2 crosses the right edge and must wait for limit=6. Replaying the first chunk cannot write it twice. Restart with five accepted and two durable bytes, then resume at offset 2 after a fresh grant.
 
-[Executable contract traces](../vectors/contracts.json) · [中文](../005-message-semantics.md)
+[Executable contract traces](../../../tests/vectors/contracts.json) · [中文](../005-message-semantics.md)

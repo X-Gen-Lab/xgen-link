@@ -30,7 +30,7 @@ def mutate(pdu, offset, value):
 
 
 def canonical_pdus():
-    rows = json.loads((ROOT / "research/m1/layout/vectors.json").read_text())["workloads"]
+    rows = json.loads((ROOT / "tests/research/m1/layout/vectors.json").read_text())["workloads"]
     return {row["name"]: bytes.fromhex(row["a_pdu"]) for row in rows}
 
 
@@ -61,19 +61,19 @@ def write_corpus(output):
     (output / "group-sample").write_bytes(mutate(pdus["sample4"], 0, 0xA7))
     for name, record in messaging_envelopes():
         (output / name).write_bytes(record)
-    vectors = json.loads((ROOT / "docs/specification/vectors/encoding.json").read_text())
+    vectors = json.loads((ROOT / "tests/vectors/encoding.json").read_text())
     transit = next(row for row in vectors["hop"] if row["case"] == "opaque-to-router")
     (output / "opaque-transit").write_bytes(bytes.fromhex(transit["ingress"]))
     (output / "zero-hops").write_bytes(bytes.fromhex(transit["egress"]))
     sample = next(row for row in vectors["compact"] if row["case"] == "motion")
     (output / "compact").write_bytes(bytes.fromhex(sample["data"]))
-    protected = json.loads((ROOT / "research/m1/assurance/vectors.json").read_text())
+    protected = json.loads((ROOT / "tests/research/m1/assurance/vectors.json").read_text())
     for name in ("hop", "hop_resealed", "end", "end_forwarded"):
         (output / f"protected-{name}").write_bytes(bytes.fromhex(protected["expected_records"][name]))
 
 
 def main(peer):
-    profiles = json.loads((ROOT / "research/m1/codec/workloads.json").read_text())["workloads"]
+    profiles = json.loads((ROOT / "tests/research/m1/codec/workloads.json").read_text())["workloads"]
     known = canonical_pdus()
     names = ["sample0", "sample4", "sample8", "sample256", "request2", "response2"]
 

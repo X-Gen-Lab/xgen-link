@@ -38,6 +38,6 @@ Restricted implementations may use 16- or 32-bit counters. For an n-bit counter 
 
 T1 needs the local time base and configured timers. T2 holds a residence bound per admitted path. A constrained node can keep constants in read-only configuration and retain only the receipt anchor of its current pending sample. For T3/T4 budget one mapping slot per active domain and epoch plus bounded timestamp/deadline metadata per active flow. Refuse a new contract when mapping or timer slots are exhausted. A mapping with active users retains its slot. A deployment supporting a transition with concurrently active mapping epochs must budget each epoch explicitly.
 
-The executable checks cover unknown remote age at T1, T2 with and without residence evidence, T3 expiry under uncertainty, lost lock, a future stamp and narrow-clock wrap and half range. Run `python3 docs/specification/vectors/check_budgets.py`. M8 captures sampling, bus, receipt and use on a common acquisition clock and retains clock offsets, load and lock-loss conditions. [Budget vectors](../vectors/budgets.json)
+The executable checks cover unknown remote age at T1, T2 with and without residence evidence, T3 expiry under uncertainty, lost lock, a future stamp and narrow-clock wrap and half range. Run `python3 tests/vectors/check_budgets.py`. M8 captures sampling, bus, receipt and use on a common acquisition clock and retains clock offsets, load and lock-loss conditions. [Budget vectors](../../../tests/vectors/budgets.json)
 
 [中文](../013-time-model.md)

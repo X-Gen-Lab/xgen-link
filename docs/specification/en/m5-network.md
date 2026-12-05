@@ -59,7 +59,7 @@ hops=2->1->0 routers=2 calls=1 completions=1 result=42 replay=1
 domains=1->2 downstream_transactions=1 calls=1 completions=1 result=42
 ```
 
-The routed example reaches the first router on Classic CAN and the service over two CAN FD links. The first router sees one busy handoff, and the origin loses one complete reply. Two forwards reduce allowance from 2 to 0 while the service runs once. The return path also crosses both routers. The gateway example proxies between two local mailbox links and replays the upstream result after losing its first reply. [Routed example](../../../examples/routing/main.c) · [Cross-domain example](../../../examples/gateway/main.c)
+The routed example reaches the first router on Classic CAN and the service over two CAN FD links. The first router sees one busy handoff, and the origin loses one complete reply. Two forwards reduce allowance from 2 to 0 while the service runs once. The return path also crosses both routers. The gateway example proxies between two local mailbox links and replays the upstream result after losing its first reply. [Routed example](../../../examples/routing/main.c) · [Cross-domain example](../../../examples/routing/gateway/main.c)
 
 On Linux, a test build can use three independent virtual CAN links for the same workload. Create and bring up `xlink-ci`, `xlink-mid` and `xlink-last`. The first link uses Classic CAN MTU 16, and the other two use CAN FD MTU 72. Pass the interface names to exchange frames across CAN_RAW sockets on each hop. The Linux `vcan` run reproduced the same hop trace and RPC outcome.
 
@@ -70,17 +70,17 @@ On Linux, a test build can use three independent virtual CAN links for the same 
 An installed CMake consumer can select the routing core, CAN adapter or RPC gateway. A pure router uses the codec for routable fields. A gateway sends and receives records through product-supplied ports or local mailboxes. [Component dependencies](002-architecture.md)
 
 ```cmake
-find_package(XLink 2.2 CONFIG REQUIRED COMPONENTS network_can gateway)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS network_can gateway)
 target_link_libraries(device PRIVATE xlink::network_can xlink::gateway)
 ```
 
-The same owner drives routing and bindings. The CAN adapter takes the complete record reassembled by M3 RX and offers an independent copy to the next M3 TX lane. Before releasing storage, the product closes ingress, handles generation changes and drains all remaining driver accesses. [CAN adapter](../../../include/xlink/network/can.h) · [Stop and drain](015-lifecycle.md)
+The same owner drives routing and bindings. The CAN adapter takes the complete record reassembled by M3 RX and offers an independent copy to the next M3 TX lane. Before releasing storage, the product closes ingress, handles generation changes and drains all remaining driver accesses. [CAN adapter](../../../include/xlink/bindings/can/network.h) · [Stop and drain](015-lifecycle.md)
 
 (m5-resources)=
 
 ## Target image resources
 
-The router workload reserves two 51-byte COPY slots and one multicast history entry. It verifies retry of the same forwarding copy on a busy unicast egress and atomic admission of a local member and a remote branch for a group record. The gateway workload reserves one pending operation, one history entry and one association across two M4 legs. Requests and replies carry two application bytes each. It proves that an upstream retry replays the result of one downstream transaction. [Router workload](../../../tests/integration/network/router.c) · [Gateway workload](../../../tests/integration/network/gateway.c)
+The router workload reserves two 51-byte COPY slots and one multicast history entry. It verifies retry of the same forwarding copy on a busy unicast egress and atomic admission of a local member and a remote branch for a group record. The gateway workload reserves one pending operation, one history entry and one association across two M4 legs. Requests and replies carry two application bytes each. It proves that an upstream retry replays the result of one downstream transaction. [Router workload](../../../tests/resources/network/router.c) · [Gateway workload](../../../tests/resources/network/gateway.c)
 
 | Target and workload | Flash | Static SRAM | Observed stack | Remaining SRAM |
 | --- | ---: | ---: | ---: | ---: |
@@ -91,10 +91,10 @@ The router workload reserves two 51-byte COPY slots and one multicast history en
 | ATtiny85 · router | Exceeds by 6,524 B | — | — | — |
 | ATtiny85 · gateway | Exceeds by 11,526 B | — | — | — |
 
-These are optimized outputs from the reference toolchains. Remaining SRAM accounts for the static span and observed stack. The router workload combines only Network and Codec. The gateway workload drives bidirectional RPC through logical callbacks. The link maps check that neither workload pulls in a heap allocator, the M2 sampling kernel or the CAN driver. Both workloads also ran on the MSP430 simulator. [ATmega328P](../../../tests/integration/network/atmega328p.json) · [Cortex-M0](../../../tests/integration/network/cortex-m0.json) · [ATtiny85](../../../tests/integration/network/attiny85.json)
+These are optimized outputs from the reference toolchains. Remaining SRAM accounts for the static span and observed stack. The router workload combines only Network and Codec. The gateway workload drives bidirectional RPC through logical callbacks. The link maps check that neither workload pulls in a heap allocator, the M2 sampling kernel or the CAN driver. Both workloads also ran on the MSP430 simulator. [ATmega328P](../../../tests/resources/network/atmega328p.json) · [Cortex-M0](../../../tests/resources/network/cortex-m0.json) · [ATtiny85](../../../tests/resources/network/attiny85.json)
 
 ```sh
-python3 tests/integration/network/measure.py all --output build/m5-network
+python3 tests/resources/network/measure.py all --output build/m5-network
 ```
 
-The multi-hop example uses the production CAN scheduler, framing, reassembly and endpoints. The default driver supplies a controllable simulated link. The Linux test configuration can also exercise virtual CAN links in the kernel. Physical link latency, final driver access and the deepest nested interrupt stack enter M8 board qualification. [Measurement entry point and toolchains](../../../tests/integration/network/measure.py) · [Milestones](README.md)
+The multi-hop example uses the production CAN scheduler, framing, reassembly and endpoints. The default driver supplies a controllable simulated link. The Linux test configuration can also exercise virtual CAN links in the kernel. Physical link latency, final driver access and the deepest nested interrupt stack enter M8 board qualification. [Measurement entry point and toolchains](../../../tests/resources/network/measure.py) · [Milestones](README.md)

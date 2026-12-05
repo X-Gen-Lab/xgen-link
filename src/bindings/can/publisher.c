@@ -9,24 +9,24 @@
 #include <xlink/bindings/can/publisher.h>
 
 #include "../../codec/compact/sample_internal.h"
+#include "channel_internal.h"
 
 xlink_status_t
 xlink_transport_compact_publish(const xlink_transport_compact_publisher_t* port,
-                                const xlink_kernel_message_t* sample) {
+                                const xlink_can_compact_message_t* sample) {
     if (!port || !sample || !port->copy ||
-        port->can_id > UINT32_C(0x1fffffff) || !port->source_generation ||
+        port->can_id > XLINK_CAN_EXTENDED_ID_MAX || !port->source_generation ||
         !port->target_generation || !sample->data ||
         sample->size != XLINK_COMPACT_PAYLOAD_SIZE) {
         return XLINK_INVALID;
     }
-    if (!(port->requirements & XLINK_TRANSPORT_TRUSTED_LINK) ||
-        port->source_generation != sample->source_generation ||
+    if (port->source_generation != sample->source_generation ||
         port->target_generation != sample->target_generation) {
         return XLINK_DENIED;
     }
-    if (port->requirements != XLINK_TRANSPORT_TRUSTED_LINK || sample->rpc ||
-        sample->expires_us) {
-        return XLINK_UNSUPPORTED;
+    xlink_status_t status = xlink_can_trusted_only(port->requirements);
+    if (status != XLINK_OK) {
+        return status;
     }
     uint8_t wire[XLINK_COMPACT_RECORD_SIZE];
     xlink_compact_write(wire, sample->sequence, sample->data);

@@ -55,10 +55,10 @@ ctest --test-dir build/m6 --no-tests=error --output-on-failure
 sample adopted=1 replay_rejected=1 expired=1 revoked=1 resumed_counter=8
 ```
 
-示例把 4 B SAMPLE 编成 94 B D2 信封，路由器将跳数从 1 减至 0。首次样本可以采用，重放被拒绝。有有效标签、源龄上界恰为 5,000 µs 的样本也被拒绝。另一条样本通过接纳后在采用前撤销权限，应用回调仍保持一次。计数器重开持久文件后从 8 继续。示例使用已预置的两份管理快照，管理版本水位记录在内存；持久计数另通过真实文件恢复。[示例源码](../../examples/trusted_sample/main.c)
+示例把 4 B SAMPLE 编成 94 B D2 信封，路由器将跳数从 1 减至 0。首次样本可以采用，重放被拒绝。有有效标签、源龄上界恰为 5,000 µs 的样本也被拒绝。另一条样本通过接纳后在采用前撤销权限，应用回调仍保持一次。计数器重开持久文件后从 8 继续。示例使用已预置的两份管理快照，管理版本水位记录在内存；持久计数另通过真实文件恢复。[示例源码](../../examples/security/main.c)
 
 ```cmake
-find_package(XLink 2.3 CONFIG REQUIRED COMPONENTS assurance security_linux)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS assurance security_linux)
 target_link_libraries(device PRIVATE xlink::assurance xlink::security_linux)
 ```
 
@@ -66,7 +66,7 @@ target_link_libraries(device PRIVATE xlink::assurance xlink::security_linux)
 
 ## 目标固件资源
 
-策略夹具运行 T3 四戳换算、严格年龄与凭据边界，以及两份受管理快照的安装与撤销。保护接纳夹具组合 D2 编解码、会话、管理、时间和单槽采用复核。后者为明文记录、受保护信封、解封装工作区和应用样本分别预留 51 B、94 B、65 B 和 4 B。[策略夹具](../../tests/integration/assurance/policy.c) · [保护接纳夹具](../../tests/integration/assurance/protected.c)
+策略夹具运行 T3 四戳换算、严格年龄与凭据边界，以及两份受管理快照的安装与撤销。保护接纳夹具组合 D2 编解码、会话、管理、时间和单槽采用复核。后者为明文记录、受保护信封、解封装工作区和应用样本分别预留 51 B、94 B、65 B 和 4 B。[策略夹具](../../tests/resources/assurance/policy.c) · [保护接纳夹具](../../tests/resources/assurance/protected.c)
 
 | 目标与工作负载 | Flash | 静态 SRAM | 观测栈 | 剩余 SRAM |
 | --- | ---: | ---: | ---: | ---: |
@@ -77,12 +77,12 @@ target_link_libraries(device PRIVATE xlink::assurance xlink::security_linux)
 | ATtiny85 · 时间与管理 | 超出 3,456 B | — | — | — |
 | ATtiny85 · 保护接纳 | 超出 18,910 B | — | — | — |
 
-剩余 SRAM 扣除静态区和观测栈。两个夹具都在 MSP430 仿真运行。MCU 夹具用测试提供者核对密码、授权和存储的调用边界，保护夹具使用内存租约。表中大小用于计算可移植模块及其缓冲开销，产品须另行计入实际密码、计数持久化、应用和中断开销。OpenSSL 和文件提供者按上述 Linux 验收独立运行。[ATmega328P](../../tests/integration/assurance/atmega328p.json) · [Cortex-M0](../../tests/integration/assurance/cortex-m0.json) · [ATtiny85](../../tests/integration/assurance/attiny85.json)
+剩余 SRAM 扣除静态区和观测栈。两个夹具都在 MSP430 仿真运行。MCU 夹具用测试提供者核对密码、授权和存储的调用边界，保护夹具使用内存租约。表中大小用于计算可移植模块及其缓冲开销，产品须另行计入实际密码、计数持久化、应用和中断开销。OpenSSL 和文件提供者按上述 Linux 验收独立运行。[ATmega328P](../../tests/resources/assurance/atmega328p.json) · [Cortex-M0](../../tests/resources/assurance/cortex-m0.json) · [ATtiny85](../../tests/resources/assurance/attiny85.json)
 
 ```sh
-python3 tests/integration/assurance/measure.py all --output build/m6-assurance
+python3 tests/resources/assurance/measure.py all --output build/m6-assurance
 ```
 
-`all` 需要 AVR、Arm 和 MSP430 的交叉工具链及模拟器。[测量入口](../../tests/integration/assurance/measure.py)
+`all` 需要 AVR、Arm 和 MSP430 的交叉工具链及模拟器。[测量入口](../../tests/resources/assurance/measure.py)
 
 M7 的机器人参考部署使用可信静态绑定和 T2 驻留证据。M8 使用台架核对实际时钟误差、物理时延、掉电持久性、密码驱动及 DMA 的最后访问。[M7 参考部署](m7-deployment.md) · [里程碑](README.md) · [公开 C 接口](../zh/api.md#api-assurance)

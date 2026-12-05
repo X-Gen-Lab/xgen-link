@@ -59,7 +59,7 @@ hops=2->1->0 routers=2 calls=1 completions=1 result=42 replay=1
 domains=1->2 downstream_transactions=1 calls=1 completions=1 result=42
 ```
 
-多跳示例先经 Classic CAN 到第一台路由器，再经两段 CAN FD 到终点。第一台路由器遇到一次出口背压，源端遇到一次回复丢失。两次转发把逐跳余量从 2 降到 0，服务端只执行一次。同一 RPC 的返回方向也穿过两台路由器。跨域示例在两个本地邮箱链路之间代理请求，丢弃首份上游回复后重放上游结果。[多跳示例](../../examples/routing/main.c) · [跨域示例](../../examples/gateway/main.c)
+多跳示例先经 Classic CAN 到第一台路由器，再经两段 CAN FD 到终点。第一台路由器遇到一次出口背压，源端遇到一次回复丢失。两次转发把逐跳余量从 2 降到 0，服务端只执行一次。同一 RPC 的返回方向也穿过两台路由器。跨域示例在两个本地邮箱链路之间代理请求，丢弃首份上游回复后重放上游结果。[多跳示例](../../examples/routing/main.c) · [跨域示例](../../examples/routing/gateway/main.c)
 
 在 Linux 测试构建中，可用三条独立的虚拟 CAN 链路运行同一夹具。创建并启用 `xlink-ci`、`xlink-mid`、`xlink-last`。首条链路使用 Classic CAN 的 MTU 16，其余两条使用 CAN FD 的 MTU 72。将接口名传给示例，逐跳通过 CAN_RAW 套接字交换帧。此路径在 Linux `vcan` 复验通过，跳数与结果同上。
 
@@ -70,17 +70,17 @@ domains=1->2 downstream_transactions=1 calls=1 completions=1 result=42
 已安装的 CMake 工程可按部署只请求路由内核、CAN 适配器或 RPC 网关。纯路由器从 Codec 获得可路由的字段。网关可通过部署提供的本地邮箱或指定传输收发记录。[组件依赖](002-architecture.md)
 
 ```cmake
-find_package(XLink 2.2 CONFIG REQUIRED COMPONENTS network_can gateway)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS network_can gateway)
 target_link_libraries(device PRIVATE xlink::network_can xlink::gateway)
 ```
 
-同一执行者驱动路由和绑定。CAN 适配器交入 M3 RX 已重组的完整记录，向下一段 M3 TX 提交独立副本。产品在释放状态前关停入口、处理链路代次并排空驱动最后一次访问。[CAN 适配器](../../include/xlink/network/can.h) · [停止与排空](015-lifecycle.md)
+同一执行者驱动路由和绑定。CAN 适配器交入 M3 RX 已重组的完整记录，向下一段 M3 TX 提交独立副本。产品在释放状态前关停入口、处理链路代次并排空驱动最后一次访问。[CAN 适配器](../../include/xlink/bindings/can/network.h) · [停止与排空](015-lifecycle.md)
 
 (m5-resources)=
 
 ## 目标固件资源
 
-路由夹具预留两个 51 B COPY 槽和一条组播去重项。它验证单播出口忙时保留同一转发副本，以及组报文原子接纳本地成员和远程分支。网关夹具为两个 M4 端分配一项在途、一项历史和一项关联，请求与回复均为 2 B。它验证同一上游请求只新建一项下游事务，丢回复时重放结果。[路由夹具](../../tests/integration/network/router.c) · [网关闭环夹具](../../tests/integration/network/gateway.c)
+路由夹具预留两个 51 B COPY 槽和一条组播去重项。它验证单播出口忙时保留同一转发副本，以及组报文原子接纳本地成员和远程分支。网关夹具为两个 M4 端分配一项在途、一项历史和一项关联，请求与回复均为 2 B。它验证同一上游请求只新建一项下游事务，丢回复时重放结果。[路由夹具](../../tests/resources/network/router.c) · [网关闭环夹具](../../tests/resources/network/gateway.c)
 
 | 目标与工作负载 | Flash | 静态 SRAM | 观测栈 | 剩余 SRAM |
 | --- | ---: | ---: | ---: | ---: |
@@ -91,10 +91,10 @@ target_link_libraries(device PRIVATE xlink::network_can xlink::gateway)
 | ATtiny85 · 路由 | 超出 6,524 B | — | — | — |
 | ATtiny85 · 网关 | 超出 11,526 B | — | — | — |
 
-以上为开启优化的参考工具链结果。剩余 SRAM 已扣除静态区和观测栈。两个镜像分别链接各自能力，路由夹具仅组合 Network 和 Codec，网关夹具通过逻辑回调驱动双向 RPC。链接映射核对堆分配、本地采样内核和 CAN 驱动的符号均未被拉入。MSP430 模拟器也执行了两个工作负载。[ATmega328P](../../tests/integration/network/atmega328p.json) · [Cortex-M0](../../tests/integration/network/cortex-m0.json) · [ATtiny85](../../tests/integration/network/attiny85.json)
+以上为开启优化的参考工具链结果。剩余 SRAM 已扣除静态区和观测栈。两个镜像分别链接各自能力，路由夹具仅组合 Network 和 Codec，网关夹具通过逻辑回调驱动双向 RPC。链接映射核对堆分配、本地采样内核和 CAN 驱动的符号均未被拉入。MSP430 模拟器也执行了两个工作负载。[ATmega328P](../../tests/resources/network/atmega328p.json) · [Cortex-M0](../../tests/resources/network/cortex-m0.json) · [ATtiny85](../../tests/resources/network/attiny85.json)
 
 ```sh
-python3 tests/integration/network/measure.py all --output build/m5-network
+python3 tests/resources/network/measure.py all --output build/m5-network
 ```
 
-跨链路示例使用生产帧调度、组帧、解帧与端点。默认驱动提供可控的模拟链路，Linux 测试还可通过内核的虚拟 CAN 链路复验。物理链路时延、驱动最后访问与嵌套中断栈峰值进入 M8 实板验收。[测量入口及工具链](../../tests/integration/network/measure.py) · [里程碑](README.md)
+跨链路示例使用生产帧调度、组帧、解帧与端点。默认驱动提供可控的模拟链路，Linux 测试还可通过内核的虚拟 CAN 链路复验。物理链路时延、驱动最后访问与嵌套中断栈峰值进入 M8 实板验收。[测量入口及工具链](../../tests/resources/network/measure.py) · [里程碑](README.md)

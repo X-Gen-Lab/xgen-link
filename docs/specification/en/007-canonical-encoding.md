@@ -1,6 +1,6 @@
 # 007 · Canonical representation and hop envelope
 
-The production `xlink::codec` component reads and writes Canonical A, the layout selected in M1. It processes complete hop envelopes using caller-provided fields and storage. When an application admits the record to a flow, `xlink::endpoint` checks deployment bindings, generations and authorization. [Codec interface](../../../include/xlink/codec/canonical.h) · [Endpoint adapter](../../../src/runtime/endpoint.c) · [M1 comparison](m1-results.md)
+The production `xlink::codec` component reads and writes Canonical A, the layout selected in M1. It processes complete hop envelopes using caller-provided fields and storage. When an application admits the record to a flow, `xlink::endpoint_can` checks deployment bindings, generations and authorization. [Codec interface](../../../include/xlink/codec/canonical.h) · [Endpoint adapter](../../../src/bindings/can/endpoint.c) · [M1 comparison](m1-results.md)
 
 [简体中文](../007-canonical-encoding.md)
 
@@ -102,8 +102,8 @@ The envelope with allowance 1 ends in `0a 0a e3 22`. After one router the allowa
 An installed application can request just the codec. Here `capture` is an existing CMake application target.
 
 ```cmake
-find_package(XLink 2 CONFIG REQUIRED COMPONENTS codec)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS codec)
 target_link_libraries(capture PRIVATE xlink::codec)
 ```
 
-Run `python3 docs/specification/vectors/check_encoding.py`. The encoding checker returns a reconstructed logical descriptor. The [messaging](005-message-semantics.md) and [time](013-time-model.md) contracts verify pending-operation matching, age checks and final endpoint use. Literal vectors cover damaged checksums on either layer, a truncated TLV with a valid CRC, transparent forwarding and endpoint refusal of an unknown critical entry, obsolete generations and response correlation. M1 compared layouts and target costs. M3 uses the same records to check single-hop delivery and the standalone production codec. [Known-answer vectors](../vectors/encoding.json) · [Compact and Local](008-compact-encoding.md)
+Run `python3 tests/vectors/check_encoding.py`. The encoding checker returns a reconstructed logical descriptor. The [messaging](005-message-semantics.md) and [time](013-time-model.md) contracts verify pending-operation matching, age checks and final endpoint use. Literal vectors cover damaged checksums on either layer, a truncated TLV with a valid CRC, transparent forwarding and endpoint refusal of an unknown critical entry, obsolete generations and response correlation. M1 compared layouts and target costs. M3 uses the same records to check single-hop delivery and the standalone production codec. [Known-answer vectors](../../../tests/vectors/encoding.json) · [Compact and Local](008-compact-encoding.md)

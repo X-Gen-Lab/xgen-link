@@ -11,8 +11,8 @@
 #include "../topology.h"
 #include "feedback_bus.h"
 #include <string.h>
+#include <xlink/bindings/can/endpoint.h>
 #include <xlink/codec/canonical.h>
-#include <xlink/runtime/endpoint.h>
 #include <xlink/time/clock.h>
 #include <xlink/transport/budget.h>
 

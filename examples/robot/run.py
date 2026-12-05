@@ -14,7 +14,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGETS = ROOT / "tests/integration/deployment"
+TARGETS = Path(__file__).resolve().parent / "firmware"
 
 
 def execute(*command):

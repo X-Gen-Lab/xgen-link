@@ -8,7 +8,6 @@
 
 #include <xlink/base/requirements.h>
 #include <xlink/bindings/can/frame.h>
-#include <xlink/runtime/kernel.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -37,6 +36,18 @@ typedef struct {
     void* context;
 } xlink_transport_compact_publisher_t;
 
+/** \brief Borrowed payload for one untimed Compact SAMPLE. Size counts bytes
+ * and must equal the fixed velocity schema width. The endpoint generations
+ * identify the publisher's proven static mapping.
+ */
+typedef struct {
+    uint64_t source_generation;
+    uint64_t target_generation;
+    uint32_t sequence;
+    const uint8_t* data;
+    uint16_t size;
+} xlink_can_compact_message_t;
+
 /** \brief Encode and offer one complete Compact frame. Generations, SAMPLE
  * shape and fixed trust requirements are checked on each call. The producer
  * owns sequence allocation and can retry on BUSY with the original sample.
@@ -45,7 +56,7 @@ typedef struct {
  */
 xlink_status_t
 xlink_transport_compact_publish(const xlink_transport_compact_publisher_t* port,
-                                const xlink_kernel_message_t* sample);
+                                const xlink_can_compact_message_t* sample);
 
 #ifdef __cplusplus
 }

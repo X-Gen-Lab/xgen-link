@@ -26,15 +26,15 @@ jobs:
         shell: bash
         run: |
           python -m pip install cryptography
-          python3 research/m1/check.py | tee build/host/m1-research.txt
+          python3 tests/research/m1/check.py | tee build/host/m1-research.txt
       - name: Consume the installed Compact codec from Rust
         if: matrix.preset == 'host'
         run: |
           export XLINK_SDK_DIR="$PWD/build/sdk"
           export CARGO_TARGET_DIR="$PWD/build/cargo"
           cmake --install build/host --prefix "$XLINK_SDK_DIR"
-          cargo test --offline --locked --manifest-path bindings/rust/Cargo.toml
-          cargo test --offline --locked --release --manifest-path bindings/rust/Cargo.toml
+          cargo test --offline --locked --manifest-path languages/rust/Cargo.toml
+          cargo test --offline --locked --release --manifest-path languages/rust/Cargo.toml
       - name: Deliver single-hop and routed records over Linux vcan
         if: matrix.preset == 'host'
         shell: bash
@@ -64,6 +64,59 @@ jobs:
           path: |
             **/ctest.xml
             build/host/m1-research.txt
+  generator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Read the headless consumer pins
+        id: studio
+        run: |
+          python - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          lock = json.loads(Path("dependencies/xlink-studio.lock.json").read_text())
+          for key, value in lock.items():
+              print(f"{key}={value}")
+          PYTHON
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.studio.outputs.repository }}
+          ref: ${{ steps.studio.outputs.revision }}
+          path: build/studio-source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.studio.outputs.sdk_revision }}
+          path: build/studio-sdk-source
+          persist-credentials: false
+      - name: Build the pinned Studio CLI and validate the generated deployment
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libssl-dev libsqlite3-dev nlohmann-json3-dev
+          python -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
+          cmake -S build/studio-sdk-source -B build/studio-sdk-build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_BUILD_SECURITY_LINUX=ON
+          cmake --build build/studio-sdk-build --parallel 4
+          cmake --install build/studio-sdk-build --prefix "$PWD/build/studio-sdk"
+          cmake -S build/studio-source -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/studio-sdk" -DSTUDIO_GUI=OFF -DSTUDIO_EXTRA_IO=OFF -DBUILD_TESTING=OFF
+          cmake --build build/studio --parallel 4 --target xlink-cli
+          python tests/integration/generator/test.py --studio build/studio/xlink-cli
+  abi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y clang lld qemu-user
+      - name: Execute SDK codec known answers on RV32 and big-endian PowerPC64
+        run: python3 tests/qualification/abi.py all --output build/abi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cross-abi
+          path: build/abi/
+          if-no-files-found: error
   robot:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -133,33 +186,33 @@ jobs:
           printf '%s\n' "$bin" >> "$GITHUB_PATH"
       - name: Compare M1 memory layouts and codec costs on the target ABI
         if: matrix.arch == 'avr' || matrix.arch == 'arm'
-        run: python3 research/m1/memory/check.py --targets ${{ matrix.arch }} --output build/m1-memory
+        run: python3 tests/research/m1/memory/check.py --targets ${{ matrix.arch }} --output build/m1-memory
       - name: Link and run the M2 local kernel leaf on the target ABI
         if: matrix.arch == 'avr' || matrix.arch == 'arm'
-        run: python3 tests/integration/kernel/measure.py ${{ matrix.arch }} --output build/m2-kernel
+        run: python3 tests/resources/kernel/measure.py ${{ matrix.arch }} --output build/m2-kernel
       - name: Measure two M3 lanes under Classic CAN and CAN FD
         if: matrix.arch == 'avr' || matrix.arch == 'arm'
-        run: python3 tests/integration/transport/measure.py ${{ matrix.arch }} --output build/m3-transport
+        run: python3 tests/resources/transport/measure.py ${{ matrix.arch }} --output build/m3-transport
       - name: Run the M2 leaf on the 16-bit MSP430 simulator
         if: matrix.arch == 'msp430'
         run: |
-          cmake -S tests/integration/kernel -B build/m2-msp430 -G Ninja -DXLINK_BUILD_TRANSPORT=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
+          cmake -S tests/resources/kernel -B build/m2-msp430 -G Ninja -DXLINK_BUILD_TRANSPORT=OFF -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
           cmake --build build/m2-msp430 --target m2_leaf
           msp430-elf-run build/m2-msp430/m2-leaf.elf
       - name: Run Classic, FD and Compact transport on the 16-bit MSP430 simulator
         if: matrix.arch == 'msp430'
         run: |
-          cmake -S tests/integration/transport -B build/m3-msp430 -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
+          cmake -S tests/resources/transport -B build/m3-msp430 -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/msp430.cmake"
           cmake --build build/m3-msp430 --target m3_classic m3_fd m3_compact
           for mode in classic fd compact; do
             msp430-elf-run "build/m3-msp430/m3-$mode.elf"
           done
       - name: Execute reliable delivery and Stream workloads on the target ABI
-        run: python3 tests/integration/messaging/measure.py ${{ matrix.arch }} --output build/m4-messaging
+        run: python3 tests/resources/messaging/measure.py ${{ matrix.arch }} --output build/m4-messaging
       - name: Execute routing workloads on the target ABI
-        run: python3 tests/integration/network/measure.py ${{ matrix.arch }} --output build/m5-network
+        run: python3 tests/resources/network/measure.py ${{ matrix.arch }} --output build/m5-network
       - name: Execute the trusted service workloads on the target ABI
-        run: python3 tests/integration/assurance/measure.py ${{ matrix.arch }} --output build/m6-assurance
+        run: python3 tests/resources/assurance/measure.py ${{ matrix.arch }} --output build/m6-assurance
       - name: Keep firmware images, link maps and measured budgets together
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -184,7 +237,7 @@ jobs:
           cmake --build build/arm-objects --parallel 4
           cmake --install build/arm-objects --prefix "$XLINK_SDK_DIR"
           rustup target add thumbv6m-none-eabi
-          python3 bindings/rust/tests/test_cortex_m0.py --sdk "$XLINK_SDK_DIR"
+          python3 languages/rust/tests/test_cortex_m0.py --sdk "$XLINK_SDK_DIR"
   freertos:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -195,7 +248,7 @@ jobs:
           repository: FreeRTOS/FreeRTOS-Kernel
           ref: 0adc196d4bd52a2d91102b525b0aafc1e14a2386
           path: build/kernel
-      - run: cmake -S examples/multi_node/freertos -B build/freertos -G Ninja -DFREERTOS_KERNEL_PATH="$PWD/build/kernel" -DXLINK_DEMO_ROBOT=ON
+      - run: cmake -S examples/local/freertos -B build/freertos -G Ninja -DFREERTOS_KERNEL_PATH="$PWD/build/kernel" -DXLINK_DEMO_ROBOT=ON
       - run: cmake --build build/freertos --parallel 4
       - name: Run the two-node FreeRTOS deployment
         shell: bash
@@ -218,7 +271,7 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y device-tree-compiler gperf
       - run: python -m pip install -r build/zephyr-src/scripts/requirements-base.txt
-      - run: ZEPHYR_BASE="$PWD/build/zephyr-src" ZEPHYR_TOOLCHAIN_VARIANT=host cmake -S examples/multi_node/zephyr -B build/zephyr -G Ninja -DBOARD=native_sim/native/64 -DXLINK_DEMO_ROBOT=ON
+      - run: ZEPHYR_BASE="$PWD/build/zephyr-src" ZEPHYR_TOOLCHAIN_VARIANT=host cmake -S examples/local/zephyr -B build/zephyr -G Ninja -DBOARD=native_sim/native/64 -DXLINK_DEMO_ROBOT=ON
       - run: cmake --build build/zephyr --parallel 4
       - name: Run the two-node Zephyr deployment
         shell: bash

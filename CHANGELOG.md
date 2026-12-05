@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0
+
+One component registry generates build targets and installed dependency closure. Five build profiles and a static application runtime simplify assembly. CAN frame mapping, scheduling and channel adapters now live with the CAN binding. UART stream framing and UDP datagrams use medium-independent record handoff and have nonblocking Linux providers. Canonical and Compact bytes retain their executable wire contracts.
+
+Host tools generate static C, payload codecs, deployment and resource manifests, and a CAN project for XLink Studio. The handbook follows guide, architecture, specification, reference and qualification topics. Product bench measurement remains pending. [Component reference](docs/reference/en/README.md) · [Configuration guide](docs/guide/en/configuration.md) · [Qualification](docs/qualification/en/README.md)
+
 ## 2.4.0
 
 M7 delivers a runnable heterogeneous deployment with a 512 B Compact publisher, a multi-node controller, a 4 KiB configuration server and a Linux host and relay. The application follows a sample through adoption and status reporting, admits a standby route after a primary-link failure, and completes an RPC after losing its first reply. The deployment runner exchanges the actual records with Linux roles or simulated firmware and exports the trace and target measurements. [M7 deployment](docs/specification/en/m7-deployment.md)

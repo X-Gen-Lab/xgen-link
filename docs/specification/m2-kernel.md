@@ -6,12 +6,12 @@ XLink Next 的首个生产组件是可独立链接的 C11 库 `xlink::kernel`。
 
 ## 运行与接入
 
-在仓库根目录构建本地内核和主机示例。纯库构建需要 CMake 3.21 或以上和 C11 编译器。运行下列验收测试还需 Python 3.10 或以上，以及验证安装包所用的 C++17 编译器。[可运行的本地部署](../../examples/multi_node/main.c)
+在仓库根目录构建本地内核和主机示例。纯库构建需要 CMake 3.21 或以上和 C11 编译器。运行下列验收测试还需 Python 3.10 或以上，以及验证安装包所用的 C++17 编译器。[可运行的本地部署](../../examples/local/main.c)
 
 ```sh
 cmake -S . -B build/kernel -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
 cmake --build build/kernel
-./build/kernel/examples/xlink_kernel_local
+./build/kernel/examples/local/xlink_kernel_local
 ctest --test-dir build/kernel --output-on-failure --no-tests=error
 cmake --install build/kernel --prefix "$PWD/build/kernel-sdk"
 ```
@@ -25,7 +25,7 @@ flow=70001 sequence=16909060 linear=-123 mm/s angular=45 mrad/s
 独立应用将安装前缀传给 `CMAKE_PREFIX_PATH`，在源码中包含 `<xlink/runtime/kernel.h>`，再链接本地内核。只申请 `kernel` 组件时，链接依赖止于本地投递。[安装包配置](../../cmake/XLinkConfig.cmake.in)
 
 ```cmake
-find_package(XLink 2 CONFIG REQUIRED COMPONENTS kernel)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS kernel)
 target_link_libraries(app PRIVATE xlink::kernel)
 ```
 
@@ -48,7 +48,7 @@ target_link_libraries(app PRIVATE xlink::kernel)
 
 **REQUEST 与成功 RESPONSE。** 消息保留消息 ID、请求方代次和事务 ID。REQUEST 的请求方代次与源一致，RESPONSE 中该代次与目标一致，成功结果为零。RPC 槽已有待交付记录，或回调正持有该槽时，进一步提交收到 `XLINK_BUSY`。同一个业务可以使用独立的请求 Flow 和回复 Flow。服务执行、响应关联与结算属于事务所有者。[消息语义](005-message-semantics.md)
 
-主机主循环、FreeRTOS 任务和 Zephyr 线程可以各自持有同一种本地内核。两个 RTOS 示例各从自己的队列读取两个事件，由内核所属任务依次向对端发送 1 B 样本，每次步进一项，校验双向交付后停机。队列和唤醒归对应 OS。产品的中断和驱动完成由部署另行验证。[FreeRTOS 示例](../../examples/multi_node/freertos) · [Zephyr 示例](../../examples/multi_node/zephyr) · [共同的运行时所有者](../../examples/multi_node/owner.c)
+主机主循环、FreeRTOS 任务和 Zephyr 线程可以各自持有同一种本地内核。两个 RTOS 示例各从自己的队列读取两个事件，由内核所属任务依次向对端发送 1 B 样本，每次步进一项，校验双向交付后停机。队列和唤醒归对应 OS。产品的中断和驱动完成由部署另行验证。[FreeRTOS 示例](../../examples/local/freertos) · [Zephyr 示例](../../examples/local/zephyr) · [共同的运行时所有者](../../examples/local/owner.c)
 
 ## 步进与停机
 
@@ -69,7 +69,7 @@ target_link_libraries(app PRIVATE xlink::kernel)
 
 主机互操作测试把生产内核交付的六份回调视图，与从 M1 固定字节解码的逻辑记录逐字段比较。四条 SAMPLE 的载荷长度分别为 0、4、8、256 B，另两条为 REQUEST 与成功 RESPONSE。再用高位非零的代次和事务标识、最大 u32 样本序号重跑，检查身份宽度。[六组互操作对照](../../tests/integration/test_kernel_vectors.py)
 
-单节点镜像有两个端点和一条免时钟的 SAMPLE。调用方从 8 B 输入单元取出序号和 4 B 速度载荷，复用输入，随后验证投递、拒绝重复、停机和排空。另一个 Cortex-M0 镜像运行上方的双节点定时示例。链接映射统计各镜像的完整 Flash 和静态 SRAM。simavr 与 QEMU 记录对应路径的最低栈指针。[叶节点固件](../../tests/integration/kernel/leaf.c) · [ATtiny85 原始记录](../../tests/integration/kernel/avr.json) · [Cortex-M0 两个镜像的原始记录](../../tests/integration/kernel/arm.json)
+单节点镜像有两个端点和一条免时钟的 SAMPLE。调用方从 8 B 输入单元取出序号和 4 B 速度载荷，复用输入，随后验证投递、拒绝重复、停机和排空。另一个 Cortex-M0 镜像运行上方的双节点定时示例。链接映射统计各镜像的完整 Flash 和静态 SRAM。simavr 与 QEMU 记录对应路径的最低栈指针。[叶节点固件](../../tests/resources/kernel/leaf.c) · [ATtiny85 原始记录](../../tests/resources/kernel/avr.json) · [Cortex-M0 两个镜像的原始记录](../../tests/resources/kernel/arm.json)
 
 下表按当前 SDK 重新链接同一组本地内核工作负载。M2 首次交付时，ATtiny85 镜像为 5,010 B Flash、86 B 静态 SRAM、83 B 观测栈。[M2 发布时的测量](https://github.com/X-Gen-Lab/xgen-link/blob/d23b14620e0add5f94c951b6b53a079e44316471/docs/specification/m2-kernel.md)
 
@@ -84,10 +84,10 @@ ATtiny85 的 88 B 静态区包括 Flow 27 B、槽 15 B、部署配置 15 B、节
 
 M1 Compact 镜像测量线上编码和解码，其中 126 B 静态区归属于表示和配置。三份 M2 镜像测量本地交付。两个 Arm 示例经过各自的测试路径和链接段裁剪，Flash 差值无法给出增加一个节点的成本。加入物理驱动、中断嵌套或其他应用回调后，部署方应重测整条路径。[M1 比较实验](m1-results.md)
 
-安装 AVR GCC、avr-libc、simavr 开发包、Arm GNU 裸机工具链和 QEMU 的 micro:bit 模型后，在仓库根目录重建。每个镜像保留 ELF 和 map。两份 JSON 记录实际工具链、构建输入和栈观测，Arm 文件中的 `two_node` 对应双节点示例。CI 还用 TI 工具链运行同一单节点固件，覆盖 16 位 MSP430 ABI。[测量入口](../../tests/integration/kernel/measure.py) · [目标 CI 任务](../../.github/workflows/ci.yml)
+安装 AVR GCC、avr-libc、simavr 开发包、Arm GNU 裸机工具链和 QEMU 的 micro:bit 模型后，在仓库根目录重建。每个镜像保留 ELF 和 map。两份 JSON 记录实际工具链、构建输入和栈观测，Arm 文件中的 `two_node` 对应双节点示例。CI 还用 TI 工具链运行同一单节点固件，覆盖 16 位 MSP430 ABI。[测量入口](../../tests/resources/kernel/measure.py) · [目标 CI 任务](../../.github/workflows/ci.yml)
 
 ```sh
-python3 tests/integration/kernel/measure.py all --output build/m2-kernel
+python3 tests/resources/kernel/measure.py all --output build/m2-kernel
 ```
 
 M2 的验收覆盖本地 COPY、静态装配回滚、多实例与多节点隔离、步进预算、代次和回调寿命。M3 负责物理链路的调度、背压和驱动完成。M4 负责端到端重试、去重与可靠事务。M8 在产品台架上测量 IRQ/DMA 排空、真实链路时延和应用余量，当前三行 M2 结果只覆盖模拟器上的本地工作负载。[M0 里程碑](README.md)

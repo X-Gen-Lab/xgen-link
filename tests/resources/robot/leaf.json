@@ -1,0 +1,46 @@
+{
+  "mcu": "attiny85",
+  "toolchain": {
+    "compiler": "avr-gcc (GCC) 7.3.0",
+    "linker": "GNU ld (GNU Binutils) 2.26.20160125",
+    "library_sha256": {
+      "libgcc.a": "7d60c0b1f5d9441149dc645a35527ae02b5da1ef0c45801be42380bda520832d",
+      "libc.a": "1db13c8db759e78183e9fc12989a93f88c2e1cac3d58f4eb882fba0863df0ebf",
+      "crtattiny85.o": "ee371ae53f5a9630aabc4ec47922d04cbce455e983d25ce7bccc806f0068a254"
+    },
+    "simulator": "simavr 1.6"
+  },
+  "optimization": "-Os -DNDEBUG -fno-lto -mcall-prologues",
+  "elf_sha256": "5848be47248beb0e7ce3f51034c18cb781a5df092609ffc2c8c3f6f1105c690f",
+  "linked_api": [
+    "xlink_transport_barrier_ready",
+    "xlink_transport_compact_publish"
+  ],
+  "can_id": "0x08000123",
+  "data_hex": "0403020185ff2d00",
+  "sram_capacity": 512,
+  "text": 1564,
+  "data": 36,
+  "bss": 9,
+  "flash_span": 1600,
+  "static_span": 45,
+  "sram_symbols": {
+    "velocities.1309": 4,
+    "leaf.1310": 7,
+    "s_mailbox": 9,
+    "port.1308": 25,
+    "alignment_and_gaps": 0
+  },
+  "stack_top": 607,
+  "lowest_sp": 492,
+  "stack_bytes": 115,
+  "cycles_main_to_exit": 3282,
+  "model_budget": {
+    "communication": 112,
+    "stack": 128,
+    "application": 128,
+    "margin": 144
+  },
+  "remaining_sram": 352,
+  "after_application_reserve": 224
+}
