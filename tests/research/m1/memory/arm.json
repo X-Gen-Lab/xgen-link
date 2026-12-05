@@ -5,7 +5,7 @@
   "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
   "linker": "GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616",
   "simulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
-  "source_sha256": "d8bceeeb59aa76d8f8205aa44481dab1ab4a5ef0fc960dbad47601a9267e880d",
+  "source_sha256": "a29af3bc9126cd214099e1a7a51edd42c2b136cbcd23a2eb842098fc5632805e",
   "cases": {
     "direct-1": {
       "text": 524,
