@@ -6,7 +6,7 @@
 #ifndef XLINK_PORTS_LINUX_SOCKETCAN_H
 #define XLINK_PORTS_LINUX_SOCKETCAN_H
 
-#include <xlink/transport/tx.h>
+#include <xlink/bindings/can/tx.h>
 
 #ifdef __cplusplus
 extern "C" {

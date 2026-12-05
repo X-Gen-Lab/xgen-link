@@ -6,12 +6,28 @@ function(xlink_contract name library)
     add_test(NAME "contract.${name}" COMMAND "test_${name}")
 endfunction()
 
-xlink_contract(kernel kernel)
-if(TARGET xlink::codec)
-    xlink_contract(codec codec)
+if(TARGET xlink::kernel)
+    xlink_contract(kernel kernel)
 endif()
 if(TARGET xlink::codec)
+    xlink_contract(codec codec)
     xlink_contract(protected_codec codec)
+endif()
+foreach(component IN ITEMS runtime uart udp)
+    if(TARGET xlink::${component})
+        xlink_contract(${component} ${component})
+    endif()
+endforeach()
+if(TARGET xlink::record_io_linux AND TARGET xlink::uart AND TARGET xlink::udp)
+    add_executable(xlink_record_io_contract integration/record_io.c)
+    target_link_libraries(
+        xlink_record_io_contract
+        PRIVATE xlink::uart xlink::udp xlink::record_io_linux
+    )
+    add_test(NAME integration.record-io COMMAND xlink_record_io_contract)
+endif()
+if(TARGET xlink_runtime_demo)
+    add_test(NAME integration.runtime-example COMMAND xlink_runtime_demo)
 endif()
 if(TARGET xlink::time)
     xlink_contract(clock time)
@@ -27,7 +43,7 @@ if(TARGET xlink::assurance)
         NAME integration.assurance-resources
         COMMAND
             "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/integration/assurance/measure.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/assurance/measure.py"
     )
 endif()
 if(TARGET xlink::security_linux)
@@ -40,30 +56,16 @@ if(TARGET xlink::security_linux)
         target_link_options(test_security_linux PRIVATE "LINKER:--wrap=fsync")
     endif()
 endif()
-if(TARGET xlink_ref_leaf)
-    add_executable(
-        xlink_leaf_contract
-        integration/deployment/leaf/contract.c
-        "${PROJECT_SOURCE_DIR}/examples/robot/leaf/leaf.c"
-    )
-    target_include_directories(
-        xlink_leaf_contract
-        PRIVATE
-            "${PROJECT_SOURCE_DIR}/examples/robot/leaf"
-            "${PROJECT_SOURCE_DIR}/examples/robot"
-    )
-    target_link_libraries(xlink_leaf_contract PRIVATE xlink::endpoint)
+if(TARGET xlink_ref_leaf_role)
+    add_executable(xlink_leaf_contract integration/deployment/leaf/contract.c)
+    target_link_libraries(xlink_leaf_contract PRIVATE xlink_ref_leaf_role)
     add_test(NAME deployment.leaf COMMAND xlink_leaf_contract)
 endif()
 if(TARGET xlink_ref_config)
-    add_executable(
-        xlink_ref_config_lease
-        integration/deployment/config/lease.c
-        "${PROJECT_SOURCE_DIR}/examples/robot/config/client.c"
-    )
+    add_executable(xlink_ref_config_lease integration/deployment/config/lease.c)
     target_link_libraries(
         xlink_ref_config_lease
-        PRIVATE xlink::messaging xlink_ref_files
+        PRIVATE xlink_ref_config_client
     )
     add_test(NAME deployment.config-lease COMMAND xlink_ref_config_lease)
     add_test(
@@ -74,23 +76,16 @@ if(TARGET xlink_ref_config)
             "$<TARGET_FILE:xlink_ref_config>"
     )
 endif()
-if(TARGET xlink_ref_relay)
-    add_executable(
-        xlink_relay_udp_contract
-        integration/deployment/relay/udp.c
-        "${PROJECT_SOURCE_DIR}/examples/robot/relay/udp.c"
-    )
-    target_include_directories(
-        xlink_relay_udp_contract
-        PRIVATE "${PROJECT_SOURCE_DIR}/examples/robot/relay"
-    )
-    target_link_libraries(xlink_relay_udp_contract PRIVATE xlink::network)
+if(TARGET xlink_ref_udp_role)
+    add_executable(xlink_relay_udp_contract integration/deployment/relay/udp.c)
+    target_link_libraries(xlink_relay_udp_contract PRIVATE xlink_ref_udp_role)
     add_test(NAME deployment.udp COMMAND xlink_relay_udp_contract)
 endif()
 if(
     TARGET xlink_ref_relay
     AND TARGET xlink_ref_controller
     AND TARGET xlink_ref_config
+    AND TARGET xlink_ref_leaf
 )
     add_test(
         NAME deployment.robot-contract
@@ -114,18 +109,22 @@ endif()
 if(TARGET xlink_trusted_sample)
     add_test(NAME integration.trusted-sample COMMAND xlink_trusted_sample)
 endif()
-add_executable(xlink_kernel_vectors integration/kernel_vectors.c)
-target_link_libraries(xlink_kernel_vectors PRIVATE xlink::kernel)
-add_test(
-    NAME integration.kernel-vectors
-    COMMAND
-        "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_kernel_vectors.py" --peer
-        "$<TARGET_FILE:xlink_kernel_vectors>"
-)
+if(TARGET xlink::kernel)
+    add_executable(xlink_kernel_vectors integration/kernel_vectors.c)
+    target_link_libraries(xlink_kernel_vectors PRIVATE xlink::kernel)
+    add_test(
+        NAME integration.kernel-vectors
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_kernel_vectors.py"
+            --peer "$<TARGET_FILE:xlink_kernel_vectors>"
+    )
+endif()
+if(TARGET xlink::can)
+    xlink_contract(transport can)
+    xlink_contract(transport_rx can)
+endif()
 if(TARGET xlink::transport)
-    xlink_contract(transport transport)
-    xlink_contract(transport_rx transport)
     xlink_contract(transport_budget transport)
     if(TARGET xlink_transport_schedule)
         add_test(
@@ -143,7 +142,7 @@ if(TARGET xlink::messaging)
         NAME integration.messaging-resources
         COMMAND
             "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/integration/messaging/measure.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/messaging/measure.py"
     )
 endif()
 if(TARGET xlink::messaging_can)
@@ -159,19 +158,8 @@ if(TARGET xlink::messaging_can)
         NAME integration.messaging-event-can
         COMMAND xlink_messaging_can_demo event
     )
-    add_executable(
-        xlink_messaging_stream_can
-        integration/messaging/can_stream.c
-        "${PROJECT_SOURCE_DIR}/examples/reliable_rpc/can_link.c"
-    )
-    target_include_directories(
-        xlink_messaging_stream_can
-        PRIVATE "${PROJECT_SOURCE_DIR}/examples/reliable_rpc"
-    )
-    target_link_libraries(
-        xlink_messaging_stream_can
-        PRIVATE xlink::messaging_can
-    )
+    add_executable(xlink_messaging_stream_can integration/can_stream.c)
+    target_link_libraries(xlink_messaging_stream_can PRIVATE xlink_demo_can)
     add_test(
         NAME integration.messaging-stream-can
         COMMAND xlink_messaging_stream_can
@@ -179,14 +167,14 @@ if(TARGET xlink::messaging_can)
 endif()
 if(TARGET xlink::network)
     xlink_contract(router network)
-    if(TARGET xlink::security)
+    if(XLINK_BUILD_PROTECTED_ROUTING)
         xlink_contract(protected_router network)
     endif()
     add_test(
         NAME integration.network-resources
         COMMAND
             "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/integration/network/measure.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/network/measure.py"
     )
 endif()
 if(TARGET xlink::network_can)
@@ -199,10 +187,13 @@ endif()
 if(TARGET xlink_routed_rpc)
     add_test(NAME integration.routed-rpc COMMAND xlink_routed_rpc)
 endif()
-if(TARGET xlink::endpoint)
-    xlink_contract(endpoint endpoint)
+if(TARGET xlink::can_publisher)
+    xlink_contract(can_publisher can_publisher)
+endif()
+if(TARGET xlink::endpoint_can)
     add_executable(xlink_transport_vectors integration/transport_vectors.c)
-    target_link_libraries(xlink_transport_vectors PRIVATE xlink::endpoint)
+    target_link_libraries(xlink_transport_vectors PRIVATE xlink::endpoint_can)
+    target_include_directories(xlink_transport_vectors PRIVATE support)
     add_test(
         NAME integration.transport-vectors
         COMMAND
@@ -214,9 +205,10 @@ if(TARGET xlink::endpoint)
         xlink_transport_endpoint_vectors
         integration/transport_endpoint.c
     )
+    target_include_directories(xlink_transport_endpoint_vectors PRIVATE support)
     target_link_libraries(
         xlink_transport_endpoint_vectors
-        PRIVATE xlink::endpoint
+        PRIVATE xlink::endpoint_can
     )
     add_test(
         NAME integration.transport-endpoints
@@ -229,14 +221,18 @@ if(TARGET xlink::endpoint)
         NAME integration.transport-resources
         COMMAND
             "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/integration/transport/measure.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/transport/measure.py"
     )
 endif()
-if(TARGET xlink::socketcan_transport AND TARGET xlink::endpoint)
+if(TARGET xlink::socketcan_transport AND TARGET xlink::endpoint_can)
     add_executable(xlink_transport_socketcan integration/transport_socketcan.c)
+    target_include_directories(xlink_transport_socketcan PRIVATE support)
     target_link_libraries(
         xlink_transport_socketcan
-        PRIVATE xlink::socketcan_transport xlink::endpoint
+        PRIVATE
+            xlink::socketcan_transport
+            xlink::endpoint_can
+            xlink_demo_raw_can
     )
     add_test(
         NAME integration.transport-socketcan
@@ -246,12 +242,14 @@ endif()
 if(TARGET xlink_kernel_local)
     add_test(NAME integration.kernel-local COMMAND xlink_kernel_local)
 endif()
-add_test(
-    NAME integration.kernel-resources
-    COMMAND
-        "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/integration/kernel/measure.py"
-)
+if(TARGET xlink::kernel)
+    add_test(
+        NAME integration.kernel-resources
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/kernel/measure.py"
+    )
+endif()
 add_test(
     NAME integration.installed-sdk
     COMMAND
@@ -262,20 +260,7 @@ add_test(
         "-DBIN_SUBDIR=${CMAKE_INSTALL_BINDIR}"
         "-DSTATIC_PREFIX=${CMAKE_STATIC_LIBRARY_PREFIX}"
         "-DSTATIC_SUFFIX=${CMAKE_STATIC_LIBRARY_SUFFIX}"
-        "-DWITH_CODEC=$<TARGET_EXISTS:xlink_codec>"
-        "-DWITH_TIME=$<TARGET_EXISTS:xlink_time>"
-        "-DWITH_SECURITY=$<TARGET_EXISTS:xlink_security>"
-        "-DWITH_MANAGEMENT=$<TARGET_EXISTS:xlink_management>"
-        "-DWITH_ASSURANCE=$<TARGET_EXISTS:xlink_assurance>"
-        "-DWITH_SECURITY_LINUX=$<TARGET_EXISTS:xlink_security_linux>"
-        "-DWITH_NETWORK=$<TARGET_EXISTS:xlink_network>"
-        "-DWITH_NETWORK_CAN=$<TARGET_EXISTS:xlink_network_can>"
-        "-DWITH_GATEWAY=$<TARGET_EXISTS:xlink_gateway>"
-        "-DWITH_MESSAGING=$<TARGET_EXISTS:xlink_messaging>"
-        "-DWITH_MESSAGING_CAN=$<TARGET_EXISTS:xlink_messaging_can>"
-        "-DWITH_ENDPOINT=$<TARGET_EXISTS:xlink_endpoint>"
-        "-DWITH_TRANSPORT=$<TARGET_EXISTS:xlink_transport>"
-        "-DWITH_SOCKETCAN_TRANSPORT=$<TARGET_EXISTS:xlink_socketcan_transport>"
+        "-DCOMPONENTS=$<JOIN:${XLINK_CAPABILITIES},,>"
         "-DC_COMPILER=${CMAKE_C_COMPILER}"
         "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
         "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
@@ -356,5 +341,22 @@ if(XLINK_BUILD_FUZZER)
     )
     target_link_options(xlink_fuzz PRIVATE -fsanitize=fuzzer,address,undefined)
 endif()
+add_test(
+    NAME integration.profiles
+    COMMAND
+        "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+        "-DSDK_TEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/profiles/$<CONFIG>"
+        "-DGENERATOR=${CMAKE_GENERATOR}"
+        "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+        "-DGENERATOR_TOOLSET=${CMAKE_GENERATOR_TOOLSET}"
+        "-DBUILD_CONFIG=$<CONFIG>" "-DC_COMPILER=${CMAKE_C_COMPILER}" -P
+        "${CMAKE_CURRENT_SOURCE_DIR}/integration/profiles.cmake"
+)
+add_test(
+    NAME qualification.hil-evidence
+    COMMAND
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/hil/qualify.py"
+        --self-test
+)
 get_property(cases DIRECTORY PROPERTY TESTS)
 set_tests_properties(${cases} PROPERTIES TIMEOUT 90)

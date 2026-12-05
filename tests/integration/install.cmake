@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.21)
+
 file(REMOVE_RECURSE "${SDK_TEST_DIR}")
 set(prefix "${SDK_TEST_DIR}/relocated")
 execute_process(
@@ -8,9 +10,22 @@ execute_process(
 )
 file(RENAME "${SDK_TEST_DIR}/original" "${prefix}")
 
-# Keep the expected product surface independent of the producer's install rules.
-set(present kernel)
-set(missing
+include("${FIXTURE}/expected.cmake")
+string(REPLACE "," ";" present "${COMPONENTS}")
+if(NOT present)
+    message(FATAL_ERROR "Pass the configured SDK component selection")
+endif()
+set(expected_headers ${expected_common_headers})
+set(missing ${expected_components})
+foreach(component IN LISTS present)
+    if(NOT component IN_LIST expected_components)
+        message(FATAL_ERROR "Unrecognized public component '${component}'")
+    endif()
+    list(APPEND expected_headers ${expected_headers_${component}})
+    list(REMOVE_ITEM missing "${component}")
+endforeach()
+list(
+    APPEND missing
     wire
     reliable
     rpc
@@ -18,107 +33,6 @@ set(missing
     ota
     unavailable_test_component
 )
-set(expected_headers base/status.h runtime/kernel.h)
-if(WITH_CODEC)
-    list(APPEND present codec)
-    list(
-        APPEND expected_headers
-        codec/canonical.h
-        codec/compact.h
-        codec/protected.h
-    )
-else()
-    list(APPEND missing codec)
-endif()
-foreach(
-    component
-    IN
-    ITEMS time security management assurance security_linux
-)
-    string(TOUPPER "${component}" setting)
-    if(WITH_${setting})
-        list(APPEND present ${component})
-    else()
-        list(APPEND missing ${component})
-    endif()
-endforeach()
-if(WITH_TIME)
-    list(APPEND expected_headers time/clock.h)
-endif()
-if(WITH_SECURITY)
-    list(APPEND expected_headers security/session.h)
-endif()
-if(WITH_MANAGEMENT)
-    list(APPEND expected_headers management/snapshot.h)
-endif()
-if(WITH_ASSURANCE)
-    list(APPEND expected_headers security/assurance.h)
-endif()
-if(WITH_SECURITY_LINUX)
-    list(APPEND expected_headers ports/linux/security.h)
-endif()
-if(WITH_TRANSPORT)
-    list(APPEND present transport)
-    list(
-        APPEND expected_headers
-        bindings/can/frame.h
-        transport/budget.h
-        transport/rx.h
-        transport/tx.h
-    )
-else()
-    list(APPEND missing transport)
-endif()
-if(WITH_MESSAGING)
-    list(APPEND present messaging)
-    list(
-        APPEND expected_headers
-        messaging/delivery.h
-        messaging/port.h
-        messaging/stream.h
-    )
-else()
-    list(APPEND missing messaging)
-endif()
-if(WITH_MESSAGING_CAN)
-    list(APPEND present messaging_can)
-    list(APPEND expected_headers messaging/can.h)
-else()
-    list(APPEND missing messaging_can)
-endif()
-if(WITH_NETWORK)
-    list(APPEND present network)
-    list(APPEND expected_headers network/router.h)
-else()
-    list(APPEND missing network)
-endif()
-if(WITH_NETWORK_CAN)
-    list(APPEND present network_can)
-    list(APPEND expected_headers network/can.h)
-else()
-    list(APPEND missing network_can)
-endif()
-if(WITH_GATEWAY)
-    list(APPEND present gateway)
-    list(APPEND expected_headers network/gateway.h)
-else()
-    list(APPEND missing gateway)
-endif()
-if(WITH_NETWORK OR WITH_ENDPOINT)
-    list(APPEND expected_headers base/requirements.h)
-endif()
-if(WITH_ENDPOINT)
-    list(APPEND present endpoint)
-    list(APPEND expected_headers bindings/can/publisher.h runtime/endpoint.h)
-else()
-    list(APPEND missing endpoint)
-endif()
-if(WITH_SOCKETCAN_TRANSPORT)
-    list(APPEND present socketcan_transport)
-    list(APPEND expected_headers ports/linux/socketcan.h)
-else()
-    list(APPEND missing socketcan_transport)
-endif()
 set(installed "${prefix}/${INCLUDE_SUBDIR}/xlink")
 file(GLOB_RECURSE installed_headers RELATIVE "${installed}" "${installed}/*")
 list(SORT expected_headers)
@@ -179,7 +93,7 @@ foreach(component IN ITEMS default ${present})
     set(allow_ssl OFF)
     set(disable_ssl ON)
     if(
-        WITH_SECURITY_LINUX
+        "security_linux" IN_LIST present
         AND (component STREQUAL "default" OR component STREQUAL "security_linux")
     )
         set(allow_ssl ON)
@@ -208,6 +122,15 @@ foreach(component IN ITEMS default ${present})
     endforeach()
 endforeach()
 
+# Repeated package loads preserve previous imports. Optional dependencies that
+# are not usable must leave the previously imported targets untouched.
+execute_process(
+    COMMAND
+        ${configure} -B "${SDK_TEST_DIR}/additive" -DCONSUMER_LANGUAGE=C
+        -DADDITIVE=ON -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
+    COMMAND_ERROR_IS_FATAL ANY
+)
+
 # Check the package's own rejection message; a compiler failure cannot satisfy it.
 foreach(component IN LISTS missing)
     execute_process(
@@ -218,27 +141,34 @@ foreach(component IN LISTS missing)
         ERROR_VARIABLE error
         OUTPUT_QUIET
     )
-    if(result EQUAL 0 OR NOT error MATCHES "set XLink_FOUND to FALSE")
+    if(
+        result EQUAL 0
+        OR NOT error
+            MATCHES
+            "Unavailable XLink components or dependencies: ${component}"
+    )
         message(
             FATAL_ERROR
             "Expected the SDK to reject '${component}': ${error}"
         )
     endif()
 endforeach()
-execute_process(
-    COMMAND
-        ${configure} -B "${SDK_TEST_DIR}/old-major" -DCONSUMER_LANGUAGE=C
-        -DREJECT_MAJOR=1
-    RESULT_VARIABLE result
-    ERROR_VARIABLE error
-    OUTPUT_QUIET
-)
-if(result EQUAL 0 OR NOT error MATCHES "requested version .1.")
-    message(
-        FATAL_ERROR
-        "Expected the SDK to reject the Wire v1 package major: ${error}"
+foreach(major IN ITEMS 1 2)
+    execute_process(
+        COMMAND
+            ${configure} -B "${SDK_TEST_DIR}/old-major" -DCONSUMER_LANGUAGE=C
+            "-DREJECT_MAJOR=${major}"
+        RESULT_VARIABLE result
+        ERROR_VARIABLE error
+        OUTPUT_QUIET
     )
-endif()
+    if(result EQUAL 0 OR NOT error MATCHES "requested version .${major}.")
+        message(
+            FATAL_ERROR
+            "Expected the SDK to reject package major ${major}: ${error}"
+        )
+    endif()
+endforeach()
 list(LENGTH installed_headers header_count)
 message(
     STATUS

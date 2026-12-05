@@ -6,7 +6,7 @@
  * \date            2026-12-03
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/messaging/can.h>
+#include <xlink/bindings/can/messaging.h>
 
 int main(void) {
     return xlink_messaging_can_send(NULL, NULL, 0) == XLINK_INVALID &&

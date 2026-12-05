@@ -43,4 +43,4 @@
 | 同一组消息由两条边到达，同域环形拓扑存在错误路由 | 命中去重项的副本不产生新分支；即使单播路由成环，合法 Router 的转发次数仍受初始 hops 限制。 |
 | 同一逻辑节点从旧板迁到新板；收到指向旧目标代次的执行请求 | 新端点没有业务副作用；新代次重新准入成功的请求才可交付。 |
 
-运行 `python3 docs/specification/vectors/check_contracts.py` 复算 ROUTE-ADMISSION。M5 的生产夹具在有损多跳和静态组分发工作负载上验证逐跳余量、所选出口、重复抑制和业务交付次数。[生产装配与复验](m5-network.md)[合同向量](vectors/contracts.json)
+运行 `python3 tests/vectors/check_contracts.py` 复算 ROUTE-ADMISSION。M5 的生产夹具在有损多跳和静态组分发工作负载上验证逐跳余量、所选出口、重复抑制和业务交付次数。[生产装配与复验](m5-network.md)[合同向量](../../tests/vectors/contracts.json)

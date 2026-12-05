@@ -1,6 +1,6 @@
 # 007 · Canonical 表示与逐跳信封
 
-生产组件 `xlink::codec` 读写 M1 选定的 Canonical A。它处理完整逐跳信封，读写调用方提供的字段和缓冲。由 `xlink::endpoint` 接入业务 Flow 时，运行时另外核对部署清单、代次和接纳权限。[编解码接口](../../include/xlink/codec/canonical.h) · [端点适配](../../src/runtime/endpoint.c) · [M1 实验结果](m1-results.md)
+生产组件 `xlink::codec` 读写 M1 选定的 Canonical A。它处理完整逐跳信封，读写调用方提供的字段和缓冲。由 `xlink::endpoint_can` 接入业务 Flow 时，运行时另外核对部署清单、代次和接纳权限。[编解码接口](../../include/xlink/codec/canonical.h) · [端点适配](../../src/bindings/can/endpoint.c) · [M1 实验结果](m1-results.md)
 
 [English](en/007-canonical-encoding.md)
 
@@ -102,8 +102,8 @@ a1 00 01 26 04 00 01 01 02 01 40 00 41 00 01 00
 独立应用可从已安装的 SDK 只请求 Codec 组件。下面的 `capture` 是应用已有的 CMake 目标。
 
 ```cmake
-find_package(XLink 2 CONFIG REQUIRED COMPONENTS codec)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS codec)
 target_link_libraries(capture PRIVATE xlink::codec)
 ```
 
-运行 `python3 docs/specification/vectors/check_encoding.py`。编码校验器输出还原后的逻辑描述，后续的在途匹配、时间判定和端点采用分别由[消息合同](005-message-semantics.md)和[时间合同](013-time-model.md)验收。固定样本同时覆盖损坏的内外 CRC、合法 CRC 下的截短 TLV、未知关键项的转发和端点拒绝、错误代次及回复关联。M1 对比了布局及目标成本，M3 用同一组记录检验单跳收发与当前独立编解码器。[已知答案向量](vectors/encoding.json) · [Compact 与 Local](008-compact-encoding.md)
+运行 `python3 tests/vectors/check_encoding.py`。编码校验器输出还原后的逻辑描述，后续的在途匹配、时间判定和端点采用分别由[消息合同](005-message-semantics.md)和[时间合同](013-time-model.md)验收。固定样本同时覆盖损坏的内外 CRC、合法 CRC 下的截短 TLV、未知关键项的转发和端点拒绝、错误代次及回复关联。M1 对比了布局及目标成本，M3 用同一组记录检验单跳收发与当前独立编解码器。[已知答案向量](../../tests/vectors/encoding.json) · [Compact 与 Local](008-compact-encoding.md)

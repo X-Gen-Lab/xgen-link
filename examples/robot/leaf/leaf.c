@@ -22,7 +22,7 @@ robot_leaf_publish(robot_leaf_t* leaf,
     if (!leaf->admitted) {
         return XLINK_DENIED;
     }
-    const xlink_kernel_message_t sample = {
+    const xlink_can_compact_message_t sample = {
         .source_generation = leaf->port->source_generation,
         .target_generation = leaf->port->target_generation,
         .sequence = leaf->sequence,

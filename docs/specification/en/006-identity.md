@@ -41,4 +41,4 @@ Allocate state only for enabled capabilities and admitted peers, Flows, transact
 - **RPC-CLIENT**. A pending transaction 0 from a new generation receives an old RESPONSE, an old responder generation or the wrong responder endpoint. Each leaves the completion count intact. A matching reply can settle an operation only once.
 - **SECURITY-LEASE**. The sender reserves counters [0,8), consumes 0 and 1, then restarts. A successful new lease starts at 8. Changing only the key label still uses the same allocator. With receive high-water mark 10, an invalid tag on counter 50 leaves the watermark at 10. Subsequent valid counters use the same window.
 
-[Executable contract traces](../vectors/contracts.json) · [中文](../006-identity.md)
+[Executable contract traces](../../../tests/vectors/contracts.json) · [中文](../006-identity.md)

@@ -9,8 +9,8 @@
  */
 #include "feedback_bus.h"
 #include <string.h>
+#include <xlink/bindings/can/tx.h>
 #include <xlink/codec/compact.h>
-#include <xlink/transport/tx.h>
 
 #define DIAGNOSTIC_ID UINT32_C(0x18000201)
 #define FEEDBACK_ID   UINT32_C(0x04000124)

@@ -1,0 +1,108 @@
+{
+  "mcu": "cortex-m0",
+  "source_sha256": "73532abe403403dd5f483a2fcc145e43d81937584908eaf3f57ca37c113674f2",
+  "toolchain": {
+    "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
+    "linker": "GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616",
+    "library_sha256": {
+      "libgcc.a": "c822b64c0f5c5e345de2e16e7c19ce90afa6eba66d44c83199063b22a83c6bda",
+      "libc.a": "8f7ef1234c214684d3e0ec33f1b39e07dd74af8d948c2e372c839342f5cb860b"
+    },
+    "simulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+  },
+  "optimization": "-Os -DNDEBUG -fno-lto",
+  "cases": {
+    "reliable": {
+      "linked": true,
+      "linked_api": [
+        "xlink_delivery_cancel",
+        "xlink_delivery_close",
+        "xlink_delivery_ingress",
+        "xlink_delivery_init",
+        "xlink_delivery_resolve",
+        "xlink_delivery_step",
+        "xlink_delivery_submit",
+        "xlink_messaging_claim",
+        "xlink_messaging_local_send",
+        "xlink_messaging_local_step"
+      ],
+      "text": 6536,
+      "data": 352,
+      "bss": 136,
+      "flash_span": 6888,
+      "static_span": 488,
+      "sram_symbols": {
+        "s_adoptions": 1,
+        "s_completions": 1,
+        "s_replies": 1,
+        "s_client_data": 2,
+        "s_pending_data": 2,
+        "s_request_data": 2,
+        "s_result_data": 2,
+        "s_server_data": 2,
+        "s_client_peer": 16,
+        "s_received": 16,
+        "s_server_peer": 16,
+        "s_client": 24,
+        "s_client_ids": 24,
+        "s_server": 24,
+        "s_server_ids": 24,
+        "s_pending": 56,
+        "s_history": 72,
+        "s_to_client": 96,
+        "s_to_server": 96,
+        "alignment_and_gaps": 11
+      },
+      "stack_top": 536887296,
+      "lowest_sp": 536886856,
+      "stack_bytes": 440,
+      "instructions_reset_to_exit_trap": 11527,
+      "remaining_sram": 15456
+    },
+    "stream": {
+      "linked": true,
+      "linked_api": [
+        "xlink_messaging_claim",
+        "xlink_messaging_local_send",
+        "xlink_messaging_local_step",
+        "xlink_stream_accept",
+        "xlink_stream_deinit",
+        "xlink_stream_finish",
+        "xlink_stream_grant",
+        "xlink_stream_init",
+        "xlink_stream_open",
+        "xlink_stream_progress",
+        "xlink_stream_step",
+        "xlink_stream_write"
+      ],
+      "text": 5336,
+      "data": 192,
+      "bss": 224,
+      "flash_span": 5528,
+      "static_span": 416,
+      "sram_symbols": {
+        "s_data_acks": 1,
+        "s_fin_acks": 1,
+        "s_finishes": 1,
+        "s_writes": 1,
+        "s_duplicate": 2,
+        "s_pending": 2,
+        "s_to_receiver_data": 2,
+        "s_to_sender_data": 2,
+        "s_store": 4,
+        "s_receiver_ids": 24,
+        "s_sender_ids": 24,
+        "s_receiver": 80,
+        "s_sender": 80,
+        "s_to_receiver": 96,
+        "s_to_sender": 96,
+        "alignment_and_gaps": 0
+      },
+      "stack_top": 536887296,
+      "lowest_sp": 536887040,
+      "stack_bytes": 256,
+      "instructions_reset_to_exit_trap": 13796,
+      "remaining_sram": 15712
+    }
+  }
+}

@@ -1,81 +1,48 @@
 # XGen Link
 
-XGen Link is a C11 SDK for communication between embedded nodes, with reliable events, request/reply transactions, bounded streams and static multi-hop routing. Nodes on one chip share a runtime and exchange bounded, caller-owned records. On a CAN link, the sender can switch channels at each frame boundary. Applications choose the capabilities and storage they need at build time.
+XGen Link is a C11 communication SDK for embedded nodes. It gives local samples, reliable events, RPC, bounded streams and static multi-hop routes explicit resource and lifetime contracts. A deployment can use a fixed Compact CAN publisher, the local kernel or an application runtime with selected CAN, UART and UDP links.
 
-[中文开发手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English handbook](https://x-gen-lab.github.io/xgen-link/en/)
+[中文手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English handbook](https://x-gen-lab.github.io/xgen-link/en/)
 
-## Run two local nodes
+## Run the application runtime
 
-A clean checkout needs CMake 3.21 or newer and a C compiler. Enable the examples, build and run the two-node deployment on a host.
+Use a C11 compiler and CMake 3.21 or newer. From a fresh checkout, enable examples and run a local publish and dispatch.
 
 ```sh
 cmake -S . -B build/first -DXLINK_BUILD_EXAMPLES=ON
-cmake --build build/first
-./build/first/examples/xlink_kernel_local
+cmake --build build/first --parallel 4
+./build/first/examples/runtime/xlink_runtime_demo
 ```
-
-The source node publishes a velocity sample and immediately reuses its input. A later runtime step delivers the copy to the destination. The example prints the following values.
 
 ```text
-flow=70001 sequence=16909060 linear=-123 mm/s angular=45 mrad/s
+sample=23 work=1
 ```
 
-Run `./build/first/examples/xlink_transport_schedule` to see a control sample take the next Classic CAN frame while a background record is still in progress. The guide gives the frame sequence and the assumptions behind its timing. [Single-hop transport](docs/specification/en/m3-transport.md)
+The example uses `<xlink/xlink.h>` with a static deployment and a caller-owned runtime. The receiver runs during a later owner step. The same build provides CAN scheduling, routed RPC, a gateway and the Linux robot reference deployment. [Quick start](docs/zh/quickstart.md) · [Application example](examples/runtime/) · [Reference deployment](docs/specification/en/m7-deployment.md)
 
-Run `./build/first/examples/xlink_messaging_demo` to drop the first RPC reply and recover it through a retry. The handler runs once and returns 42. [Reliable delivery](docs/specification/en/m4-delivery.md)
+## Choose capabilities
 
-Run `./build/first/examples/xlink_routed_rpc` to follow an RPC from Classic CAN across two routers and two CAN FD hops. Run `./build/first/examples/xlink_gateway_rpc` to follow two linked RPCs across a domain boundary. [Routing and gateways](docs/specification/en/m5-network.md)
+Set `XLINK_PROFILE` to `micro`, `local`, `embedded`, `router` or `full` in a fresh build directory. Component options can override profile defaults. The micro profile includes the fixed Compact publisher and its codec and frame definitions. The local profile provides the kernel.
 
-On Linux with OpenSSL 3 development headers, enable `-DXLINK_BUILD_SECURITY_LINUX=ON` in a fresh example build and run `xlink_trusted_sample`. It exercises authenticated source time, a protected route and a policy update. [Trusted sample and recovery](docs/specification/en/m6-assurance.md)
-
-## Run the heterogeneous robot deployment
-
-On Linux, use the example build above and Python 3.10 or newer. A 512 B leaf publishes a Compact sample. The controller limits its linear velocity and sends the adopted value through a relay to Linux. A separate configuration RPC returns the applied limit after the first reply is lost.
-
-```sh
-python3 examples/robot/run.py --build build/first --output build/m7-native
-```
-
-The output directory holds the records exchanged by the roles and a trace of the run. The guide shows how to run the same workload on simulated ATtiny85, Cortex-M0 and ATmega644P CPUs and how to use a Linux virtual CAN interface. [Reference deployment and resource measurements](docs/specification/en/m7-deployment.md)
-
-## Consume the installed SDK
+Install a configured build and request the component used by the application.
 
 ```sh
 cmake --install build/first --prefix "$PWD/build/sdk"
 ```
 
-Point the application's `CMAKE_PREFIX_PATH` at that directory and select its components. A codec consumer can encode a Canonical record or borrow a Compact payload without importing runtime state.
-
 ```cmake
-find_package(XLink 2 CONFIG REQUIRED COMPONENTS codec)
-target_link_libraries(device PRIVATE xlink::codec)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS runtime)
+target_link_libraries(device PRIVATE xlink::runtime)
 ```
 
-| SDK component | Responsibility |
-| --- | --- |
-| `xlink::kernel` | Local nodes, endpoint dispatch, generation checks and static storage |
-| `xlink::codec` | Canonical A and Compact bytes, integrity and borrowed decode views |
-| `xlink::transport` | Raw CAN frames, bounded TX/RX and scheduling budgets |
-| `xlink::endpoint` | Authorized runtime-to-CAN delivery and the fixed Compact publisher |
-| `xlink::socketcan_transport` | Nonblocking Linux CAN_RAW descriptor access |
-| `xlink::messaging` | Reliable EVENT and RPC, bounded stop-and-wait streams and a local copy mailbox |
-| `xlink::messaging_can` | Canonical encoding and admission for messaging endpoints over CAN |
-| `xlink::network` | Trusted static unicast routes, multicast branches and deferred local delivery |
-| `xlink::network_can` | Bind complete Canonical envelopes to preadmitted CAN lanes |
-| `xlink::gateway` | Terminate one authorized RPC and correlate a new transaction in another domain |
-| `xlink::time` | Bounded time evidence, source age and reservation intervals |
-| `xlink::security` | Directional AEAD sessions, durable nonce reservation and replay checks |
-| `xlink::management` | Transactional policy snapshots and bounded discovery candidates |
-| `xlink::assurance` | Authenticated admission and rechecks against current policy and source age |
-| `xlink::security_linux` | Optional OpenSSL provider and durable file counter store |
+Point the application's `CMAKE_PREFIX_PATH` at the installation. A tool that only reads record bytes can request `codec`. A Linux CAN driver user can request `socketcan_transport`. [Component and profile reference](docs/reference/en/README.md) · [C API](https://x-gen-lab.github.io/xgen-link/en/api.html)
 
-Public headers follow these responsibilities under `include/xlink/`. The architecture chapter maps them to their implementation directories. [Source map](docs/specification/en/002-architecture.md) · [C API](https://x-gen-lab.github.io/xgen-link/en/api.html)
+## Generate a deployment
 
-## Deployment and qualification
+The host tools validate nodes, Flow, links and fixed-width schemas, then emit static C and a versioned manifest. The manifest and resource ledger can accompany the installed firmware. The generated CAN project can be read by XLink Studio. [Configuration and Studio](docs/guide/en/configuration.md)
 
-- Run the same two-node ownership contract on FreeRTOS or Zephyr. The OS posts copied events and one task owns the protocol state. [FreeRTOS](examples/multi_node/freertos/) · [Zephyr](examples/multi_node/zephyr/)
-- Use the installed Compact codec from an allocation-free Rust application. [Rust binding](bindings/rust/)
-- Compare firmware Flash, static SRAM and observed stack on AVR and Cortex-M0, and distinguish simulator results from product timing. [Local runtime](docs/specification/en/m2-kernel.md) · [CAN qualification](docs/specification/en/m3-transport.md)
-- Trace lost acknowledgements, cached replies and stream credit across the M4 delivery paths. [Reliable delivery](docs/specification/en/m4-delivery.md) · [Milestones](docs/specification/en/README.md) · [Build and test](CONTRIBUTING.md)
+## Verify a product path
 
-SDK 2 keeps the M1 record bytes. The previous Wire v1 product, its tools and handbook are available at their last integrated revision. [Historical source](https://github.com/X-Gen-Lab/xgen-link/tree/60d20e55f128695ca25a5b47bcb42e168e936283)
+Run the contract suite, target images and heterogeneous deployment, then record timing, storage and fault behavior on the selected hardware. Lab evidence remains pending for M8. [Qualification](docs/qualification/en/README.md) · [Build and test](CONTRIBUTING.md)
+
+Canonical A and Compact wire definitions are published as executable contracts. SDK 2.4.0 and Wire v1 are available at their fixed revisions. [Specification](docs/specification/en/README.md) · [SDK 2.4.0](https://github.com/X-Gen-Lab/xgen-link/tree/9fa8caab17b277a01b47e37116ea0870d4bc95a9) · [Wire v1](https://github.com/X-Gen-Lab/xgen-link/tree/60d20e55f128695ca25a5b47bcb42e168e936283)

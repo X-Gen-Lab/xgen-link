@@ -1,0 +1,29 @@
+{
+  "mcu": "attiny85",
+  "source_sha256": "db6b30abc61bc789ecf4f84e914b9b914587cc61b221ca1ec4bd25a320acd135",
+  "toolchain": {
+    "compiler": "avr-gcc (GCC) 7.3.0",
+    "linker": "GNU ld (GNU Binutils) 2.26.20160125",
+    "library_sha256": {
+      "libgcc.a": "7d60c0b1f5d9441149dc645a35527ae02b5da1ef0c45801be42380bda520832d",
+      "libc.a": "1db13c8db759e78183e9fc12989a93f88c2e1cac3d58f4eb882fba0863df0ebf",
+      "crtattiny85.o": "ee371ae53f5a9630aabc4ec47922d04cbce455e983d25ce7bccc806f0068a254"
+    },
+    "simulator": "simavr 1.6"
+  },
+  "optimization": "-Os -DNDEBUG -fno-lto -mcall-prologues",
+  "cases": {
+    "router": {
+      "linked": false,
+      "overflow_bytes": {
+        "text": 6524
+      }
+    },
+    "gateway": {
+      "linked": false,
+      "overflow_bytes": {
+        "text": 11526
+      }
+    }
+  }
+}

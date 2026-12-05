@@ -8,7 +8,7 @@
  */
 #include <stdio.h>
 #include <string.h>
-#include <xlink/network/can.h>
+#include <xlink/bindings/can/network.h>
 
 #define CHECK(expr)                                                            \
     do {                                                                       \

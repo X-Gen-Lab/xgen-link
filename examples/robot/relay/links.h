@@ -9,8 +9,8 @@
 
 #include "../topology.h"
 
-#include <xlink/transport/rx.h>
-#include <xlink/transport/tx.h>
+#include <xlink/bindings/can/rx.h>
+#include <xlink/bindings/can/tx.h>
 
 enum { REF_IO_LIMIT_US = 2000000, REF_ALTERNATE_GENERATION = 2 };
 

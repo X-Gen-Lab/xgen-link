@@ -1,0 +1,11 @@
+[package]
+name = "xlink-codec"
+version = "3.0.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Borrowed Compact samples from the installed XLink C codec"
+links = "xlink_codec_sdk"
+publish = false
+
+[lib]
+path = "src/lib.rs"

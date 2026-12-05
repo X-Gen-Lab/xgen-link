@@ -41,10 +41,10 @@ def observations(lines):
 
 
 def verify(peer):
-    codec_spec = importlib.util.spec_from_file_location("m1_codec", ROOT / "research/m1/codec/check.py")
+    codec_spec = importlib.util.spec_from_file_location("m1_codec", ROOT / "tests/research/m1/codec/check.py")
     codec = importlib.util.module_from_spec(codec_spec)
     codec_spec.loader.exec_module(codec)
-    corpus = json.loads((ROOT / "research/m1/layout/vectors.json").read_text())
+    corpus = json.loads((ROOT / "tests/research/m1/layout/vectors.json").read_text())
     raw = {row["name"]: bytes.fromhex(row["a_pdu"]) for row in corpus["workloads"]}
     for wide in (False, True):
         expected = {}

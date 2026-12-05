@@ -6,12 +6,12 @@ The first production XLink Next component is the separately linkable C11 library
 
 ## Run and integrate
 
-Build the local kernel and host example from the repository root. A library-only build needs CMake 3.21 or later and a C11 compiler. Running the acceptance tests below also requires Python 3.10 or later and a C++17 compiler for the installed SDK consumer. [Runnable deployment](../../../examples/multi_node/main.c)
+Build the local kernel and host example from the repository root. A library-only build needs CMake 3.21 or later and a C11 compiler. Running the acceptance tests below also requires Python 3.10 or later and a C++17 compiler for the installed SDK consumer. [Runnable deployment](../../../examples/local/main.c)
 
 ```sh
 cmake -S . -B build/kernel -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_EXAMPLES=ON -DXLINK_BUILD_TESTS=ON
 cmake --build build/kernel
-./build/kernel/examples/xlink_kernel_local
+./build/kernel/examples/local/xlink_kernel_local
 ctest --test-dir build/kernel --output-on-failure --no-tests=error
 cmake --install build/kernel --prefix "$PWD/build/kernel-sdk"
 ```
@@ -25,7 +25,7 @@ flow=70001 sequence=16909060 linear=-123 mm/s angular=45 mrad/s
 Point `CMAKE_PREFIX_PATH` at the installation prefix, include `<xlink/runtime/kernel.h>` and link the kernel. Requesting the `kernel` component brings in just the local delivery library. [Package configuration](../../../cmake/XLinkConfig.cmake.in)
 
 ```cmake
-find_package(XLink 2 CONFIG REQUIRED COMPONENTS kernel)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS kernel)
 target_link_libraries(app PRIVATE xlink::kernel)
 ```
 
@@ -48,7 +48,7 @@ Independent restarts within one runtime keep its manifest. To migrate an address
 
 **REQUEST and successful RESPONSE.** Records carry a message ID, requester generation and transaction ID. The requester generation matches the source for REQUEST and the destination for RESPONSE. The success outcome is zero. An occupied RPC slot or a slot lent to a callback returns `XLINK_BUSY` on another submission. An operation can use separate request and reply flows. The transaction owner is responsible for service execution, reply correlation and settlement. [Message semantics](005-message-semantics.md)
 
-A main loop, a FreeRTOS task or a Zephyr thread can own the same local kernel. Both RTOS examples read two events from an OS queue. The kernel owner sends a one-byte sample to the peer for each event, steps one item and shuts down after checking delivery in both directions. Each OS supplies the queue and wakeup. A product qualifies its own interrupts and driver completions. [FreeRTOS example](../../../examples/multi_node/freertos) · [Zephyr example](../../../examples/multi_node/zephyr) · [Shared runtime owner](../../../examples/multi_node/owner.c)
+A main loop, a FreeRTOS task or a Zephyr thread can own the same local kernel. Both RTOS examples read two events from an OS queue. The kernel owner sends a one-byte sample to the peer for each event, steps one item and shuts down after checking delivery in both directions. Each OS supplies the queue and wakeup. A product qualifies its own interrupts and driver completions. [FreeRTOS example](../../../examples/local/freertos) · [Zephyr example](../../../examples/local/zephyr) · [Shared runtime owner](../../../examples/local/owner.c)
 
 ## Stepping and shutdown
 
@@ -69,7 +69,7 @@ A callback may request quiescence. Let it return to end the borrow, continue ste
 
 The host interoperability test compares six production callback views field by field against the logical records decoded from M1's fixed bytes. Four SAMPLEs carry 0, 4, 8 and 256 bytes. The remaining records are a REQUEST and a successful RESPONSE. A second run sets the high bits in generations and RPC identities and uses the largest u32 sample sequence to check that the local path preserves their full width. [Six interoperability cases](../../../tests/integration/test_kernel_vectors.py)
 
-The single-node images have two endpoints and one untimed SAMPLE flow. The caller reads the sequence and four velocity bytes from an eight-byte input cell, reuses the cell and verifies delivery, duplicate rejection, quiescence and drain. A second Cortex-M0 image runs the two-node timed example above. The linker map accounts for flash and static SRAM across each complete image. simavr and QEMU record the lowest stack pointer during the corresponding workload. [Leaf firmware](../../../tests/integration/kernel/leaf.c) · [Raw ATtiny85 record](../../../tests/integration/kernel/avr.json) · [Raw records for both Cortex-M0 images](../../../tests/integration/kernel/arm.json)
+The single-node images have two endpoints and one untimed SAMPLE flow. The caller reads the sequence and four velocity bytes from an eight-byte input cell, reuses the cell and verifies delivery, duplicate rejection, quiescence and drain. A second Cortex-M0 image runs the two-node timed example above. The linker map accounts for flash and static SRAM across each complete image. simavr and QEMU record the lowest stack pointer during the corresponding workload. [Leaf firmware](../../../tests/resources/kernel/leaf.c) · [Raw ATtiny85 record](../../../tests/resources/kernel/avr.json) · [Raw records for both Cortex-M0 images](../../../tests/resources/kernel/arm.json)
 
 The table reports the local-kernel workload rebuilt with the current SDK. The original M2 ATtiny85 image used 5,010 B of flash, 86 B static SRAM and 83 B of observed stack. [M2 release measurements](https://github.com/X-Gen-Lab/xgen-link/blob/d23b14620e0add5f94c951b6b53a079e44316471/docs/specification/en/m2-kernel.md)
 
@@ -84,10 +84,10 @@ The ATtiny85's 88 B of static SRAM comprises 27 B for the flow, 15 B for its slo
 
 The M1 Compact image measured on-wire encoding and decoding, with 126 B of static SRAM attributable to representation and configuration. The three M2 images measure local delivery. The two Arm workloads exercise different paths and retain different sections at link time, so their flash sizes cannot be subtracted to price an additional node. Deployments adding a physical driver, nesting interrupts or running other application callbacks must measure that complete path. [M1 resource comparison](m1-results.md)
 
-With AVR GCC, avr-libc, simavr development files, the Arm GNU bare-metal toolchain and QEMU's micro:bit model installed, rebuild from the repository root. Each image retains its ELF and map. Two JSON files record the toolchains, build inputs and stack observations. The Arm file's `two_node` entry covers the timed example. CI also runs the single-node leaf with TI's toolchain for the 16-bit MSP430 ABI. [Measurement command](../../../tests/integration/kernel/measure.py) · [Target CI jobs](../../../.github/workflows/ci.yml)
+With AVR GCC, avr-libc, simavr development files, the Arm GNU bare-metal toolchain and QEMU's micro:bit model installed, rebuild from the repository root. Each image retains its ELF and map. Two JSON files record the toolchains, build inputs and stack observations. The Arm file's `two_node` entry covers the timed example. CI also runs the single-node leaf with TI's toolchain for the 16-bit MSP430 ABI. [Measurement command](../../../tests/resources/kernel/measure.py) · [Target CI jobs](../../../.github/workflows/ci.yml)
 
 ```sh
-python3 tests/integration/kernel/measure.py all --output build/m2-kernel
+python3 tests/resources/kernel/measure.py all --output build/m2-kernel
 ```
 
 M2 qualifies local COPY, atomic static configuration, runtime and sibling isolation, work budgets, generations and callback lifetimes. M3 takes up physical link scheduling, backpressure and driver completion. M4 adds end-to-end retry, deduplication and reliable transactions. M8 measures IRQ/DMA drain, physical latency and application headroom on a product bench. The three M2 results above apply to the simulated local workloads. [M0 milestones](README.md)

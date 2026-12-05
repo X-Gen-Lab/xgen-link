@@ -26,6 +26,9 @@ function(xlink_rtos_owner target)
                 "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/controller/feedback_bus.c"
         )
         target_compile_definitions(${target} PRIVATE XLINK_DEMO_ROBOT=1)
-        target_link_libraries(${target} PRIVATE xlink::endpoint xlink::time)
+        target_link_libraries(
+            ${target}
+            PRIVATE xlink::endpoint_can xlink::time xlink::transport
+        )
     endif()
 endfunction()

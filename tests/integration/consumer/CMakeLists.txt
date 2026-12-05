@@ -1,11 +1,13 @@
 cmake_minimum_required(VERSION 3.21)
 project(ExternalXLink LANGUAGES ${CONSUMER_LANGUAGE})
 
+include(expected.cmake)
+
 set(package_path PATHS "${SDK_PREFIX}" NO_DEFAULT_PATH)
 if(REJECT_COMPONENT)
     find_package(
         XLink
-        2
+        3
         CONFIG
         REQUIRED
         COMPONENTS ${REJECT_COMPONENT} ${package_path}
@@ -18,14 +20,41 @@ if(REJECT_MAJOR)
 endif()
 
 string(REPLACE "," ";" present "${EXPECTED_COMPONENTS}")
-if(COMPONENT STREQUAL "default")
-    find_package(XLink 2 CONFIG REQUIRED ${package_path})
+if(ADDITIVE)
+    set(requestable ${present})
+    list(REMOVE_ITEM requestable security_linux)
+    list(GET requestable 0 first)
+    list(GET requestable -1 last)
+    find_package(XLink 3 CONFIG REQUIRED COMPONENTS ${first} ${package_path})
+    find_package(
+        XLink
+        3
+        CONFIG
+        REQUIRED
+        COMPONENTS ${last}
+        OPTIONAL_COMPONENTS security_linux ${package_path}
+    )
+    if(XLink_security_linux_FOUND)
+        message(
+            FATAL_ERROR
+            "An optional component with a missing dependency was imported"
+        )
+    endif()
+    set(expected_targets
+        ${first}
+        ${last}
+        ${expected_requires_${first}}
+        ${expected_requires_${last}}
+    )
+    list(REMOVE_DUPLICATES expected_targets)
+elseif(COMPONENT STREQUAL "default")
+    find_package(XLink 3 CONFIG REQUIRED ${package_path})
     set(expected_targets ${present})
-    set(library kernel)
+    list(GET present 0 library)
 else()
     find_package(
         XLink
-        2
+        3
         CONFIG
         REQUIRED
         COMPONENTS ${COMPONENT}
@@ -37,40 +66,7 @@ else()
             "Unexpectedly enabled an unavailable optional component"
         )
     endif()
-    set(expected_targets ${COMPONENT})
-    if(COMPONENT STREQUAL "endpoint")
-        list(APPEND expected_targets kernel codec transport)
-    endif()
-    if(COMPONENT STREQUAL "security" OR COMPONENT STREQUAL "security_linux")
-        list(APPEND expected_targets codec)
-    endif()
-    if(COMPONENT STREQUAL "security_linux")
-        list(APPEND expected_targets security)
-    endif()
-    if(COMPONENT STREQUAL "management")
-        list(APPEND expected_targets time)
-    endif()
-    if(COMPONENT STREQUAL "assurance")
-        list(APPEND expected_targets codec security time management)
-    endif()
-    if(COMPONENT STREQUAL "network")
-        list(APPEND expected_targets codec)
-    endif()
-    if(COMPONENT STREQUAL "network_can")
-        list(APPEND expected_targets network codec transport)
-    endif()
-    if(COMPONENT STREQUAL "gateway")
-        list(APPEND expected_targets messaging codec)
-    endif()
-    if(COMPONENT STREQUAL "messaging")
-        list(APPEND expected_targets codec)
-    endif()
-    if(COMPONENT STREQUAL "messaging_can")
-        list(APPEND expected_targets messaging codec transport)
-    endif()
-    if(COMPONENT STREQUAL "socketcan_transport")
-        list(APPEND expected_targets transport)
-    endif()
+    set(expected_targets ${COMPONENT} ${expected_requires_${COMPONENT}})
     set(library ${COMPONENT})
 endif()
 get_property(imported DIRECTORY PROPERTY IMPORTED_TARGETS)
@@ -93,6 +89,9 @@ if(
     )
 endif()
 
+if(ADDITIVE)
+    return()
+endif()
 set(source "${library}.c")
 add_executable(consumer "${source}")
 set_source_files_properties(

@@ -1,7 +1,7 @@
 # XGen Link developer handbook.
 msgid ""
 msgstr ""
-"Project-Id-Version: XGen Link 2.4.0\n"
+"Project-Id-Version: XGen Link 3.0.0\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-04 00:06+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -14,70 +14,35 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-msgid "开始使用"
-msgstr "Getting started"
-
-msgid "当前 SDK"
-msgstr "Current SDK"
-
-msgid "规范与验证"
-msgstr "Specification and evidence"
-
 msgid "XGen Link 开发手册"
 msgstr "XGen Link developer handbook"
-
-msgid ""
-"同一块 MCU 上的节点可通过本地槽交换样本。相邻设备可用 Compact 单帧或 Canonical 记录传递数据。跨接口时，路由器把 Canonical 记录送往下一跳，网关可以把获准的 RPC"
-" 转为另一逻辑域的一笔请求。"
-msgstr ""
-"Nodes on one MCU can exchange samples through a local slot. Adjacent devices can send a Compact "
-"frame or a Canonical record. A router takes a Canonical record to the next link, and an authorized "
-"gateway can initiate a separate RPC in another logical domain."
 
 msgid "同一份四字节速度样本在本地复制到 Flow 槽，或经 Classic CAN 或 CAN FD 的单跳绑定交给相邻节点的内核。"
 msgstr ""
 "A four-byte velocity sample enters a local Flow slot or reaches a neighbouring kernel through a "
 "single-hop Classic CAN or CAN FD binding."
 
-msgid "本地投递在下一次步进调用端点。跨设备投递先经过接收方的通道校验，再进入它的本地队列。"
-msgstr ""
-"Local delivery calls the endpoint on a later step. A remote sample passes the receiver’s channel "
-"checks before entering its local queue."
-
-msgid "[运行示例](quickstart.md) 查看本地投递、CAN 帧调度和丢失回复后的 RPC 重试。"
-msgstr ""
-"[Run the examples](quickstart.md) to see local delivery, CAN frame scheduling and an RPC retry "
-"after a lost reply."
-
-msgid "[接入 CAN 端口](porting.md) 给 MCU 的复制邮箱或 Linux 的 SocketCAN 套接字接上有界传输。"
-msgstr ""
-"[Connect a CAN port](porting.md) Feed the bounded transport from an MCU mailbox or a Linux "
-"SocketCAN socket."
-
-msgid "[发送可靠事件或 RPC](specification/m4-delivery.md) 查看丢回复时如何重放一个结果，并按持久偏移恢复流。"
-msgstr ""
-"[Use reliable events and RPC](specification/m4-delivery.md) to replay a result after a lost reply "
-"and resume a stream from a durable offset."
-
-msgid "[配置多跳路径和网关](specification/m5-network.md) 查看跳数、逐跳背压、组播和跨域访问规则。"
-msgstr ""
-"[Configure multi-hop paths and gateways](specification/m5-network.md) Follow the hop limit, link "
-"backpressure, multicast and cross-domain authorization."
-
-msgid "[校验可信样本](specification/m6-assurance.md) 查看认证、源龄、重放防护、授权撤销与 Linux 恢复。"
-msgstr ""
-"[Verify a trusted sample](specification/m6-assurance.md) to check authentication, age, replay "
-"protection, revocation and Linux recovery."
-
-msgid "[查阅 C API](api.md) 按组件查找头文件、返回值、缓冲区的最后使用时刻。"
-msgstr ""
-"[Look up the C API](api.md) Find each component’s headers, return values and last permitted buffer "
-"access."
-
 msgid "手册目录"
 msgstr "Contents"
 
-msgid "[运行异构机器人参考部署](specification/m7-deployment.md) 跟踪叶节点、控制器和 Linux 间的实际记录，复验断链切换与配置重试。"
+msgid "从同一芯片上的两个节点，到通过 CAN、UART 或 UDP 相连的设备。应用选择需要的组件，静态配置为每条 Flow 声明身份、容量和时限。"
 msgstr ""
-"[Run the heterogeneous robot deployment](specification/m7-deployment.md) to follow records from "
-"leaf to controller to Linux and check failover and configuration retry."
+"Use XLink between two nodes on one chip and across devices connected by CAN, UART or UDP. "
+"Applications select the required components and declare flow identity, capacity and timing in "
+"static configuration."
+
+msgid "本地投递由所有者步进。设备间投递先经过对应链路的接纳检查，再交给目的端点。"
+msgstr ""
+"The owner advances local work. A device link validates admission before handing a record to the "
+"endpoint."
+
+msgid "[开始使用](guide/README.md) 构建 SDK，选择 Profile，生成静态配置。"
+msgstr "[Get started](guide/README.md) to build the SDK, select a profile and generate static configuration."
+
+msgid "[理解系统架构](architecture/README.md) 跟踪一条 Flow 及其缓冲区的所有者。"
+msgstr "[Explore the system architecture](architecture/README.md) to follow flow and buffer ownership."
+
+msgid "[核对部署证据](qualification/README.md) 查看跨架构、资源和实板验收结果。"
+msgstr ""
+"[Check deployment evidence](qualification/README.md) for target coverage, resources and board "
+"qualification."

@@ -68,4 +68,4 @@ Flow 指定所需的反馈阶段。可靠 EVENT 可以约定 RECEIVED 或 DELIVE
 - **EVENT-ACK**。等待 DELIVERED 的事件先收到 RECEIVED，操作继续等待。错误代次和错误引用不推进。按原身份重试后收到了有效 DELIVERED，重复反馈不触发第二次回调。
 - **STREAM-CREDIT**。从 next=0、limit=4 开始，重复同一份信用公告，然后发送 2 B。从偏移 2 发送 3 B 超出右边界，要等 limit=6 才可接纳。重发首块不再次写入。接受了 5 B、持久偏移为 2 时重启，新代重新授信后从偏移 2 继续。
 
-[可执行合同轨迹](vectors/contracts.json) · [English](en/005-message-semantics.md)
+[可执行合同轨迹](../../tests/vectors/contracts.json) · [English](en/005-message-semantics.md)

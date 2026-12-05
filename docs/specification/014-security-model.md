@@ -53,4 +53,4 @@
 | 带认证的 Flow 主链断开，唯一备用为静态明文 Compact；期间动态发现报告同名新设备 | 数据面保持拒绝。受信配置更新并重新准入前不切换，也不自动绑新主体。 |
 | 撤销写权限后，读端点仍获授权；一个旧写请求正在排队，硬件作业尚未回调 | 按新策略拒绝尚未交付的写请求，读授权独立有效。旧缓冲在作业最后完成前保持有效。 |
 
-运行 `python3 docs/specification/vectors/check_contracts.py` 复算 SECURITY-LEASE。M6 的 Linux 提供者验证应用进程重新打开计数状态后的租约恢复。M8 在目标板确认存储掉电和硬件排空的保证。[合同向量](vectors/contracts.json) · [Linux 验收](m6-assurance.md)
+运行 `python3 tests/vectors/check_contracts.py` 复算 SECURITY-LEASE。M6 的 Linux 提供者验证应用进程重新打开计数状态后的租约恢复。M8 在目标板确认存储掉电和硬件排空的保证。[合同向量](../../tests/vectors/contracts.json) · [Linux 验收](m6-assurance.md)

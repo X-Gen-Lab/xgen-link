@@ -55,10 +55,10 @@ ctest --test-dir build/m6 --no-tests=error --output-on-failure
 sample adopted=1 replay_rejected=1 expired=1 revoked=1 resumed_counter=8
 ```
 
-The example seals a four-byte SAMPLE into a 94 B D2 envelope. The router decrements the hop count from 1 to 0. The first sample reaches adoption and its replay is refused. A sample with a valid tag reaches the exclusive 5,000 µs age limit and is rejected. A later sample queues successfully, then revocation prevents a second application callback. Counter recovery reopens the persistent file and resumes at 8. The example uses two preprovisioned management snapshots and an in-memory policy watermark. The nonce counter uses real file recovery. [Example source](../../../examples/trusted_sample/main.c)
+The example seals a four-byte SAMPLE into a 94 B D2 envelope. The router decrements the hop count from 1 to 0. The first sample reaches adoption and its replay is refused. A sample with a valid tag reaches the exclusive 5,000 µs age limit and is rejected. A later sample queues successfully, then revocation prevents a second application callback. Counter recovery reopens the persistent file and resumes at 8. The example uses two preprovisioned management snapshots and an in-memory policy watermark. The nonce counter uses real file recovery. [Example source](../../../examples/security/main.c)
 
 ```cmake
-find_package(XLink 2.3 CONFIG REQUIRED COMPONENTS assurance security_linux)
+find_package(XLink 3 CONFIG REQUIRED COMPONENTS assurance security_linux)
 target_link_libraries(device PRIVATE xlink::assurance xlink::security_linux)
 ```
 
@@ -66,7 +66,7 @@ target_link_libraries(device PRIVATE xlink::assurance xlink::security_linux)
 
 ## Target firmware resources
 
-The policy workload exercises four-timestamp T3 mapping, strict age and credential boundaries and two managed snapshot installations with revocation. The protected-admission workload combines D2 encoding, sessions, management, time and one queued adoption. It reserves 51 B for the clear record, 94 B for the protected envelope, 65 B for opening and 4 B for the application sample. [Policy fixture](../../../tests/integration/assurance/policy.c) · [Protected admission fixture](../../../tests/integration/assurance/protected.c)
+The policy workload exercises four-timestamp T3 mapping, strict age and credential boundaries and two managed snapshot installations with revocation. The protected-admission workload combines D2 encoding, sessions, management, time and one queued adoption. It reserves 51 B for the clear record, 94 B for the protected envelope, 65 B for opening and 4 B for the application sample. [Policy fixture](../../../tests/resources/assurance/policy.c) · [Protected admission fixture](../../../tests/resources/assurance/protected.c)
 
 | Target and workload | Flash | Static SRAM | Observed stack | Remaining SRAM |
 | --- | ---: | ---: | ---: | ---: |
@@ -77,12 +77,12 @@ The policy workload exercises four-timestamp T3 mapping, strict age and credenti
 | ATtiny85 · time and policy | Exceeds by 3,456 B | — | — | — |
 | ATtiny85 · protected admission | Exceeds by 18,910 B | — | — | — |
 
-Remaining SRAM subtracts static data and the observed stack. Both workloads execute in the MSP430 simulator. The MCU images use fixture providers to exercise the cryptographic, authorization and storage boundaries and a RAM lease for protected admission. The table measures portable modules and buffers. Budget product cryptography, durable storage, application and interrupts separately. OpenSSL and file persistence run in the Linux qualification above. [ATmega328P](../../../tests/integration/assurance/atmega328p.json) · [Cortex-M0](../../../tests/integration/assurance/cortex-m0.json) · [ATtiny85](../../../tests/integration/assurance/attiny85.json)
+Remaining SRAM subtracts static data and the observed stack. Both workloads execute in the MSP430 simulator. The MCU images use fixture providers to exercise the cryptographic, authorization and storage boundaries and a RAM lease for protected admission. The table measures portable modules and buffers. Budget product cryptography, durable storage, application and interrupts separately. OpenSSL and file persistence run in the Linux qualification above. [ATmega328P](../../../tests/resources/assurance/atmega328p.json) · [Cortex-M0](../../../tests/resources/assurance/cortex-m0.json) · [ATtiny85](../../../tests/resources/assurance/attiny85.json)
 
 ```sh
-python3 tests/integration/assurance/measure.py all --output build/m6-assurance
+python3 tests/resources/assurance/measure.py all --output build/m6-assurance
 ```
 
-`all` needs the AVR, Arm and MSP430 cross toolchains and simulators. [Measurement entry point](../../../tests/integration/assurance/measure.py)
+`all` needs the AVR, Arm and MSP430 cross toolchains and simulators. [Measurement entry point](../../../tests/resources/assurance/measure.py)
 
 M7's robot reference deployment uses trusted static bindings and T2 residence evidence. M8 measures clock error and physical delays and tests board-level persistence and the final access by cryptographic drivers and DMA. [M7 deployment](m7-deployment.md) · [Milestones](README.md) · [Public C API](../../zh/api.md#api-assurance)

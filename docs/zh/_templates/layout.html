@@ -3,7 +3,7 @@
 {% set architecture_spec = pagename == 'next' or pagename.split('/')[0] in ('specification', 'adr') %}
 {% set chapter = pagename.rsplit('/', 1)[-1].split('-', 1)[0] %}
 {% set milestone_page = pagename.startswith('specification/m') and chapter[1:].isdigit() %}
-{% set edition = 'M0' if architecture_spec and pagename != 'next' else 'v' ~ release %}
+{% set edition = 'v' ~ release %}
 {% set sibling_lang = 'zh' if english else 'en' %}
 {% set sibling_url = pathto('../' ~ sibling_lang ~ '/' ~ pagename ~ '.html', 1) %}
 

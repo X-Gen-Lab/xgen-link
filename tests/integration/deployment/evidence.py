@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[2] / "docs/specification/vectors"))
+sys.path.insert(0, str(HERE.parents[2] / "tests/vectors"))
 from check_encoding import checked_record
 
 
@@ -42,7 +42,7 @@ def verify(directory, link=None):
               f"{name}: forwarding changed identity, payload or hop budget")
     for role, binary, machine in (("leaf", "leaf.bin", 83), ("controller", "status.bin", 40),
                                   ("config", "reply.bin", 83)):
-        reference = json.loads((HERE / role / "reference.json").read_text())
+        reference = json.loads((HERE.parents[1] / "resources" / "robot" / f"{role}.json").read_text())
         actual = directory / binary
         if role == "leaf":
             check(reference["data_hex"] == actual.read_bytes().hex(), "leaf publication changed")

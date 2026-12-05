@@ -6,7 +6,7 @@
  * \date            2026-12-04
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/network/can.h>
+#include <xlink/bindings/can/network.h>
 
 int main(void) {
     return xlink_network_can_accept(NULL, NULL) == XLINK_INVALID ? 0 : 1;

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-M1 = ROOT / "research/m1"
+M1 = ROOT / "tests/research/m1"
 sys.path.insert(0, str(M1 / "transport"))
 from segmentation import segment_frames
 

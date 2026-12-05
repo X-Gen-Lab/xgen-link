@@ -7,8 +7,8 @@
  * \date            2026-12-04
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
+#include "../../../../examples/robot/topology.h"
 #include "leaf.h"
-#include "topology.h"
 #include <string.h>
 
 typedef struct {

@@ -1,6 +1,6 @@
 # C SDK 接口参考
 
-这里的类型、返回值和缓冲区约束取自 Linux 安装包的公开 C 头文件，构建文档时启用可选 Linux 安全端口。独立工程通过 `find_package(XLink 2 CONFIG REQUIRED COMPONENTS …)` 选择组件。
+这里的类型、返回值和缓冲区约束取自 Linux 完整安装包的公开 C 头文件。独立工程通过 `find_package(XLink 3 CONFIG REQUIRED COMPONENTS …)` 选择组件。
 
 (api-base)=
 
@@ -12,6 +12,15 @@
 ```
 
 ```{public-header} base/requirements.h
+```
+
+(api-runtime)=
+
+## 应用运行时
+
+链接 `xlink::runtime`，包含 `<xlink/xlink.h>`。应用分配运行时与生成的配置表，由一个执行者提交 Flow、推进工作并收尾。[应用装配](quickstart.md)
+
+```{public-header} xlink.h
 ```
 
 (api-kernel)=
@@ -40,29 +49,38 @@
 
 (api-transport)=
 
-## 单跳 CAN 传输与预算
+## 记录交接与时限预算
 
-链接 `xlink::transport`。输入是已经成形的记录或 CAN 帧。该组件负责帧映射、逐通道调度、接收重组和实时准入计算，可单独用于 MCU 端口或主机工具。[发送、重组与最后访问](specification/m3-transport.md)
+`xlink::transport` 根据有界阻塞和干扰计算响应上界。记录接口给 UART 和 UDP 提供统一的借用视图与接纳返回值。[单跳传输与时间合同](specification/009-transport.md)
+
+```{public-header} transport/budget.h
+```
+
+```{public-header} transport/record.h
+```
+
+(api-can)=
+
+## CAN 帧、调度和重组
+
+`xlink::can_frame` 提供帧布局、DLC 映射和重绑屏障。`xlink::can` 管理 CAN 通道、帧调度、重组与驱动交接。[逐帧时限与最后访问](specification/m3-transport.md)
 
 ```{public-header} bindings/can/frame.h
 ```
 
-```{public-header} transport/tx.h
+```{public-header} bindings/can/tx.h
 ```
 
-```{public-header} transport/rx.h
-```
-
-```{public-header} transport/budget.h
+```{public-header} bindings/can/rx.h
 ```
 
 (api-endpoint)=
 
 ## 本地 Flow 与单跳端点
 
-链接 `xlink::endpoint`。端点组合 kernel、codec 和 transport，验证静态 Flow 并将已接纳记录送入本地槽。固定发布端还可把一帧 Compact 遥测交给同步复制驱动。[端点接入与工作区](porting.md)
+链接 `xlink::endpoint_can` 将验证后的 CAN 记录接入本地 Flow。固定 Compact 发布端可独立链接 `xlink::can_publisher`，把一个样本交给同步复制驱动。[端点接入与工作区](porting.md)
 
-```{public-header} runtime/endpoint.h
+```{public-header} bindings/can/endpoint.h
 ```
 
 ```{public-header} bindings/can/publisher.h
@@ -89,7 +107,7 @@
 
 链接 `xlink::messaging_can`，将预配置的消息端点接到 Canonical 单跳通道。驱动和传输的队列仍由它们的执行者推进。[端点与传输的完成边界](specification/m4-delivery.md)
 
-```{public-header} messaging/can.h
+```{public-header} bindings/can/messaging.h
 ```
 
 (api-network)=
@@ -107,7 +125,7 @@
 
 链接 `xlink::network_can`，按已安装的通道和代次连接路由器。原始发送接口保留路由器给出的信封。起点适配器给新业务消息配置初始跳数。[逐跳传输](specification/m5-network.md)
 
-```{public-header} network/can.h
+```{public-header} bindings/can/network.h
 ```
 
 (api-gateway)=
@@ -126,6 +144,33 @@
 链接 `xlink::socketcan_transport`，包含 `<xlink/ports/linux/socketcan.h>`。非阻塞读写使用调用方已打开的文件描述符。[端口装配与验证](porting.md)
 
 ```{public-header} ports/linux/socketcan.h
+```
+
+(api-uart)=
+
+## UART 字节流绑定
+
+链接 `xlink::uart`。每次输入报告消费前缀，完整记录在上层可用后提交。配置须为收发暂存及驻留提供上界。[UART 定界与中止](guide/links.md)
+
+```{public-header} bindings/uart/uart.h
+```
+
+(api-udp)=
+
+## UDP 数据报绑定
+
+链接 `xlink::udp`。每个数据报是一条记录，上限由调用方配置。接纳忙时用同一份记录重试。[UDP 路径与所有权](guide/links.md)
+
+```{public-header} bindings/udp/udp.h
+```
+
+(api-record-io-linux)=
+
+## Linux 记录端口
+
+链接 `xlink::record_io_linux`，使用产品持有的非阻塞串口和 UDP 描述符。[Linux 端口使用](guide/links.md)
+
+```{public-header} ports/linux/record_io.h
 ```
 
 (api-time)=
@@ -161,7 +206,7 @@
 
 链接 `xlink::assurance`。接收方结合安全关联、时钟观测与当前策略检查应用队列的接纳及采用。[可信样本](specification/m6-assurance.md)
 
-```{public-header} security/assurance.h
+```{public-header} assurance/admission.h
 ```
 
 (api-security-linux)=

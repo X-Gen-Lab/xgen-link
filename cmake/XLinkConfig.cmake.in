@@ -1,86 +1,95 @@
 @PACKAGE_INIT@
 
+set(XLink_FOUND TRUE)
+unset(XLink_NOT_FOUND_MESSAGE)
 set(XLink_CAPABILITIES "@XLINK_CAPABILITIES@")
-set(_xlink_requested ${XLink_FIND_COMPONENTS})
-if(NOT _xlink_requested)
-    set(_xlink_requested ${XLink_CAPABILITIES})
-endif()
-if(
-    "socketcan_transport" IN_LIST _xlink_requested
-    AND "socketcan_transport" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested transport)
-endif()
-if(
-    "endpoint" IN_LIST _xlink_requested
-    AND "endpoint" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested kernel codec transport)
-endif()
-if(
-    "messaging_can" IN_LIST _xlink_requested
-    AND "messaging_can" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested messaging transport)
-endif()
-if(
-    "network_can" IN_LIST _xlink_requested
-    AND "network_can" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested network transport)
-endif()
-if("network" IN_LIST _xlink_requested AND "network" IN_LIST XLink_CAPABILITIES)
-    list(APPEND _xlink_requested codec)
-endif()
-if("gateway" IN_LIST _xlink_requested AND "gateway" IN_LIST XLink_CAPABILITIES)
-    list(APPEND _xlink_requested messaging)
-endif()
-if(
-    "messaging" IN_LIST _xlink_requested
-    AND "messaging" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested codec)
-endif()
-if(
-    "security_linux" IN_LIST _xlink_requested
-    AND "security_linux" IN_LIST XLink_CAPABILITIES
-)
-    include(CMakeFindDependencyMacro)
-    find_dependency(OpenSSL 3.0 COMPONENTS Crypto)
-    list(APPEND _xlink_requested security)
-endif()
-if(
-    "assurance" IN_LIST _xlink_requested
-    AND "assurance" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested security management)
-endif()
-if(
-    "management" IN_LIST _xlink_requested
-    AND "management" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested time)
-endif()
-if(
-    "security" IN_LIST _xlink_requested
-    AND "security" IN_LIST XLink_CAPABILITIES
-)
-    list(APPEND _xlink_requested codec)
-endif()
-# The producer records components in dependency order. A codec-only consumer
-# therefore imports its pure byte operations without pulling in the runtime.
-foreach(_xlink_component IN LISTS XLink_CAPABILITIES)
-    if(_xlink_component IN_LIST _xlink_requested)
-        include("${CMAKE_CURRENT_LIST_DIR}/XLink-${_xlink_component}.cmake")
+@XLINK_PACKAGE_REQUIREMENTS@
+
+function(_xlink_component_closure out)
+    set(closure ${ARGN})
+    set(reverse ${XLink_CAPABILITIES})
+    list(REVERSE reverse)
+    foreach(component IN LISTS reverse)
+        if(component IN_LIST closure)
+            list(APPEND closure ${_xlink_deps_${component}})
+        endif()
+    endforeach()
+    list(REMOVE_DUPLICATES closure)
+    set(${out} "${closure}" PARENT_SCOPE)
+endfunction()
+
+function(_xlink_load)
+    set(requested ${XLink_FIND_COMPONENTS})
+    if(NOT requested)
+        set(requested ${XLink_CAPABILITIES})
     endif()
-endforeach()
-foreach(_xlink_component IN LISTS XLink_FIND_COMPONENTS)
-    if(_xlink_component IN_LIST XLink_CAPABILITIES)
-        set(XLink_${_xlink_component}_FOUND TRUE)
-    else()
-        set(XLink_${_xlink_component}_FOUND FALSE)
+    _xlink_component_closure(candidates ${requested})
+
+    # Test outside requirements only for requested components and their closure.
+    # An optional unavailable component does not import its private dependency tree.
+    set(available)
+    foreach(component IN LISTS XLink_CAPABILITIES)
+        if(NOT component IN_LIST candidates)
+            continue()
+        endif()
+        set(usable TRUE)
+        foreach(dependency IN LISTS _xlink_deps_${component})
+            if(NOT dependency IN_LIST available)
+                set(usable FALSE)
+            endif()
+        endforeach()
+        if(usable AND DEFINED _xlink_package_${component})
+            set(package "${_xlink_package_${component}}")
+            find_package(
+                ${package}
+                ${_xlink_version_${component}}
+                QUIET
+                COMPONENTS ${_xlink_parts_${component}}
+            )
+            if(NOT ${package}_FOUND)
+                set(usable FALSE)
+            endif()
+            foreach(target IN LISTS _xlink_external_${component})
+                if(NOT TARGET "${target}")
+                    set(usable FALSE)
+                endif()
+            endforeach()
+        endif()
+        if(usable)
+            list(APPEND available "${component}")
+        endif()
+    endforeach()
+
+    set(active)
+    set(unavailable)
+    foreach(component IN LISTS requested)
+        if(component IN_LIST available)
+            set(XLink_${component}_FOUND TRUE PARENT_SCOPE)
+            list(APPEND active "${component}")
+        else()
+            set(XLink_${component}_FOUND FALSE PARENT_SCOPE)
+            if(NOT XLink_FIND_COMPONENTS OR XLink_FIND_REQUIRED_${component})
+                list(APPEND unavailable "${component}")
+            endif()
+        endif()
+    endforeach()
+    if(unavailable)
+        string(JOIN ", " names ${unavailable})
+        set(XLink_FOUND FALSE PARENT_SCOPE)
+        set(XLink_NOT_FOUND_MESSAGE
+            "Unavailable XLink components or dependencies: ${names}"
+            PARENT_SCOPE
+        )
+        return()
     endif()
-endforeach()
-unset(_xlink_component)
-unset(_xlink_requested)
+
+    _xlink_component_closure(selected ${active})
+    foreach(component IN LISTS XLink_CAPABILITIES)
+        if(component IN_LIST selected)
+            include("${CMAKE_CURRENT_LIST_DIR}/XLink-${component}.cmake")
+        endif()
+    endforeach()
+endfunction()
+
+_xlink_load()
 check_required_components(XLink)

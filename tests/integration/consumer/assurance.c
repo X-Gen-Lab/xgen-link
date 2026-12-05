@@ -7,7 +7,7 @@
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include <stddef.h>
-#include <xlink/security/assurance.h>
+#include <xlink/assurance/admission.h>
 
 int main(void) {
     return xlink_assurance_init(NULL, NULL) == XLINK_INVALID ? 0 : 1;

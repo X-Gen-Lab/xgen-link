@@ -43,8 +43,9 @@ static bool known_mtu(uint8_t mtu) {
 
 bool xlink_transport_frame_valid(const xlink_transport_frame_t* frame,
                                  uint8_t mtu) {
-    if (!frame || !known_mtu(mtu) || frame->can_id >= (UINT32_C(1) << 29) ||
-        frame->size > mtu || (!frame->data && frame->size)) {
+    if (!frame || !known_mtu(mtu) ||
+        frame->can_id > XLINK_CAN_EXTENDED_ID_MAX || frame->size > mtu ||
+        (!frame->data && frame->size)) {
         return false;
     }
     uint8_t flags = XLINK_TRANSPORT_EXTENDED;
