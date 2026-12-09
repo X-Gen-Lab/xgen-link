@@ -188,8 +188,8 @@ xlink_status_t xlink_transport_tx_submit(xlink_transport_tx_t* tx, uint8_t lane,
     if (s->flags & CLOSED) {
         return XLINK_DENIED;
     }
-    if (!r || !r->data || !r->size || r->ownership > XLINK_TRANSPORT_BORROW ||
-        (r->ownership == XLINK_TRANSPORT_BORROW && !r->release) ||
+    if (!r || !r->data || !r->size || r->ownership > XLINK_TRANSPORT_TRANSFER ||
+        (r->ownership != XLINK_TRANSPORT_COPY && !r->release) ||
         (plan->mode == XLINK_TRANSPORT_COMPACT && r->size != 8U)) {
         return XLINK_INVALID;
     }
@@ -213,7 +213,7 @@ xlink_status_t xlink_transport_tx_submit(xlink_transport_tx_t* tx, uint8_t lane,
           now - s->last_access_us < plan->residence_us))) {
         return XLINK_BUSY;
     }
-    if (r->ownership == XLINK_TRANSPORT_BORROW) {
+    if (r->ownership != XLINK_TRANSPORT_COPY) {
         region_t input = {r->data, r->size};
         for (unsigned i = 0; i < (unsigned)FIXED_REGIONS + c->count; ++i) {
             if (overlaps(input, region(tx, c, i))) {

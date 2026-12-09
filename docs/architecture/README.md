@@ -2,6 +2,8 @@
 
 一个执行者拥有一个 Runtime。运行时按静态 Flow 装配本地 Kernel、可靠交付和 Stream。业务节点共享执行者，同一节点的应用状态、序号和事务仍归各自的所有者。路由、时间与安全能力可按部署选择。
 
+SDK 4 的可选 System 负责静态启动、双维度预算、外部唤醒和阶段化退役。部署编译器把板级能力、执行者、链路和 Flow 绑定为同一份证据。诊断环独立编译，记录部署代次和通信事件。[执行与停机](../guide/system.md) · [部署编译](../guide/deployment.md)
+
 ![XLink 四个职责平面，以及可选 Runtime 对 Kernel 和 Messaging 的装配。](planes.svg)
 
 | 平面 | 状态归属 | 工作边界 |

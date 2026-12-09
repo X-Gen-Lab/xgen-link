@@ -16,7 +16,8 @@ extern "C" {
 /** \brief Producer storage policy for the submitted single-hop record. */
 typedef enum {
     XLINK_TRANSPORT_COPY = 0,
-    XLINK_TRANSPORT_BORROW = 1
+    XLINK_TRANSPORT_BORROW = 1,
+    XLINK_TRANSPORT_TRANSFER = 2
 } xlink_transport_ownership_t;
 
 /** \brief Driver result for one proposed frame. COPIED proves the driver's
@@ -54,8 +55,11 @@ typedef void (*xlink_transport_release_fn)(void* context,
                                            xlink_status_t outcome);
 
 /** \brief Absolute expiry uses the configured monotonic microsecond clock.
- * BORROW requires release and immutable data through that notification. COPY
- * permits producer reuse on admission. A refused submission retains ownership.
+ * COPY permits producer reuse on admission. BORROW holds immutable data until
+ * release. TRANSFER hands the block to the scheduler on OK, then release
+ * returns it to the supplied pool or recycler. Both held modes require a
+ * release callback and wait for the driver's last access, including after
+ * cancellation. A refused submission retains caller ownership in all modes.
  */
 typedef struct {
     const uint8_t* data;

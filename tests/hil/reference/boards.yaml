@@ -1,0 +1,28 @@
+# Clock, queue, interrupt and service values are admission inputs to measure on the bench.
+# Count only the selected general-purpose SRAM region. CCM is outside this allocation.
+format: 1
+boards:
+- name: stm32f407_discovery
+  architecture: arm_cortex_m4
+  profile: full
+  abi: {pointer_bits: 32, size_bits: 32, endian: little, object_alignment_bytes: 8}
+  cpu: {clock_hz: 168000000, wake_us: 15, external_blocking_us: 10, clock_error_us: 2}
+  flash_bytes: 1048576
+  regions:
+  - {name: sram, capacity_bytes: 114688}
+  drivers:
+  - {name: classic, kind: can_classic, ordering: bounded_fifo, max_record: 96, max_committed: 1, overhead_us: 20,
+    minimum_unit_us: 160}
+  - {name: serial, kind: uart, ordering: bounded_fifo, max_record: 96, max_committed: 1, overhead_us: 30, minimum_unit_us: 100}
+- name: nucleo_stm32g474re
+  architecture: arm_cortex_m4
+  profile: full
+  abi: {pointer_bits: 32, size_bits: 32, endian: little, object_alignment_bytes: 8}
+  cpu: {clock_hz: 170000000, wake_us: 15, external_blocking_us: 10, clock_error_us: 2}
+  flash_bytes: 524288
+  regions:
+  - {name: sram, capacity_bytes: 98304}
+  drivers:
+  - {name: classic, kind: can_classic, ordering: bounded_fifo, max_record: 96, max_committed: 1, overhead_us: 20,
+    minimum_unit_us: 160}
+  - {name: serial, kind: uart, ordering: bounded_fifo, max_record: 96, max_committed: 1, overhead_us: 30, minimum_unit_us: 100}

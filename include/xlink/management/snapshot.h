@@ -160,6 +160,7 @@ typedef struct {
 typedef struct {
     const xlink_management_config_t* config;
     const xlink_management_snapshot_t* active;
+    const void* staged_owner;
     uint64_t version;
     uint64_t now_us;
     bool calling;
@@ -185,9 +186,18 @@ xlink_status_t xlink_management_init(xlink_management_t* state,
                                      const xlink_management_config_t* config,
                                      uint64_t now_us);
 
+/** \brief Authenticate and validate a proposed newer snapshot without
+ * storing its watermark or publishing it. Install repeats these checks
+ * against current evidence. Callbacks and inputs are borrowed to return.
+ */
+xlink_status_t xlink_management_check(
+    xlink_management_t* state, const xlink_management_snapshot_t* candidate,
+    const uint8_t* proof, size_t proof_size, uint64_t now_us);
+
 /** \brief Authenticate, validate and publish a complete newer plan. On OK
  * retired receives the preceding managed plan or NULL. No API borrows it
  * beyond return. Keep shared tables through every installed plan using them.
+ * A staged local transaction holds publication and returns BUSY here.
  * Failure preserves the active plan and retired output. Outputs are disjoint
  * from owner storage and all borrowed deployment tables.
  */
@@ -223,6 +233,7 @@ xlink_status_t xlink_management_candidate(xlink_management_t* state,
 
 /** \brief Shut admission and return the installed managed snapshot, if any.
  * The owner is responsible for draining product-owned pending work first.
+ * During a staged local change, retire that operation before closing.
  */
 xlink_status_t
 xlink_management_close(xlink_management_t* state, uint64_t now_us,

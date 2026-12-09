@@ -70,11 +70,11 @@ The policy workload exercises four-timestamp T3 mapping, strict age and credenti
 
 | Target and workload | Flash | Static SRAM | Observed stack | Remaining SRAM |
 | --- | ---: | ---: | ---: | ---: |
-| ATmega328P · time and policy | 13,104 B | 468 B | 327 B | 1,253 B |
-| ATmega328P · protected admission | 29,976 B | 967 B | 767 B | 314 B |
-| Cortex-M0 · time and policy | 5,728 B | 112 B | 416 B | 15,856 B |
-| Cortex-M0 · protected admission | 12,880 B | 534 B | 1,016 B | 14,834 B |
-| ATtiny85 · time and policy | Exceeds by 3,456 B | — | — | — |
+| ATmega328P · time and policy | 13,634 B | 470 B | 327 B | 1,251 B |
+| ATmega328P · protected admission | 29,976 B | 969 B | 767 B | 312 B |
+| Cortex-M0 · time and policy | 5,936 B | 120 B | 424 B | 15,840 B |
+| Cortex-M0 · protected admission | 12,880 B | 542 B | 1,016 B | 14,826 B |
+| ATtiny85 · time and policy | Exceeds by 3,834 B | — | — | — |
 | ATtiny85 · protected admission | Exceeds by 18,910 B | — | — | — |
 
 Remaining SRAM subtracts static data and the observed stack. Both workloads execute in the MSP430 simulator. The MCU images use fixture providers to exercise the cryptographic, authorization and storage boundaries and a RAM lease for protected admission. The table measures portable modules and buffers. Budget product cryptography, durable storage, application and interrupts separately. OpenSSL and file persistence run in the Linux qualification above. [ATmega328P](../../../tests/resources/assurance/atmega328p.json) · [Cortex-M0](../../../tests/resources/assurance/cortex-m0.json) · [ATtiny85](../../../tests/resources/assurance/attiny85.json)

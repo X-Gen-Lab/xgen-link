@@ -84,11 +84,11 @@ target_link_libraries(device PRIVATE xlink::network_can xlink::gateway)
 
 | 目标与工作负载 | Flash | 静态 SRAM | 观测栈 | 剩余 SRAM |
 | --- | ---: | ---: | ---: | ---: |
-| ATmega328P · 路由 | 15,798 B | 523 B | 245 B | 1,280 B |
+| ATmega328P · 路由 | 17,892 B | 547 B | 246 B | 1,255 B |
 | ATmega328P · 网关 | 21,498 B | 476 B | 481 B | 1,091 B |
-| Cortex-M0 · 路由 | 7,392 B | 304 B | 420 B | 15,660 B |
+| Cortex-M0 · 路由 | 7,848 B | 320 B | 420 B | 15,644 B |
 | Cortex-M0 · 网关 | 9,079 B | 376 B | 696 B | 15,312 B |
-| ATtiny85 · 路由 | 超出 6,524 B | — | — | — |
+| ATtiny85 · 路由 | 超出 8,262 B | — | — | — |
 | ATtiny85 · 网关 | 超出 11,526 B | — | — | — |
 
 以上为开启优化的参考工具链结果。剩余 SRAM 已扣除静态区和观测栈。两个镜像分别链接各自能力，路由夹具仅组合 Network 和 Codec，网关夹具通过逻辑回调驱动双向 RPC。链接映射核对堆分配、本地采样内核和 CAN 驱动的符号均未被拉入。MSP430 模拟器也执行了两个工作负载。[ATmega328P](../../tests/resources/network/atmega328p.json) · [Cortex-M0](../../tests/resources/network/cortex-m0.json) · [ATtiny85](../../tests/resources/network/attiny85.json)

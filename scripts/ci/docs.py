@@ -71,6 +71,11 @@ def sdk_reference(root, scratch, doxygen):
         actual = subprocess.check_output([build / "examples" / example], text=True)
         if actual not in outputs:
             raise SystemExit(f"Quick start output differs from {example}:\n{actual}")
+    system = subprocess.check_output([build / "examples/xlink_system_demo"], text=True)
+    for section in (Path("guide"), Path("guide/en")):
+        text = (root / "docs" / section / "system.md").read_text()
+        if system not in re.findall(r"^```text\n(.*?)^```$", text, re.S | re.M):
+            raise SystemExit(f"{section}/system.md: example output differs:\n{system}")
     output = scratch / "robot"
     lines = subprocess.check_output([sys.executable, root / "examples/robot/run.py",
                                      "--build", build, "--output", output], text=True).splitlines()
@@ -98,6 +103,18 @@ def sdk_reference(root, scratch, doxygen):
         manuscript = root / "docs" / "guide" / language / "configuration.md"
         if result not in re.findall(r"^```text\n(.*?)^```$", manuscript.read_text(), re.S | re.M):
             raise SystemExit(f"{manuscript}: output differs from the generated application:\n{result}")
+    strict = scratch / "generated-system"
+    subprocess.run([sys.executable, root / "tools/config/xlink_config.py",
+                    root / "examples/generated/deployment_v4.yaml", "--output", strict,
+                    "--target-cc", "controller=cc", "--target-cc", "console=cc"], check=True)
+    subprocess.run(["cmake", "-S", root / "examples/generated", "-B", generated_example,
+                    f"-DXLINK_GENERATED_DIR={strict}", f"-DCMAKE_PREFIX_PATH={prefix}"], check=True)
+    subprocess.run(["cmake", "--build", generated_example, "--parallel", "4"], check=True)
+    result = subprocess.check_output([generated_example / "xlink_generated_demo"], text=True)
+    for language in ("", "en"):
+        manuscript = root / "docs" / "guide" / language / "deployment.md"
+        if result not in re.findall(r"^```text\n(.*?)^```$", manuscript.read_text(), re.S | re.M):
+            raise SystemExit(f"{manuscript}: output differs from the generated system:\n{result}")
     include = prefix / "include"
     headers = include / "xlink"
     installed = {p.relative_to(headers).as_posix() for p in headers.rglob("*.h")}
@@ -192,10 +209,11 @@ def edition_source(root, destination, edition):
     chapters = sorted(p.stem for p in spec.glob("[0-9]*.md"))
     history = [f"/specification/{p.stem}" for p in sorted(spec.glob("m[1-7]-*.md"))]
     children = {
-        "guide": ["/quickstart", "configuration", "links", "/porting"],
+        "guide": ["/quickstart", "configuration", "system", "deployment", "links", "/porting"],
         "specification": chapters,
         "reference": ["/api"],
-        "qualification": ["hil", "/next", *history],
+        "qualification": ["sdk4", "hil", "/next", *history],
+        "adr": ["sdk4"],
     }
     for section, pages in children.items():
         with (destination / section / "README.md").open("a") as f:

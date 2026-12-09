@@ -1,8 +1,8 @@
 {
-  "text": 15188,
+  "text": 15180,
   "data": 0,
   "bss": 0,
-  "flash_span": 15188,
+  "flash_span": 15180,
   "static_span": 0,
   "sram_symbols": {
     "alignment_and_gaps": 0
@@ -10,7 +10,7 @@
   "stack_top": 536887296,
   "lowest_sp": 536885744,
   "stack_bytes": 1552,
-  "instructions_reset_to_exit_trap": 29952,
+  "instructions_reset_to_exit_trap": 29936,
   "sram_capacity": 16384,
   "model_budget": {
     "communication": 4096,
@@ -20,7 +20,7 @@
   },
   "remaining_sram": 14832,
   "after_application_reserve": 8688,
-  "elf_sha256": "6e2fc5b84c8096d918867eaa12c50e3a2dc4e6fa2ade02980dff5b318cbdffe7",
+  "elf_sha256": "41d9e65a0a2f9d392b54d4a00061b612a8e3c113ca2a963734c9d57722f69eaf",
   "linked_api": [
     "xlink_canonical_encode",
     "xlink_canonical_size",

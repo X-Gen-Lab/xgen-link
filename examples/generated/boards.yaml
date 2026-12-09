@@ -1,0 +1,16 @@
+format: 1
+boards:
+  # These are modeled host inputs used to compile and execute the CI example.
+  - name: host_contract
+    architecture: x86_64
+    profile: full
+    abi: {pointer_bits: 64, size_bits: 64, endian: little, object_alignment_bytes: 16}
+    cpu: {clock_hz: 1000000000, wake_us: 5, external_blocking_us: 5, clock_error_us: 2}
+    flash_bytes: 262144
+    regions:
+      - {name: sram, capacity_bytes: 32768}
+    drivers:
+      - {name: classic, kind: can_classic, ordering: bounded_fifo, max_record: 96,
+         max_committed: 1, overhead_us: 15, minimum_unit_us: 160}
+      - {name: fd, kind: can_fd, ordering: bounded_fifo, max_record: 96,
+         max_committed: 1, overhead_us: 15, minimum_unit_us: 220}

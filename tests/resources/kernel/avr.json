@@ -8,7 +8,7 @@
     "crtattiny85.o": "ee371ae53f5a9630aabc4ec47922d04cbce455e983d25ce7bccc806f0068a254"
   },
   "simulator": "simavr 1.6",
-  "source_sha256": "e04eb09d3fafcc590f52f1d85ca106c6a3bc85aa0be1140b3bf23b7b34aab1dc",
+  "source_sha256": "cc806bf1e6c4b752c017cb9f005cf205060146c685359fbc068809db2fb783b4",
   "kernel_symbols": [
     "xlink_kernel_bind",
     "xlink_kernel_deinit",
@@ -20,10 +20,10 @@
     "xlink_kernel_submit",
     "xlink_kernel_unbind"
   ],
-  "text": 5152,
+  "text": 5166,
   "data": 78,
   "bss": 10,
-  "flash_span": 5230,
+  "flash_span": 5244,
   "static_span": 88,
   "sram_symbols": {
     "s_deliveries": 1,
@@ -39,7 +39,7 @@
   "stack_top": 607,
   "lowest_sp": 518,
   "stack_bytes": 89,
-  "cycles_main_to_exit": 10121,
+  "cycles_main_to_exit": 10033,
   "remaining_after_static_and_observed_stack": 335,
   "sram_budget": {
     "communication": 112,

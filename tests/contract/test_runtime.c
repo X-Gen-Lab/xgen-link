@@ -104,6 +104,13 @@ static int samples(void) {
     state.now_us = 1;
     CHECK(xlink_step(&state.runtime, 1, &worked) == XLINK_INVALID && !worked);
     state.now_us = 3;
+    CHECK(xlink_runtime_drain(&state.runtime) == XLINK_DENIED);
+    CHECK(xlink_runtime_quiesce(&state.runtime) == XLINK_OK);
+    CHECK(xlink_runtime_quiesce(&state.runtime) == XLINK_OK);
+    CHECK(xlink_publish_until(&state.runtime, 10, &sample, 1, 6) == XLINK_BUSY);
+    CHECK(xlink_runtime_drain(&state.runtime) == XLINK_OK);
+    CHECK(xlink_runtime_drain(&state.runtime) == XLINK_OK);
+    CHECK(xlink_init(&state.runtime, &config) == XLINK_BUSY);
     CHECK(xlink_deinit(&state.runtime) == XLINK_OK);
     CHECK(state.calls == 1);
     return 0;

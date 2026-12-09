@@ -76,6 +76,7 @@ typedef struct {
     uint64_t now_us;
     uint16_t cursor;
     bool calling;
+    bool quiesced;
     bool closing;
 } xlink_t;
 
@@ -178,6 +179,42 @@ xlink_status_t xlink_step(xlink_t* runtime, size_t budget, size_t* worked);
  * NOT_FOUND. External readiness and driver events can wake the owner sooner.
  */
 xlink_status_t xlink_next_deadline(xlink_t* runtime, uint64_t* wake_us);
+
+/** \brief Select one generated Flow slot, Delivery instance or Stream. */
+typedef enum {
+    XLINK_RUNTIME_FLOW = 0,
+    XLINK_RUNTIME_DELIVERY,
+    XLINK_RUNTIME_STREAM
+} xlink_runtime_service_t;
+
+/** \brief Observe one static service position. On true, ready_us identifies
+ * the earliest service and deadline_us orders held SAMPLEs with an expiry.
+ * Untimed work uses UINT64_MAX. The owner supplies current monotonic time.
+ */
+bool xlink_runtime_service_next(const xlink_t* runtime,
+                                xlink_runtime_service_t service, uint8_t index,
+                                uint64_t now_us, uint64_t* ready_us,
+                                uint64_t* deadline_us);
+
+/** \brief Attempt one item from the named service. This path consumes no
+ * other Flow or engine's credit. Idle work returns NOT_FOUND. The same
+ * reentrancy, expiry and application callback contracts apply as in step.
+ */
+xlink_status_t xlink_runtime_service_step(xlink_t* runtime,
+                                          xlink_runtime_service_t service,
+                                          uint8_t index);
+
+/** \brief Close new sample, transaction and Stream admission. Idempotent for
+ * this incarnation. Existing feedback and application completions can be
+ * serviced until drain starts. The runtime and its storage remain bound.
+ */
+xlink_status_t xlink_runtime_quiesce(xlink_t* runtime);
+
+/** \brief Retire accepted work after quiesce, retaining the runtime binding.
+ * BUSY preserves accepted application work or Stream history and permits
+ * owner progress. The product fences platform accesses before deinit.
+ */
+xlink_status_t xlink_runtime_drain(xlink_t* runtime);
 
 /** \brief Close admission, quiesce local nodes and retire owned work. The
  * product fences new platform callbacks and releases platform borrows at

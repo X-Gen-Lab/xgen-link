@@ -2,6 +2,8 @@
 
 One executor owns each runtime. The runtime assembles the local kernel, reliable delivery and streams through static flows. Local nodes share the executor and retain their own application state, identities and transactions. Each deployment selects the routing, time and security capabilities it needs.
 
+The optional SDK 4 System owns static activation, execution budgets, external readiness and phased retirement. The deployment compiler binds board, executor, links and flows into one evidence set. An optional trace ring records generations and communication evidence. [Execution and retirement](../../guide/en/system.md) · [Deployment compiler](../../guide/en/deployment.md)
+
 ![Four XLink responsibility planes and the optional runtime that composes Kernel and Messaging.](../planes.svg)
 
 | Plane | State owner | Contract |

@@ -1,0 +1,174 @@
+format: 2
+name: generated_system
+schema_file: schemas.yaml
+board_file: boards.yaml
+devices:
+  - {name: motion_board, board: host_contract}
+  - {name: linux_console, board: host_contract}
+qualification:
+  required_kinds: [control, link, ownership, rpc, security, bus-off, reboot, overload]
+runtimes:
+  - name: controller
+    domain: 1
+    device: motion_board
+    clock: example_clock
+    send: example_send
+    capabilities: [can]
+    capacity: {copy_bytes: 512, tx_records: 3, rx_records: 2, pending: 1, history: 0, streams: 0}
+    execution:
+      generation: 21
+      scan_us: 2
+      region: sram
+      storage: {state_bytes: 2048, slots_bytes: 1024, payload_bytes: 512, driver_bytes: 1024,
+                stack_bytes: 4096, application_bytes: 2048, margin_bytes: 2048}
+      budget: {work_items: 8, cpu_us: 400, rx_records: 4, tx_records: 4}
+      reserve: {work_items: 2, cpu_us: 100, rx_records: 2, tx_records: 2}
+      class_records:
+        critical: {rx_records: 0, tx_records: 0}
+        realtime: {rx_records: 1, tx_records: 1}
+        transactional: {rx_records: 0, tx_records: 1}
+        background: {rx_records: 0, tx_records: 0}
+      stages:
+        - {name: owner, component: application}
+      tasks:
+        - {name: samples, stage: owner, service: realtime, ready: example_idle,
+           run: example_unused, wcet_us: 12, period_us: 2000, burst: 8, flags: [tx, rx]}
+        - {name: adopt, stage: owner, service: realtime, job: {kind: sample, binding: local_speed},
+           wcet_us: 20, period_us: 2000, burst: 6, flags: [drain]}
+        - {name: transaction, stage: owner, service: transactional, ready: example_idle,
+           run: example_unused, wcet_us: 30, period_us: 2000, burst: 4, flags: [tx, rx, drain]}
+  - name: console
+    domain: 1
+    device: linux_console
+    clock: example_clock
+    send: example_send
+    capabilities: [can]
+    capacity: {copy_bytes: 512, tx_records: 2, rx_records: 3, pending: 0, history: 2, streams: 0}
+    execution:
+      generation: 22
+      scan_us: 2
+      region: sram
+      storage: {state_bytes: 2048, slots_bytes: 1024, payload_bytes: 512, driver_bytes: 1024,
+                stack_bytes: 4096, application_bytes: 2048, margin_bytes: 2048}
+      budget: {work_items: 8, cpu_us: 400, rx_records: 4, tx_records: 4}
+      reserve: {work_items: 2, cpu_us: 100, rx_records: 2, tx_records: 2}
+      class_records:
+        critical: {rx_records: 0, tx_records: 0}
+        realtime: {rx_records: 1, tx_records: 1}
+        transactional: {rx_records: 1, tx_records: 0}
+        background: {rx_records: 0, tx_records: 0}
+      stages:
+        - {name: owner, component: application}
+      tasks:
+        - {name: samples, stage: owner, service: realtime, ready: example_idle,
+           run: example_unused, wcet_us: 12, period_us: 2000, burst: 8, flags: [tx, rx]}
+        - {name: adopt, stage: owner, service: realtime, job: {kind: sample, binding: display_speed},
+           wcet_us: 20, period_us: 2000, burst: 6, flags: [drain]}
+        - {name: transaction, stage: owner, service: transactional, ready: example_idle,
+           run: example_unused, wcet_us: 30, period_us: 2000, burst: 4, flags: [tx, rx, drain]}
+nodes:
+  - name: planner
+    runtime: controller
+    id: 257
+    generation: 7
+    endpoints:
+      - {name: speed, id: 64, publish: [velocity], receive: []}
+      - {name: config, id: 65, publish: [setting], receive: [setting]}
+  - name: motor
+    runtime: controller
+    id: 258
+    generation: 9
+    endpoints:
+      - {name: speed, id: 65, publish: [velocity], receive: [velocity]}
+  - name: monitor
+    runtime: console
+    id: 513
+    generation: 11
+    endpoints:
+      - {name: speed, id: 81, publish: [], receive: [velocity]}
+      - {name: config, id: 82, publish: [setting], receive: [setting]}
+links:
+  - name: drive_can
+    id: 1
+    generation: 11
+    kind: can_classic
+    runtimes: [controller, console]
+    max_record: 96
+    trusted: true
+    drivers: {controller: classic, console: classic}
+    unit_us: 160
+    committed: 1
+    lower_unit_us: 160
+    carry_in_us: 0
+    other_us: 100
+  - name: config_fd
+    id: 2
+    generation: 12
+    kind: can_fd
+    runtimes: [controller, console]
+    max_record: 96
+    trusted: true
+    drivers: {controller: fd, console: fd}
+    unit_us: 220
+    committed: 1
+    lower_unit_us: 220
+    carry_in_us: 0
+    other_us: 100
+flows:
+  - name: local_speed
+    id: 70001
+    source: planner.speed
+    target: motor.speed
+    kind: sample
+    schema: velocity
+    traffic: realtime
+    period_us: 10000
+    deadline_us: 4000
+    dispatch_us: 100
+    path: []
+    execution: {source: samples, receive: samples, adopt: adopt}
+    handler: example_adopt
+  - name: display_speed
+    id: 70002
+    source: motor.speed
+    target: monitor.speed
+    kind: sample
+    schema: velocity
+    traffic: realtime
+    period_us: 10000
+    deadline_us: 5000
+    lifetime_us: 5000
+    dispatch_us: 500
+    window: 16
+    path: [{link: drive_can, to: console, can_id: 0x08000123, compact: true}]
+    execution: {source: samples, receive: samples, adopt: adopt}
+    handler: example_adopt
+  - name: set_limit
+    id: 70003
+    source: planner.config
+    target: monitor.config
+    kind: request
+    schema: setting
+    traffic: transactional
+    period_us: 100000
+    deadline_us: 80000
+    dispatch_us: 400
+    path: [{link: config_fd, to: console, can_id: 0x10000201}]
+    execution: {source: transaction, receive: transaction, adopt: transaction}
+    handler: example_request
+    complete: example_complete
+    feedback: set_limit_reply
+    reliable: {retry_us: 25000, retry_span_us: 30000, residence_us: 20000, service_us: 500,
+               result_hold_us: 20000, max_attempts: 2, history: 2}
+  - name: set_limit_reply
+    id: 70004
+    source: monitor.config
+    target: planner.config
+    kind: response
+    schema: setting
+    traffic: realtime
+    period_us: 100000
+    deadline_us: 20000
+    dispatch_us: 400
+    path: [{link: config_fd, to: controller, can_id: 0x08000202}]
+    execution: {source: samples, receive: samples, adopt: samples}

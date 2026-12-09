@@ -99,11 +99,11 @@ python3 tests/integration/deployment/evidence.py build/m7-cpu
 | --- | ---: | ---: | ---: | ---: |
 | ATtiny85 叶节点 · 512 B | 1,600 B | 45 B | 115 B | 352 B |
 | ATmega644P 配置服务 · 4,096 B | 17,446 B | 310 B | 657 B | 3,129 B |
-| Cortex-M0 控制器 · 16,384 B | 15,188 B | 0 B | 1,552 B | 14,832 B |
+| Cortex-M0 控制器 · 16,384 B | 15,180 B | 0 B | 1,552 B | 14,832 B |
 
 参考数据可下载逐目标的 JSON，包含编译器、链接范围和观测栈。[ATtiny85 数据](../../tests/resources/robot/leaf.json) · [ATmega644P 数据](../../tests/resources/robot/config.json) · [Cortex-M0 数据](../../tests/resources/robot/controller.json)
 
-SDK 3.0 的参考构建使用 AVR GCC 7.3、Arm GNU 14.3、`-Os`，关闭 LTO。AVR 的模拟器从成功执行后的 SRAM 邮箱取出发送字节。ATmega644P 交叉构建将本次已路由的请求与重试作为输入放入镜像。Cortex-M0 固件在运行时通过 semihosting 读取本次叶节点输出，写回控制器自己的状态。可在结果目录的 `leaf/leaf.json`、`config/config.json`、`controller/controller.json` 查看本次工具版本和栈观测。[叶节点测量](../../examples/robot/firmware/leaf/run.py) · [配置端测量](../../examples/robot/firmware/config/run.py) · [控制器测量](../../examples/robot/firmware/controller/run.py)
+SDK 4.0 的参考构建使用 AVR GCC 7.3、Arm GNU 14.3、`-Os`，关闭 LTO。AVR 的模拟器从成功执行后的 SRAM 邮箱取出发送字节。ATmega644P 交叉构建将本次已路由的请求与重试作为输入放入镜像。Cortex-M0 固件在运行时通过 semihosting 读取本次叶节点输出，写回控制器自己的状态。可在结果目录的 `leaf/leaf.json`、`config/config.json`、`controller/controller.json` 查看本次工具版本和栈观测。[叶节点测量](../../examples/robot/firmware/leaf/run.py) · [配置端测量](../../examples/robot/firmware/config/run.py) · [控制器测量](../../examples/robot/firmware/controller/run.py)
 
 叶节点扣除假设的 128 B 应用预留后余 224 B，其中模型要求保留 144 B。配置服务扣除假设的 1,536 B 应用预留后余 1,593 B，其中模型要求保留 512 B。这些预留是部署算例。Cortex-M0 的运行时和测试缓冲都在执行者栈上，因此静态 SRAM 为 0 B，观测栈包含这些状态。扣除假设的 6,144 B 应用预留后余 8,688 B，其中模型要求保留 3,072 B。
 

@@ -15,6 +15,9 @@
 #include <xlink/codec/compact.h>
 #include <xlink/codec/protected.h>
 #include <xlink/transport/budget.h>
+#if defined(XLINK_PROBE_SPI)
+#include <xlink/bindings/spi/spi.h>
+#endif
 
 static bool number(const char* input, uint32_t* output) {
     if (!input || input[0] < '0' || input[0] > '9') {
@@ -95,12 +98,16 @@ static int media(int argc, char** argv) {
         printf("%u\n", XLINK_COMPACT_RECORD_SIZE);
         return 0;
     }
-    if (!strcmp(argv[1], "uart")) {
+    if (!strcmp(argv[1], "uart") || !strcmp(argv[1], "rs485")) {
         size_t max;
         if (xlink_uart_capacity((uint16_t)record, &max) != XLINK_OK) {
             return 2;
         }
         printf("%zu\n", max);
+        return 0;
+    }
+    if (!strcmp(argv[1], "ipc")) {
+        printf("%" PRIu32 "\n", record);
         return 0;
     }
     if (!strcmp(argv[1], "udp")) {
@@ -110,6 +117,16 @@ static int media(int argc, char** argv) {
         printf("%" PRIu32 "\n", record);
         return 0;
     }
+#if defined(XLINK_PROBE_SPI)
+    if (!strcmp(argv[1], "spi")) {
+        size_t bytes;
+        if (xlink_spi_capacity((uint16_t)record, &bytes) != XLINK_OK) {
+            return 2;
+        }
+        printf("%zu\n", bytes);
+        return 0;
+    }
+#endif
     uint8_t mtu;
     if (!strcmp(argv[1], "can_classic")) {
         mtu = XLINK_TRANSPORT_CLASSIC_MTU;

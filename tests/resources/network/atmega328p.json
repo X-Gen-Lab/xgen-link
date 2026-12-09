@@ -1,6 +1,6 @@
 {
   "mcu": "atmega328p",
-  "source_sha256": "10cab30621409410b46dc5fee896dbb9e1ffd747bddb8b2f904fbd338d26b9e5",
+  "source_sha256": "36fb39b9b2429c8e1f7d0b150e3083b4fd7bf7703ac2e15925c219850d613987",
   "toolchain": {
     "compiler": "avr-gcc (GCC) 7.3.0",
     "linker": "GNU ld (GNU Binutils) 2.26.20160125",
@@ -29,11 +29,11 @@
         "xlink_router_step",
         "xlink_router_stop"
       ],
-      "text": 15422,
-      "data": 376,
+      "text": 17492,
+      "data": 400,
       "bss": 147,
-      "flash_span": 15798,
-      "static_span": 523,
+      "flash_span": 17892,
+      "static_span": 547,
       "sram_symbols": {
         "s_group_offers": 1,
         "s_local_adoptions": 1,
@@ -46,9 +46,9 @@
         "s_links": 16,
         "s_tree": 16,
         "s_route": 18,
-        "s_states": 18,
         "s_seen": 30,
         "s_deployment": 37,
+        "s_states": 42,
         "s_group": 51,
         "s_unicast": 51,
         "s_slots": 68,
@@ -57,10 +57,10 @@
         "alignment_and_gaps": 0
       },
       "stack_top": 2303,
-      "lowest_sp": 2058,
-      "stack_bytes": 245,
-      "cycles_main_to_exit": 174014,
-      "remaining_sram": 1280
+      "lowest_sp": 2057,
+      "stack_bytes": 246,
+      "cycles_main_to_exit": 176223,
+      "remaining_sram": 1255
     },
     "gateway": {
       "linked": true,

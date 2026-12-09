@@ -7,7 +7,7 @@ set(package_path PATHS "${SDK_PREFIX}" NO_DEFAULT_PATH)
 if(REJECT_COMPONENT)
     find_package(
         XLink
-        3
+        4
         CONFIG
         REQUIRED
         COMPONENTS ${REJECT_COMPONENT} ${package_path}
@@ -25,10 +25,10 @@ if(ADDITIVE)
     list(REMOVE_ITEM requestable security_linux)
     list(GET requestable 0 first)
     list(GET requestable -1 last)
-    find_package(XLink 3 CONFIG REQUIRED COMPONENTS ${first} ${package_path})
+    find_package(XLink 4 CONFIG REQUIRED COMPONENTS ${first} ${package_path})
     find_package(
         XLink
-        3
+        4
         CONFIG
         REQUIRED
         COMPONENTS ${last}
@@ -48,13 +48,13 @@ if(ADDITIVE)
     )
     list(REMOVE_DUPLICATES expected_targets)
 elseif(COMPONENT STREQUAL "default")
-    find_package(XLink 3 CONFIG REQUIRED ${package_path})
+    find_package(XLink 4 CONFIG REQUIRED ${package_path})
     set(expected_targets ${present})
     list(GET present 0 library)
 else()
     find_package(
         XLink
-        3
+        4
         CONFIG
         REQUIRED
         COMPONENTS ${COMPONENT}

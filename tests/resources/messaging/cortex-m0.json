@@ -1,6 +1,6 @@
 {
   "mcu": "cortex-m0",
-  "source_sha256": "73532abe403403dd5f483a2fcc145e43d81937584908eaf3f57ca37c113674f2",
+  "source_sha256": "0b65f6094f745030f5b2d5dd1b4a5f3af13abce22c40762e080a5b83dcedd2e9",
   "toolchain": {
     "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623",
     "linker": "GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616",

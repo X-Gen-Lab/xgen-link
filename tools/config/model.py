@@ -6,7 +6,9 @@ from xlink_schema import fields, flag, integer, items, name, read_document, requ
 
 LIMIT = 2**32 - 1
 CAN = ("can_classic", "can_fd")
-MEDIA = (*CAN, "uart", "udp")
+SERIAL = ("uart", "rs485")
+CLOCKED = (*SERIAL, "spi")
+MEDIA = (*CAN, *CLOCKED, "udp", "ipc")
 CLASS = ("critical", "realtime", "transactional", "background")
 ENCODING = {name: "XLINK_CANONICAL_" + name.upper()
             for name in ("sample", "event", "request", "response", "ack", "stream")}
@@ -44,10 +46,11 @@ def schema_file(source, directory):
     return schemas(loaded["schemas"])
 
 
-def parse_runtimes(rows):
+def parse_runtimes(rows, strict=False):
     result = {}
     for row in items(rows, "runtimes", minimum=1):
-        fields(row, ("name", "domain", "capacity"), ("device", "clock", "send", "capabilities"),
+        required = ("name", "domain", "capacity", "execution") if strict else ("name", "domain", "capacity")
+        fields(row, required, ("device", "clock", "send", "capabilities"),
                "runtimes")
         key = name(row["name"], "runtime.name")
         where = f"runtime {key}"
@@ -56,7 +59,7 @@ def parse_runtimes(rows):
                                   f"{where}.capacity.{part}")
                     for part in RESOURCE}
         capabilities = names(row.get("capabilities", []), f"{where}.capabilities")
-        require(set(capabilities) <= {"can", "uart", "udp", "router", "security"}, where,
+        require(set(capabilities) <= {"can", *CLOCKED, "udp", "ipc", "router", "security"}, where,
                 "unknown runtime capability")
         cfg = {"name": key, "domain": integer(row["domain"], 1, 65535, f"{where}.domain"),
                "device": name(row.get("device", key), f"{where}.device"),
@@ -65,6 +68,8 @@ def parse_runtimes(rows):
         for prop in ("clock", "send"):
             if prop in row:
                 cfg[prop] = name(row[prop], f"{where}.{prop}")
+        if strict:
+            cfg["execution"] = row["execution"]
         unique(result, key, cfg, where)
     return result
 
@@ -105,11 +110,12 @@ def parse_nodes(rows, runtimes, types):
     return result, endpoints
 
 
-def parse_links(rows, runtimes, probe):
+def parse_links(rows, runtimes, probe, strict=False):
     result, ids = {}, set()
     for row in items(rows, "links"):
-        fields(row, ("name", "id", "generation", "kind", "runtimes", "max_record", "trusted"),
-               ("unit_us", "baud", "other_us", "committed", "lower_unit_us", "carry_in_us"),
+        required = ("name", "id", "generation", "kind", "runtimes", "max_record", "trusted")
+        fields(row, (*required, "drivers") if strict else required,
+               ("unit_us", "baud", "other_us", "committed", "lower_unit_us", "carry_in_us", "turnaround_us"),
                "links")
         key = name(row["name"], "link.name")
         where = f"link {key}"
@@ -138,11 +144,11 @@ def parse_links(rows, runtimes, probe):
                 "proved": proof, "work": []}
         link["generation"] = integer(row["generation"], 1, 2**64 - 1, f"{where}.generation")
         link["trusted"] = flag(row["trusted"], f"{where}.trusted")
-        if kind == "uart":
-            require("baud" in row and "unit_us" not in row, where, "UART uses an explicit 8N1 baud")
+        if kind in CLOCKED:
+            require("baud" in row and "unit_us" not in row, where, "clocked binding requires a bit rate")
             link["baud"] = integer(row["baud"], 1, LIMIT, f"{where}.baud")
-            encoded = probe("media", "uart", cap)[0]
-            largest = (encoded * 10_000_000 + link["baud"] - 1) // link["baud"]
+            link["max_wire_bytes"] = probe("media", kind, cap)[0]
+            largest = clocked_service(link, link["max_wire_bytes"])
         else:
             require("unit_us" in row and "baud" not in row, where, "state the proven frame/datagram service")
             largest = link["unit_us"] = integer(row["unit_us"], 1, LIMIT, f"{where}.unit_us")
@@ -151,8 +157,18 @@ def parse_links(rows, runtimes, probe):
                                              for k in proof_fields), where))
             require(link["committed"] == 0 or link["lower_unit_us"] >= largest, where,
                     "declared blocking unit is shorter than a configured record/frame")
+        require("turnaround_us" not in row or kind == "rs485", where, "turnaround applies only to RS485")
+        if kind == "rs485" and proof:
+            link["turnaround_us"] = integer(row.get("turnaround_us"), 1, LIMIT, f"{where}.turnaround_us")
+            require(link["turnaround_us"] <= link["other_us"], where,
+                    "RS485 turnaround exceeds link overhead")
         unique(result, key, link, where)
     return result
+
+
+def clocked_service(link, wire_bytes):
+    bits = 10 if link["kind"] in SERIAL else 8
+    return (wire_bytes * bits * 1_000_000 + link["baud"] - 1) // link["baud"]
 
 
 def retry_policy(value, where):
@@ -229,10 +245,9 @@ def on_wire(flow, links, runtimes, row, probe):
         else:
             require("can_id" not in hop and not compact, where, "CAN flags on non-CAN binding")
             entry["units"] = 1
-            wire_size = probe("media", kind, record)[0]
+            wire_size = probe("media", kind, path["max_record"] if kind == "spi" else record)[0]
             entry["wire_bytes"] = wire_size
-            entry["unit_us"] = ((wire_size * 10_000_000 + path["baud"] - 1) // path["baud"]
-                                if kind == "uart" else path["unit_us"])
+            entry["unit_us"] = clocked_service(path, wire_size) if kind in CLOCKED else path["unit_us"]
         require(0 < entry["unit_us"] <= LIMIT, where, "binding service time is unrepresentable")
         flow["path"].append(entry)
         path["work"].append((flow, entry, i))
@@ -241,10 +256,11 @@ def on_wire(flow, links, runtimes, row, probe):
     require(previous == flow["target"]["runtime"], where, "path does not reach target owner")
 
 
-def parse_flows(rows, runtimes, endpoints, types, links, probe):
+def parse_flows(rows, runtimes, endpoints, types, links, probe, strict=False):
     flows, ids, bindings, folded_names = {}, set(), set(), set()
     for row in items(rows, "flows", minimum=1):
-        fields(row, ("name", "id", "kind", "source", "target", "path", "period_us", "traffic"),
+        required = ("name", "id", "kind", "source", "target", "path", "period_us", "traffic")
+        fields(row, (*required, "execution") if strict else required,
                ("schema", "deadline_us", "lifetime_us", "dispatch_us", "jitter_us", "burst", "handler",
                 "complete", "feedback", "reliable", "stream", "requires", "source_clock", "window"), "flows")
         key = name(row["name"], "flow.name")
@@ -298,6 +314,8 @@ def parse_flows(rows, runtimes, endpoints, types, links, probe):
         for prop in ("handler", "complete", "feedback"):
             if prop in row:
                 flow[prop] = name(row[prop], f"{where}.{prop}")
+        if strict:
+            flow["execution"] = row["execution"]
         if kind == "sample":
             require("handler" in flow, where, "SAMPLE requires an application receive handler")
         if kind in ("event", "request"):
@@ -416,7 +434,10 @@ def admit_flows(runtimes, flows):
         size = flow["payload_bytes"]
         bound = None
         if flow["deadline_us"]:
-            bound = flow["dispatch_us"] + sum(hop["bound_us"] for hop in flow["path"])
+            if "timing" in flow:
+                bound = flow["timing"]["bound_us"]
+            else:
+                bound = flow["dispatch_us"] + sum(hop["bound_us"] for hop in flow["path"])
             require(bound < min(flow["deadline_us"], flow["lifetime_us"] or LIMIT), where,
                     "complete path reaches its deadline or maximum source age")
         flow["bound_us"] = bound
@@ -502,6 +523,9 @@ def delivery_groups(owner, flows):
         if bindings:
             require(max(counts["pending"], counts["history"]) <= 255, f"node {node['name']}",
                     "too many pending or retained operations")
+            if "executor" in owner:
+                require(len({flow["traffic"] for flow, _, _ in bindings}) == 1, f"node {node['name']}",
+                        "mixed operation classes require distinct Delivery owners")
             groups.append({"node": node, "bindings": bindings, "storage": counts, "policy": policy})
     combined = sum(len(g["bindings"]) for g in groups)
     require(combined <= 255, f"runtime {owner['name']}", "too many M4 bindings")
@@ -509,16 +533,29 @@ def delivery_groups(owner, flows):
 
 
 def load(source, directory, probe):
-    fields(source, ("format", "name", "runtimes", "nodes", "flows"), ("links", "schemas", "schema_file"),
-           "deployment")
-    require(type(source["format"]) is int and source["format"] == 1, "deployment", "unsupported format")
+    from platforms import (budget_class_records, configure_platform, flow_timing, qualification)
+
+    fields(source, ("format", "name", "runtimes", "nodes", "flows"),
+           ("links", "schemas", "schema_file", "boards", "board_file", "devices", "qualification"), "deployment")
+    require(type(source["format"]) is int and source["format"] in (1, 2), "deployment", "unsupported format")
+    strict = source["format"] == 2
+    require(strict or not (source.keys() & {"boards", "board_file", "devices"}), "deployment",
+            "board and device declarations require input format 2")
     deployment = name(source["name"], "deployment.name")
     types = schema_file(source, directory)
-    runtimes = parse_runtimes(source["runtimes"])
+    runtimes = parse_runtimes(source["runtimes"], strict)
     nodes, endpoints = parse_nodes(source["nodes"], runtimes, types)
-    links = parse_links(source.get("links", []), runtimes, probe)
-    flows = parse_flows(source["flows"], runtimes, endpoints, types, links, probe)
+    links = parse_links(source.get("links", []), runtimes, probe, strict)
+    flows = parse_flows(source["flows"], runtimes, endpoints, types, links, probe, strict)
     pair_feedback(flows)
+    boards, devices, cpu = configure_platform(source, directory, runtimes, links, flows, probe) if strict else ({}, {}, {})
     admit_links(links, probe)
+    if strict:
+        for flow in flows.values():
+            flow["timing"] = flow_timing(flow, runtimes, boards, devices)
     admit_flows(runtimes, flows)
-    return deployment, types, runtimes, nodes, links, flows
+    regions, partitions = budget_class_records(runtimes, flows, boards, devices) if strict else ({}, {})
+    plan = qualification(source.get("qualification", {}), links, flows)
+    return {"name": deployment, "source_format": source["format"], "types": types, "runtimes": runtimes,
+            "nodes": nodes, "links": links, "flows": flows, "boards": boards, "devices": devices,
+            "cpu": cpu, "regions": regions, "partitions": partitions, "qualification": plan}

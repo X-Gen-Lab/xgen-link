@@ -1,6 +1,6 @@
 {
   "arch": "arm",
-  "source_sha256": "a06d133f7eca7eca8ecdf8626cedfd9ef58c40c6ae342e8c7187d0e5525cc2ee",
+  "source_sha256": "d9aa43ff065aac7163b356b0cf1fec4c5a737c54abe2381af84267b94b52eb02",
   "classic": {
     "mcu": "cortex-m0",
     "toolchain": {
@@ -49,10 +49,10 @@
       "control_boundaries": 13,
       "control_latency_us": 2080
     },
-    "text": 8717,
+    "text": 8725,
     "data": 260,
     "bss": 400,
-    "flash_span": 8980,
+    "flash_span": 8988,
     "static_span": 664,
     "sram_symbols": {
       "s_now": 4,
@@ -71,7 +71,7 @@
     "stack_top": 536887296,
     "lowest_sp": 536886964,
     "stack_bytes": 332,
-    "instructions_reset_to_exit_trap": 49627,
+    "instructions_reset_to_exit_trap": 49629,
     "remaining_sram": 15388,
     "after_128_byte_application": 15260,
     "after_6144_byte_application_and_3072_byte_margin": 6172
@@ -123,10 +123,10 @@
       "work_peak_per_step": 1,
       "control_boundaries": 1
     },
-    "text": 8725,
+    "text": 8733,
     "data": 260,
     "bss": 512,
-    "flash_span": 8988,
+    "flash_span": 8996,
     "static_span": 776,
     "sram_symbols": {
       "s_now": 4,
@@ -145,7 +145,7 @@
     "stack_top": 536887296,
     "lowest_sp": 536886964,
     "stack_bytes": 332,
-    "instructions_reset_to_exit_trap": 17800,
+    "instructions_reset_to_exit_trap": 17802,
     "remaining_sram": 15276,
     "after_128_byte_application": 15148,
     "after_6144_byte_application_and_3072_byte_margin": 6060
@@ -191,10 +191,10 @@
       "payload_bytes": 4,
       "record_bytes": 8
     },
-    "text": 8944,
+    "text": 8936,
     "data": 128,
     "bss": 44,
-    "flash_span": 9072,
+    "flash_span": 9064,
     "static_span": 172,
     "sram_symbols": {
       "s_adopted": 1,
@@ -211,7 +211,7 @@
     "stack_top": 536887296,
     "lowest_sp": 536886800,
     "stack_bytes": 496,
-    "instructions_reset_to_exit_trap": 7022,
+    "instructions_reset_to_exit_trap": 7014,
     "remaining_sram": 15716,
     "after_128_byte_application": 15588,
     "after_6144_byte_application_and_3072_byte_margin": 6500

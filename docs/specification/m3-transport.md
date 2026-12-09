@@ -93,15 +93,15 @@ python3 tests/resources/transport/measure.py all --output build/m3-transport
 | 独立镜像 | Flash（B） | 静态 SRAM（B） | 观测栈（B） | 扣除静态区和观测栈后 SRAM（B） |
 | --- | ---: | ---: | ---: | ---: |
 | ATtiny85 · Compact 发布 | 1,466 | 58 | 118 | 336 |
-| ATtiny85 · Compact 直交接收 | 7,916 | 187 | 237 | 88 |
-| ATmega328P · 双 Classic 通道 | 15,338 | 816 | 191 | 1,041 |
-| ATmega328P · 双 FD 通道 | 15,334 | 928 | 191 | 929 |
-| ATmega328P · Compact 接收 | 15,338 | 253 | 294 | 1,501 |
-| Cortex-M0 · 双 Classic 通道 | 8,980 | 664 | 332 | 15,388 |
-| Cortex-M0 · 双 FD 通道 | 8,988 | 776 | 332 | 15,276 |
-| Cortex-M0 · Compact 接收 | 9,072 | 172 | 496 | 15,716 |
+| ATtiny85 · Compact 直交接收 | 7,886 | 187 | 237 | 88 |
+| ATmega328P · 双 Classic 通道 | 15,336 | 816 | 191 | 1,041 |
+| ATmega328P · 双 FD 通道 | 15,332 | 928 | 191 | 929 |
+| ATmega328P · Compact 接收 | 15,360 | 253 | 294 | 1,501 |
+| Cortex-M0 · 双 Classic 通道 | 8,988 | 664 | 332 | 15,388 |
+| Cortex-M0 · 双 FD 通道 | 8,996 | 776 | 332 | 15,276 |
+| Cortex-M0 · Compact 接收 | 9,064 | 172 | 496 | 15,716 |
 
-历史上用相同工具链和负载对比 SDK 2.0，SDK 2.1 的 Canonical 记录大小检查支持更多类型。它使 ATtiny85 直交接收增加 80 B Flash，ATmega328P 和 Cortex-M0 的完整 Compact 接收分别增加 86 B 和 72 B Flash。三个接收镜像的静态 SRAM 与观测栈保持原值。上表来自 SDK 3.0 的复建。[SDK 2.0 测量](https://github.com/X-Gen-Lab/xgen-link/blob/5b006bcf9bb7b502c87fd691eeb4e4de95696d88/docs/specification/m3-transport.md)
+历史上用相同工具链和负载对比 SDK 2.0，SDK 2.1 的 Canonical 记录大小检查支持更多类型。它使 ATtiny85 直交接收增加 80 B Flash，ATmega328P 和 Cortex-M0 的完整 Compact 接收分别增加 86 B 和 72 B Flash。三个接收镜像的静态 SRAM 与观测栈保持原值。上表来自 SDK 4.0 的复建。[SDK 2.0 测量](https://github.com/X-Gen-Lab/xgen-link/blob/5b006bcf9bb7b502c87fd691eeb4e4de95696d88/docs/specification/m3-transport.md)
 
 **512 B 叶节点。** 发布镜像计入驱动的 8 B 邮箱，验证陈旧代次被拒、忙后用原序号重试、复用输入后邮箱仍有正确帧。观测栈距离 128 B 栈分配只有 10 B。余下 336 B，扣除应用预留 128 B 和余量 144 B 后还有 64 B。直交接收镜像校验规范化的输入帧，交给 Compact 端点并运行延迟的 M2 回调，余下 88 B，达不到这组预留。完整 RX 状态机和 Compact 端点一起链接时，超出 ATtiny85 的 8 KiB Flash 上限 5,236 B。这些镜像采用 `-Os -fno-lto -mcall-prologues`。[发布固件](../../tests/resources/transport/publisher.c) · [接收固件](../../tests/resources/transport/compact.c)
 

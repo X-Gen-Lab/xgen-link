@@ -104,6 +104,10 @@ jobs:
           cmake -S build/studio-source -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/studio-sdk" -DSTUDIO_GUI=OFF -DSTUDIO_EXTRA_IO=OFF -DBUILD_TESTING=OFF
           cmake --build build/studio --parallel 4 --target xlink-cli
           python tests/integration/generator/test.py --studio build/studio/xlink-cli
+          cmake -S . -B build/trace -G Ninja -DXLINK_BUILD_TESTS=ON
+          cmake --build build/trace --parallel 4 --target test_diagnostics
+          python tools/config/xlink_config.py examples/generated/deployment_v4.yaml --target-cc controller=cc --target-cc console=cc --output build/generated
+          python tests/integration/test_trace_export.py build/trace/tests/test_diagnostics --manifest build/generated/manifest.json --studio-cli build/studio/xlink-cli
   abi:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -149,6 +153,40 @@ jobs:
         with:
           name: reference-robot
           path: build/m7-deployment/
+          if-no-files-found: error
+  stm32:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install the ARM target compiler and deployment tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+          python -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
+      - name: Fetch locked CMSIS source and link the F407 and G474 ports
+        run: |
+          python - <<'PYTHON'
+          import json
+          import subprocess
+          from pathlib import Path
+          pins = json.loads(Path('examples/platform/stm32/dependencies.json').read_text())
+          for name, spec in pins.items():
+              target = Path('build') / ('cmsis-' + name)
+              target.mkdir(parents=True, exist_ok=True)
+              subprocess.run(['git', 'init', '-q', target], check=True)
+              subprocess.run(['git', '-C', target, 'fetch', '--depth=1', spec['repository'], spec['revision']], check=True)
+              subprocess.run(['git', '-C', target, 'checkout', '--detach', spec['revision']], check=True)
+          PYTHON
+          python examples/platform/stm32/check.py --cmsis-core build/cmsis-core --cmsis-f4 build/cmsis-f4 --cmsis-g4 build/cmsis-g4 --output build/stm32/ports
+          python tools/config/xlink_config.py tests/hil/reference/deployment.yaml --target-cc 'controller=arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb' --target-cc 'power=arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb' --output build/stm32/deployment
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stm32-qualification-inputs
+          path: build/stm32/
           if-no-files-found: error
   targets:
     runs-on: ubuntu-24.04
@@ -290,8 +328,41 @@ jobs:
       - run: python scripts/ci/style_gate.py --all
       - run: python scripts/ci/lint_workflows.py --install build/ci/actionlint
       - name: Exercise the instrumented SDK codecs with the M1 corpus
+        shell: bash
         run: |
           CC=clang cmake -S . -B build/fuzz -G Ninja -DXLINK_BUILD_TESTS=ON -DXLINK_BUILD_FUZZER=ON -DXLINK_BUILD_TRANSPORT=OFF -DXLINK_BUILD_CODEC=ON
           cmake --build build/fuzz --parallel 4 --target xlink_fuzz
           python3 tests/integration/test_transport_endpoint.py --write-corpus build/fuzz-corpus
-          build/fuzz/tests/xlink_fuzz -seed=7 -runs=5000 build/fuzz-corpus
+          build/fuzz/tests/xlink_fuzz -seed=7 -runs=5000 build/fuzz-corpus 2>&1 | tee build/fuzz.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk4-fuzz
+          path: build/fuzz.log
+          if-no-files-found: error
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [native, generator, abi, robot, stm32, targets, freertos, zephyr, quality]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: '{ctest-host,cross-abi,reference-robot,stm32-qualification-inputs,sdk4-fuzz}'
+          path: build/evidence
+      - name: Verify SDK 4 software gates and record product gates
+        shell: bash
+        run: |
+          evidence=build/evidence
+          junit=$(find "$evidence/ctest-host" -name ctest.xml -type f)
+          test -f "$junit"
+          python3 tests/qualification/release.py \
+            --deployment "$evidence/stm32-qualification-inputs/deployment" \
+            --revision "$(git rev-parse HEAD)" --ctest "$junit" \
+            --abi "$evidence/cross-abi" --fuzz-log "$evidence/sdk4-fuzz/fuzz.log" \
+            --robot "$evidence/reference-robot" --require-software \
+            --output "$evidence/release.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk4-release-evidence
+          path: build/evidence/release.json
+          if-no-files-found: error

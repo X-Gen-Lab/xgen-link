@@ -5,8 +5,27 @@ set(XLINK_GENERATED_DIR "" CACHE PATH "Directory published by xlink-config")
 if(NOT EXISTS "${XLINK_GENERATED_DIR}/xlink_config.c")
     message(FATAL_ERROR "Set XLINK_GENERATED_DIR to the generated deployment")
 endif()
+file(READ "${XLINK_GENERATED_DIR}/manifest.json" manifest)
+string(JSON source_format GET "${manifest}" source_format)
+if(source_format EQUAL 2)
+    if(NOT TARGET xlink::system_runtime)
+        find_package(XLink 4 CONFIG REQUIRED COMPONENTS system_runtime)
+    endif()
+    add_executable(
+        xlink_generated_demo
+        system.c
+        "${XLINK_GENERATED_DIR}/xlink_config.c"
+        "${XLINK_GENERATED_DIR}/xlink_schema.c"
+    )
+    target_include_directories(
+        xlink_generated_demo
+        PRIVATE "${XLINK_GENERATED_DIR}"
+    )
+    target_link_libraries(xlink_generated_demo PRIVATE xlink::system_runtime)
+    return()
+endif()
 if(NOT TARGET xlink::runtime)
-    find_package(XLink 3 CONFIG REQUIRED COMPONENTS runtime)
+    find_package(XLink 4 CONFIG REQUIRED COMPONENTS runtime)
 endif()
 
 add_library(

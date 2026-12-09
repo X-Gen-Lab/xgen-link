@@ -51,3 +51,15 @@ endif()
 if(TARGET xlink::runtime)
     add_subdirectory(runtime)
 endif()
+if(
+    TARGET xlink::system_runtime
+    AND TARGET xlink_demo_can
+    AND TARGET xlink::uart
+    AND TARGET xlink::udp
+)
+    add_executable(xlink_system_demo system/main.c system/paths.c)
+    target_link_libraries(
+        xlink_system_demo
+        PRIVATE xlink::system_runtime xlink_demo_can xlink::uart xlink::udp
+    )
+endif()

@@ -153,7 +153,7 @@ foreach(component IN LISTS missing)
         )
     endif()
 endforeach()
-foreach(major IN ITEMS 1 2)
+foreach(major IN ITEMS 1 2 3)
     execute_process(
         COMMAND
             ${configure} -B "${SDK_TEST_DIR}/old-major" -DCONSUMER_LANGUAGE=C

@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "sdk_version": "3.0.0",
+  "revision": "9b788ff74d418c78e49a462bdba0dd1d674ccd4d",
+  "tree": "8e91aa20375a8986ed555723bdf1ba189b1b19fd",
+  "builds": {
+    "sdk": "https://github.com/X-Gen-Lab/xgen-link/actions/runs/47508324187",
+    "docs": "https://github.com/X-Gen-Lab/xgen-link/actions/runs/47508324235"
+  },
+  "vectors": {
+    "tests/vectors/budgets.json": "af8f4947943a98ff346fa97b997f9ea97f9c56168aa297fe0040119f6beeb526",
+    "tests/vectors/contracts.json": "c28d50ca7ee976911f854d83d12a4c54cd46fdccdddb6912b30969359dc83701",
+    "tests/vectors/encoding.json": "1c30760105651fc02cd7b87a588694a74e89fe27fe3fc0b45dd77ca66ae313d8"
+  },
+  "resource_ledgers": {
+    "tests/resources/assurance/atmega328p.json": "49b8c41e6eeed7b792703eed3cc4d6ed96168a80879ce76215befddbea680ff7",
+    "tests/resources/assurance/attiny85.json": "5326433145848e4f0ed840d9db48d4d3d56883a1dc0ea04f41d959f1aa9b4962",
+    "tests/resources/assurance/cortex-m0.json": "5a94d15ac9eb5b38994b830d3c830c12b1a472a970143f3b2979672f18074079",
+    "tests/resources/kernel/arm.json": "fe416dddaf9eb5ae132e64b66efa2f2142281b0b1bcf08caaa70145edb4510de",
+    "tests/resources/kernel/avr.json": "6e38bb63c74a2dee5bc3ec5dcd9449f6717131c44bbd78ce58ed5eddd74a33fb",
+    "tests/resources/messaging/atmega328p.json": "5d972425e117b2d62f4be09c09fef6e6c59d8f7e9eb309debadd34d200bf8843",
+    "tests/resources/messaging/attiny85.json": "35ac25d5a4865f0d63a5d8a731e7cf05f9d0e05ee0ba610886840e14bb9bd06a",
+    "tests/resources/messaging/cortex-m0.json": "dc88150971467e0116d511ba61e679a85dc2f6c93bc705d1b11b6c5965872bfd",
+    "tests/resources/network/atmega328p.json": "7968fa4dc2fdd9e8f0d5d3e2a43e16fbb3beb2cdc1c28259b18bcb73ee196a22",
+    "tests/resources/network/attiny85.json": "bb7d792cf08e0ee6c989e04e936df6e696b53ae598afa33681774e4c957282b2",
+    "tests/resources/network/cortex-m0.json": "b606e54e17dfc2c0048181ccea4343bb11ec2931cc10012d6b4b2f7b1016bb7b",
+    "tests/resources/robot/config.json": "6cb19cf8731a875173c2aece54b6ffed3d3be84810a2034c5e3b8bcd91643dcc",
+    "tests/resources/robot/controller.json": "014fc8e4ac71d22729cb49f02056736447200be7e0c6d7c934d1ffd02f7e1770",
+    "tests/resources/robot/leaf.json": "f221a8b4ef10f29c76402f2705dd45ac33a52ddc9f891b6632415301fac72f82",
+    "tests/resources/transport/arm.json": "8ab0e680c98fd6e59c6598d5bcf839f671248dfa6493caadee0685a89b21c46e",
+    "tests/resources/transport/avr.json": "aa8a16d506e79cee73d51b2618368698a13dd62d4b50549132187c8ce0c05f06",
+    "tests/research/m1/memory/arm.json": "0f76bc160a4a7f296305f1e5a2e0c923594d60222dd2a93c9ba616884f4d2f7d",
+    "tests/research/m1/memory/avr.json": "f881e629c1cee9b4b08688a60d3e0ff69707fe9f0947f0af45770c49f329c6d9"
+  },
+  "robot": {
+    "records": {
+      "leaf.bin": {
+        "bytes": 8,
+        "sha256": "6c040c2cf99f574f51715bb2ec89c53d36595dd69d6239002ec6c1af31920fdb"
+      },
+      "reply.bin": {
+        "bytes": 74,
+        "sha256": "9ee01ba74faea5767ebb6690aac554adb32c7f63238b885b9d9520963f36974d"
+      },
+      "request.bin": {
+        "bytes": 71,
+        "sha256": "be87655958868b8c1e2be5be4048b4750cccdd9e6400950a978125f3a9aad7e6"
+      },
+      "retry.bin": {
+        "bytes": 71,
+        "sha256": "be87655958868b8c1e2be5be4048b4750cccdd9e6400950a978125f3a9aad7e6"
+      },
+      "routed-reply.bin": {
+        "bytes": 74,
+        "sha256": "f9338990603762d8bb214fd067d9b494fcffd62cd96c76e3637ff8fe7130f0b5"
+      },
+      "routed-request.bin": {
+        "bytes": 71,
+        "sha256": "c86a0d99badc9120ea19b858f07865b506811344e8d8309fe97c597409f8d7f8"
+      },
+      "routed-retry.bin": {
+        "bytes": 71,
+        "sha256": "c86a0d99badc9120ea19b858f07865b506811344e8d8309fe97c597409f8d7f8"
+      },
+      "routed-status.bin": {
+        "bytes": 51,
+        "sha256": "9ba05368a4af8b8e2efff2c689ca48ea959bdefb30c18c2eb9b817d0a2e7f953"
+      },
+      "status.bin": {
+        "bytes": 51,
+        "sha256": "200d14aac3937a5e1819081fff055d51ddac0d7748439e0106b645efe1afd895"
+      }
+    },
+    "artifact": "https://github.com/X-Gen-Lab/xgen-link/actions/runs/47508324187/artifacts/15927698101",
+    "artifact_sha256": "4cb3dd1cc083caffd5575bac9be99cf5c7edbf9d4f4d689274f403e15ab5c214"
+  }
+}

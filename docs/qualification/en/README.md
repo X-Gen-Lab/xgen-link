@@ -7,6 +7,7 @@ Fixed byte vectors check the representation. Contract scenarios check failure an
 | Bytes, identity, budgets and state contracts | [Specification and independent vectors](../../specification/en/README.md) |
 | Installed components and cross-architecture checks | [Build and verification](../../../CONTRIBUTING.md) |
 | A configuration transaction across MCU and Linux targets | [Robot reference deployment](../../specification/en/m7-deployment.md) |
+| SDK 4 release and continuous operation | [Release qualification](sdk4.md) |
 | Deadlines, physical last access, power loss and product recovery | [M8 board qualification](hil.md) |
 
 Use Clang, LLD and qemu-user to execute production codec contracts on RV32 and big-endian PPC64. The command retains ELF, map and byte-order evidence.
