@@ -347,11 +347,15 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
-      - name: Fetch the completed jobs' evidence from this run
+      - name: Fetch the tested source and completed evidence
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          git init -q
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir build/evidence \
             --name ctest-host --name cross-abi --name reference-robot \
             --name stm32-qualification-inputs --name sdk4-fuzz
@@ -367,8 +371,7 @@ jobs:
             --abi "$evidence/cross-abi" --fuzz-log "$evidence/sdk4-fuzz/fuzz.log" \
             --robot "$evidence/reference-robot" --require-software \
             --output "$evidence/release.json"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sdk4-release-evidence
-          path: build/evidence/release.json
-          if-no-files-found: error
+          cat "$evidence/release.json"
+          printf '```json\n' >> "$GITHUB_STEP_SUMMARY"
+          cat "$evidence/release.json" >> "$GITHUB_STEP_SUMMARY"
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
