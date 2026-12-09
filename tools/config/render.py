@@ -97,18 +97,28 @@ def role_header(owners, flows, system):
         "/**", " * \\file            xlink_config.h", " * \\brief           Generated static deployment",
         " * \\author          X-Gen Lab", " */",
         "#ifndef XLINK_GENERATED_CONFIG_H", "#define XLINK_GENERATED_CONFIG_H", "",
-        "#include <xlink/xlink.h>", "",
+        "#include <stdint.h>", "",
     ]
-    if system:
-        lines.extend(("#include <xlink/runtime/system.h>", ""))
     for i, owner in enumerate(owners, 1):
         lines.append(f"#define XLINK_CONFIG_ROLE_{owner} {i}")
     lines.extend(("", "#ifndef XLINK_CONFIG_ROLE",
                   f"#define XLINK_CONFIG_ROLE XLINK_CONFIG_ROLE_{next(iter(owners))}",
                   "#endif", ""))
     lines += [f"#define XLINK_FLOW_{flow['name'].upper()} UINT32_C({flow['id']})" for flow in flows.values()]
+    micro = [f"defined(XLINK_CONFIG_ROLE_{key}) && XLINK_CONFIG_ROLE == XLINK_CONFIG_ROLE_{key}"
+             for key, owner in owners.items() if "publisher" in owner]
+    if micro:
+        lines.extend(("", "#if " + " || ".join(f"({condition})" for condition in micro),
+                      "#include <xlink/bindings/can/publisher.h>", "", "#define XLINK_GENERATED_MICRO 1", "",
+                      "#ifdef __cplusplus", 'extern "C" {', "#endif",
+                      "extern const xlink_transport_compact_publisher_t xlink_generated_publisher;",
+                      "#ifdef __cplusplus", "}", "#endif", "", "#else"))
+    lines.extend(("#include <xlink/xlink.h>", ""))
     if system:
+        lines.extend(("#include <xlink/runtime/system.h>", ""))
         for key, owner in owners.items():
+            if "publisher" in owner:
+                continue
             lines += [f"#define XLINK_TASK_{key}_{task} {i}U"
                       for i, task in enumerate(owner["executor"]["tasks"])]
     lines.extend(("", "#ifdef __cplusplus", 'extern "C" {', "#endif", "", "typedef struct {",
@@ -140,10 +150,13 @@ def role_header(owners, flows, system):
                       "extern const xlink_exec_budget_t xlink_generated_poll_budget;",
                       "extern xlink_workspace_t xlink_generated_workspace;", ""))
         roles = [f"XLINK_CONFIG_ROLE == XLINK_CONFIG_ROLE_{key}" for key, owner in owners.items()
-                 if any("component" in stage for stage in owner["executor"]["stages"].values())]
+                 if any("component" in stage for stage in owner["executor"].get("stages", {}).values())]
         if roles:
             lines.extend(("#if " + " || ".join(roles), "extern xlink_t xlink_generated_application;", "#endif", ""))
-    lines.extend(("#ifdef __cplusplus", "}", "#endif", "", "#endif /* XLINK_GENERATED_CONFIG_H */", ""))
+    lines.extend(("#ifdef __cplusplus", "}", "#endif", ""))
+    if micro:
+        lines.extend(("#endif /* Micro role */", ""))
+    lines.extend(("#endif /* XLINK_GENERATED_CONFIG_H */", ""))
     return "\n".join(lines)
 
 
@@ -519,11 +532,33 @@ def system_tables(owner, board, flows, compiled_sources):
     return lines + resource_assertions(board, model, [*compiled_sources, *lines])
 
 
-def resource_assertions(board, model, sources):
+def micro_tables(owner, board, flows):
+    cfg = owner["publisher"]
+    flow = flows[cfg["flow"]]
+    copy = cfg["copy_frame"]
+    require(not copy.startswith("xlink_"), f"runtime {owner['name']}", "COPY callback overlaps SDK symbols")
+    lines = [f'#include "{cfg["assembly_header"]}"', ""] if cfg["assembly_header"] else []
+    lines += [f"xlink_status_t {copy}(void*, const xlink_transport_frame_t*);", "",
+             "const xlink_transport_compact_publisher_t xlink_generated_publisher = {",
+             f"    .can_id = UINT32_C({flow['path'][0]['can_id']}),",
+             f"    .source_generation = UINT64_C({flow['source']['address'][3]}),",
+             f"    .target_generation = UINT64_C({flow['target']['address'][3]}),",
+             f"    .requirements = XLINK_TRANSPORT_TRUSTED_LINK, .copy = {copy},"]
+    if "context" in cfg:
+        lines.append(f"    .context = &{cfg['context']},")
+    lines.extend(("};", ""))
+    return lines + resource_assertions(board, owner["executor"], [], micro=True)
+
+
+def resource_assertions(board, model, sources, micro=False):
     stats = {"state_bytes": ["xlink_system_t", "xlink_t", "xlink_generated_workspace"],
              "slots_bytes": [], "payload_bytes": []}
     slot_types = {"xlink_kernel_slot_t", "xlink_delivery_pending_t", "xlink_delivery_history_t", "xlink_exec_slot_t"}
     storage_types = {"xlink_system_t", "xlink_t", "xlink_workspace_t"}
+    if micro:
+        # Const can reside in SRAM on Harvard targets. Charge it explicitly.
+        stats["state_bytes"] = ["xlink_generated_publisher"]
+        storage_types = {"xlink_transport_compact_publisher_t"}
     for line in sources:
         match = re.match(r"^static (?!const\b)(\w+) (\w+)(?:\[|;|\s*=)", line)
         if match:
@@ -562,7 +597,8 @@ def render(ir):
         "schemas": list(types.values()), "nodes": list(nodes.values()), "boards": ir["boards"],
         "devices": ir["devices"],
         "runtimes": [{**{k: v for k, v in runtime.items() if k not in ("nodes", "used", "delivery", "executor")},
-                      **({"executor": runtime["executor"]} if strict else {})} for runtime in runtimes.values()],
+                      **({"publisher_budget" if "publisher" in runtime else "executor": runtime["executor"]}
+                         if strict else {})} for runtime in runtimes.values()],
         "links": [{k: v for k, v in link.items() if k != "work"} for link in links.values()],
         "flows": [{**f, "schema": f["schema"]["name"] if f["schema"] else None,
                    "source": f["source"]["address"], "target": f["target"]["address"]}
@@ -595,9 +631,13 @@ def render(ir):
         " * \\author          X-Gen Lab", " */", '#include "xlink_config.h"', "",
     ]
     if strict:
-        config += ["#include <limits.h>", ""]
+        config += ["#include <limits.h>", "#include <stddef.h>", ""]
     for index, owner in enumerate(runtimes.values()):
         config.append(f"#{'elif' if index else 'if'} XLINK_CONFIG_ROLE == XLINK_CONFIG_ROLE_{owner['name']}")
+        if "publisher" in owner:
+            board = ir["boards"][ir["devices"][owner["device"]]["board"]]
+            config.extend(micro_tables(owner, board, flows))
+            continue
         owner_lines = owner_code(owner, flows, nodes, links)
         config.extend(owner_lines)
         if strict:

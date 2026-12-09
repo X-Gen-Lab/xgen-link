@@ -20,4 +20,6 @@ The optional SDK 4 System owns static activation, execution budgets, external re
 3. Reassembly obtains a record at one hop. The endpoint issues reliable ACK or RESPONSE. The product checks age and authorization where a control sample takes effect.
 4. After closing admission, the owner settles accepted work. The platform confirms final IRQ, DMA or driver access before the application reclaims storage.
 
+![System closes admission, drains, fences and releases in reverse dependency order. BUSY retains the current boundary.](../retirement.svg)
+
 [Component dependencies and ownership](../../reference/en/README.md) · [Wire and state contracts](../../specification/en/README.md) · [中文](../README.md)

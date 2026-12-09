@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="180" viewBox="0 0 780 180" role="img" aria-labelledby="title desc">
+  <title id="title">XLink System retirement boundaries</title>
+  <desc id="desc">The owner closes admission, settles work, proves every driver last access and releases storage. A blocked stage retains its cursor and ownership.</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#26735e"/></marker></defs>
+  <rect width="780" height="180" rx="16" fill="#eff5f0"/>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#173b30">
+    <text x="390" y="30" font-size="17" font-weight="700">Retirement follows reverse dependency order</text>
+    <g fill="#fff" stroke="#87aa96">
+      <rect x="20" y="48" width="164" height="58" rx="8"/>
+      <rect x="212" y="48" width="164" height="58" rx="8"/>
+      <rect x="404" y="48" width="164" height="58" rx="8"/>
+      <rect x="596" y="48" width="164" height="58" rx="8"/>
+    </g>
+    <g stroke="#26735e" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M186 77h23"/><path d="M378 77h23"/><path d="M570 77h23"/>
+    </g>
+    <g font-size="15" font-weight="700">
+      <text x="102" y="73">Quiesce</text><text x="294" y="73">Drain</text>
+      <text x="486" y="73">Fence</text><text x="678" y="73">Release</text>
+    </g>
+    <g font-size="12">
+      <text x="102" y="93">Close new admission</text><text x="294" y="93">Settle accepted work</text>
+      <text x="486" y="93">Prove final access</text><text x="678" y="93">Return storage</text>
+    </g>
+    <rect x="144" y="126" width="492" height="34" rx="8" fill="#1e5c47"/>
+    <text x="390" y="148" font-size="14" font-weight="600" fill="#fff">BUSY retains the current boundary and storage</text>
+  </g>
+</svg>

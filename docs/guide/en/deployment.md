@@ -31,3 +31,7 @@ generated system: adopted=1 work=1 stopped
 The reference host speed sample has a 1,844 µs modeled upper bound under the declared clock, queue and driver conditions. Compiler assertions check that the selected ABI can hold the declared state and slots. Product acceptance binds evidence to the selected firmware and load.
 
 [System Runtime](system.md) · [Reference deployment](../../../examples/generated/deployment_v4.yaml) · [中文](../deployment.md)
+
+## Mixed resource tiers
+
+One format-2 manifest can generate different assemblies for an ATtiny85 and a Linux owner. The leaf uses the Micro Profile's fixed Compact publisher. The receiver uses System Runtime. Select `XLINK_GENERATED_MICRO_ROLE=leaf` when building the leaf. The compiler checks one Classic CAN transmit lane, mailbox COPY, CPU budget and target ABI. The target test feeds an eight-byte sample produced by simavr into the generated Linux receiver. [Mixed deployment](../../../examples/generated/deployment_mixed.yaml) · [Compiler verification](../../../tests/integration/generator/test.py)

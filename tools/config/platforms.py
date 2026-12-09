@@ -90,6 +90,15 @@ def assembly_symbols(row, where):
     return {key: name(row[key], f"{where}.{key}") for key in ("ops", "context") if key in row}
 
 
+def assembly_header(row, where):
+    if "assembly_header" not in row:
+        return None
+    header = row["assembly_header"]
+    require(isinstance(header, str) and header.endswith(".h"), where, "assembly_header must be a C header name")
+    name(header[:-2], f"{where}.assembly_header")
+    return header
+
+
 def parse_executor(row, board, where):
     keys = ("region", "storage", "class_records", "generation", "scan_us", "budget", "reserve", "stages", "tasks")
     fields(row, keys, ("assembly_header", "cpu_clock"), where)
@@ -156,14 +165,7 @@ def parse_executor(row, board, where):
         task.update(service=service, stage=stage["index"], index=len(tasks),
                     flags=flags, charge_us=charge, arrivals=[])
         unique(tasks, key, task, loc)
-    header = None
-    if "assembly_header" in row:
-        # A single portable header name gives generated initializers the exact
-        # declarations of product-owned callback contexts.
-        stem = row["assembly_header"]
-        require(isinstance(stem, str) and stem.endswith(".h"), where, "assembly_header must be a C header name")
-        name(stem[:-2], f"{where}.assembly_header")
-        header = stem
+    header = assembly_header(row, where)
     require(header or not any("context" in value for value in (*stages.values(), *tasks.values())),
             where, "callback context requires a product assembly_header declaration")
     return {"region": row["region"], "storage": storage, "class_records": records,
@@ -171,6 +173,45 @@ def parse_executor(row, board, where):
             "budget": budget, "reserve": reserve, "stages": stages, "tasks": tasks,
             "assembly_header": header,
             "cpu_clock": name(row["cpu_clock"], f"{where}.cpu_clock") if "cpu_clock" in row else None}
+
+
+def parse_micro(runtime, board, links, flows):
+    owner = runtime["name"]
+    where = f"runtime {owner} Compact publisher"
+    row = fields(runtime.pop("execution"), ("region", "storage", "wcet_us", "copy_frame"),
+                 ("assembly_header", "context"), where)
+    region = ref(board["regions"], row["region"], f"{where}.region")
+    storage = bounded(row["storage"], STORAGE, f"{where}.storage")
+    require(storage["state_bytes"] > 0 and storage["stack_bytes"] > 0 and not storage["slots_bytes"], where,
+            "the direct COPY publisher needs state and stack with zero SDK queue slots")
+    require(sum(storage.values()) <= region["capacity_bytes"], where, "RAM region is overcommitted")
+    require(len(runtime["nodes"]) == 1 and runtime["capabilities"] == ["can"] and
+            "clock" not in runtime and "send" not in runtime, where, "only one fixed CAN source is allowed")
+    caps = runtime["capacity"]
+    require(caps["tx_records"] == 1 and not any(caps[k] for k in ("rx_records", "pending", "history", "streams")),
+            where, "the direct publisher reserves exactly one driver COPY mailbox")
+    owned_links = [link for link in links.values() if owner in link["runtimes"]]
+    lane = [flow for flow in flows.values() if owner in (flow["source"]["runtime"], flow["target"]["runtime"]) or
+            any(owner in (hop["from"], hop["to"]) for hop in flow["path"])]
+    require(len(lane) == len(owned_links) == 1, where, "expected exactly one Compact transmit lane")
+    flow = lane[0]
+    require(flow["source"]["runtime"] == owner and flow["target"]["runtime"] != owner and
+            flow["kind"] == "sample" and len(flow["path"]) == 1 and flow["path"][0]["compact"] and
+            flow["requires"] == "trusted-link" and not flow["deadline_us"] and not flow["lifetime_us"] and
+            flow["traffic"] == CLASS.index("background") and flow["burst"] == 1 and not flow["jitter_us"],
+            where, "expected one periodic untimed trusted Compact SAMPLE over Classic CAN")
+    link = owned_links[0]
+    require(link["proved"], where, "the driver COPY mailbox needs a finite service declaration")
+    work = integer(row["wcet_us"], 1, LIMIT, f"{where}.wcet_us")
+    header = assembly_header(row, where)
+    require(header or "context" not in row, where, "COPY context requires a product assembly_header declaration")
+    runtime["publisher"] = {"flow": flow["name"], "copy_frame": name(row["copy_frame"], f"{where}.copy_frame"),
+                            "assembly_header": header, **assembly_symbols(row, where)}
+    records = {key: dict.fromkeys(COUNTS, 0) for key in CLASS}
+    records["background"]["tx_records"] = 1
+    return {"region": row["region"], "storage": storage, "class_records": records,
+            "tasks": {"publish": {"index": 0, "service": "background", "charge_us": work, "wcet_us": work,
+                                  "period_us": flow["period_us"], "burst": 1, "flags": ["tx"], "arrivals": []}}}
 
 
 def configure_links(runtimes, links, boards, devices):
@@ -183,10 +224,14 @@ def configure_links(runtimes, links, boards, devices):
         for owner in link["runtimes"]:
             board = boards[devices[runtimes[owner]["device"]]["board"]]
             caps = ref(board["drivers"], declared[owner], f"{where}.drivers.{owner}")
-            require(caps["kind"] == link["kind"] and link["max_record"] <= caps["max_record"], where,
+            micro = "publisher" in runtimes[owner]
+            hops = [hop for _, hop, _ in link["work"] if owner in (hop["from"], hop["to"])]
+            envelope = max(hop["record_bytes"] for hop in hops) if micro else link["max_record"]
+            require(caps["kind"] == link["kind"] and envelope <= caps["max_record"], where,
                     f"{owner} driver cannot carry the binding's kind or record envelope")
-            require(link.get("max_wire_bytes", link["max_record"]) < 1 << board["abi"]["size_bits"], where,
+            require(link.get("max_wire_bytes", envelope) < 1 << board["abi"]["size_bits"], where,
                     f"{owner} driver buffer is unrepresentable on its target ABI")
+            require(not micro or caps["max_committed"] == 1, where, "the direct publisher has one driver mailbox")
             if link["proved"]:
                 require(caps["ordering"] != "unknown", where, f"{owner} driver queue order is unbounded")
                 require(caps["max_committed"] <= link["committed"], where,
@@ -288,10 +333,15 @@ def configure_platform(source, directory, runtimes, links, flows, probe):
         device = ref(devices, runtime["device"], f"{where}.device")
         board = boards[device["board"]]
         device["runtimes"].append(owner)
-        require(board["profile"] in ("embedded", "full"), where,
-                "generated system executor requires an embedded or full board profile")
-        require("clock" in runtime, where, "system executor needs a monotonic clock")
-        runtime["executor"] = parse_executor(runtime.pop("execution"), board, f"{where}.execution")
+        if runtime["role"] == "compact_publisher":
+            require(board["profile"] == "micro" and len(device["runtimes"]) == 1, where,
+                    "the Compact publisher requires an exclusive Micro device")
+            runtime["executor"] = parse_micro(runtime, board, links, flows)
+        else:
+            require(board["profile"] in ("embedded", "full"), where,
+                    "generated system executor requires an embedded or full board profile")
+            require("clock" in runtime, where, "system executor needs a monotonic clock")
+            runtime["executor"] = parse_executor(runtime.pop("execution"), board, f"{where}.execution")
     for device, spec in devices.items():
         require(spec["runtimes"], f"device {device}", "device has no runtime")
     configure_links(runtimes, links, boards, devices)

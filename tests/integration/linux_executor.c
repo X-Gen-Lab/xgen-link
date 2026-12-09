@@ -15,6 +15,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <xlink/ports/linux/executor.h>
+#ifdef XLINK_TEST_SYSTEM_OWNER
+#include <xlink/runtime/system.h>
+#endif
 
 #define CHECK(condition)                                                       \
     do {                                                                       \
@@ -162,8 +165,94 @@ static void independent_udp_readiness(void) {
     CHECK(close(links[1]) == 0 && close(source) == 0);
 }
 
+#ifdef XLINK_TEST_SYSTEM_OWNER
+typedef struct {
+    xlink_linux_executor_t* waiter;
+    int fd;
+    unsigned received;
+} owner_input_t;
+
+static uint64_t owner_clock(void* context) {
+    (void)context;
+    uint64_t us = 0;
+    CHECK(xlink_linux_monotonic_us(&us) == XLINK_OK);
+    return us;
+}
+
+static xlink_status_t owner_read(void* context, uint64_t now) {
+    (void)now;
+    owner_input_t* input = context;
+    char byte;
+    const ssize_t size = read(input->fd, &byte, 1);
+    if (size == 1 && byte == 'v') {
+        ++input->received;
+        return XLINK_OK;
+    }
+    return size < 0 && errno == EAGAIN ? XLINK_BUSY : XLINK_IO;
+}
+
+static xlink_status_t owner_fence(void* context) {
+    owner_input_t* input = context;
+    return xlink_linux_executor_unwatch(input->waiter, 0, 6);
+}
+
+static void wake_system_owner(void) {
+    int pipe_fd[2];
+    CHECK(pipe2(pipe_fd, O_NONBLOCK | O_CLOEXEC) == 0);
+    xlink_linux_executor_t waiter = {0};
+    xlink_linux_watch_t watch;
+    CHECK(xlink_linux_executor_init(&waiter, &watch, 1) == XLINK_OK);
+    CHECK(xlink_linux_executor_watch(&waiter, 0, pipe_fd[0], 6,
+                                     XLINK_LINUX_READABLE) == XLINK_OK);
+    owner_input_t input = {.waiter = &waiter, .fd = pipe_fd[0]};
+    const xlink_system_stage_ops_t ops = {.fence = owner_fence};
+    const xlink_system_stage_t stage = {&ops, &input};
+    const xlink_exec_task_t task = {.run = owner_read,
+                                    .context = &input,
+                                    .wcet_us = 100000,
+                                    .stage = 0,
+                                    .service = XLINK_EXEC_REALTIME,
+                                    .flags = XLINK_EXEC_RX};
+    const xlink_deployment_t plan = {.stages = &stage,
+                                     .stage_count = 1,
+                                     .tasks = &task,
+                                     .task_count = 1,
+                                     .generation = 12,
+                                     .now = owner_clock,
+                                     .scan_us = 100000};
+    xlink_exec_slot_t slot;
+    xlink_workspace_t memory = {.tasks = &slot, .task_capacity = 1};
+    xlink_system_t system = {0};
+    const xlink_exec_budget_t budget = {
+        .max_work_items = 1, .max_cpu_us = 500000, .max_rx_records = 1};
+    CHECK(xlink_system_init(&system, &plan, &memory) == XLINK_OK);
+    CHECK(xlink_system_start(&system) == XLINK_OK);
+    xlink_exec_result_t work;
+    CHECK(xlink_system_poll(&system, &budget, &work) == XLINK_OK &&
+          !work.work_items);
+    CHECK(write(pipe_fd[1], "v", 1) == 1);
+    xlink_linux_ready_t ready;
+    xlink_linux_wait_t waited;
+    CHECK(xlink_linux_executor_wait(&waiter, owner_clock(NULL) + 500000, &ready,
+                                    1, &waited) == XLINK_OK);
+    CHECK(waited.count == 1 && xlink_linux_executor_matches(&waiter, &ready));
+    CHECK(xlink_system_wake(&system, ready.slot, ready.generation) ==
+          XLINK_NOT_FOUND);
+    CHECK(xlink_system_wake(&system, ready.slot, plan.generation) == XLINK_OK);
+    CHECK(xlink_system_poll(&system, &budget, &work) == XLINK_OK &&
+          work.work_items == 1 && work.rx_records == 1 && input.received == 1);
+    CHECK(xlink_system_stop(&system) == XLINK_OK &&
+          !xlink_linux_executor_matches(&waiter, &ready));
+    CHECK(xlink_linux_executor_deinit(&waiter) == XLINK_OK);
+    CHECK(close(pipe_fd[0]) == 0 && close(pipe_fd[1]) == 0);
+}
+#endif
+
 int main(void) {
     readiness_and_generation();
     independent_udp_readiness();
+#ifdef XLINK_TEST_SYSTEM_OWNER
+    wake_system_owner();
+#endif
     return 0;
 }

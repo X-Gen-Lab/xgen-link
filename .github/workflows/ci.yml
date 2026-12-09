@@ -96,14 +96,14 @@ jobs:
       - name: Build the pinned Studio CLI and validate the generated deployment
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libssl-dev libsqlite3-dev nlohmann-json3-dev
+          sudo apt-get install --no-install-recommends -y libssl-dev libsqlite3-dev nlohmann-json3-dev gcc-avr avr-libc simavr libsimavr-dev
           python -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
           cmake -S build/studio-sdk-source -B build/studio-sdk-build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DXLINK_BUILD_SECURITY_LINUX=ON
           cmake --build build/studio-sdk-build --parallel 4
           cmake --install build/studio-sdk-build --prefix "$PWD/build/studio-sdk"
           cmake -S build/studio-source -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/studio-sdk" -DSTUDIO_GUI=OFF -DSTUDIO_EXTRA_IO=OFF -DBUILD_TESTING=OFF
           cmake --build build/studio --parallel 4 --target xlink-cli
-          python tests/integration/generator/test.py --studio build/studio/xlink-cli
+          python tests/integration/generator/test.py --studio build/studio/xlink-cli --avr
           cmake -S . -B build/trace -G Ninja -DXLINK_BUILD_TESTS=ON
           cmake --build build/trace --parallel 4 --target test_diagnostics
           python tools/config/xlink_config.py examples/generated/deployment_v4.yaml --target-cc controller=cc --target-cc console=cc --output build/generated
@@ -343,12 +343,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: [native, generator, abi, robot, stm32, targets, freertos, zephyr, quality]
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          pattern: '{ctest-host,cross-abi,reference-robot,stm32-qualification-inputs,sdk4-fuzz}'
-          path: build/evidence
+      - name: Fetch the completed jobs' evidence from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir build/evidence \
+            --name ctest-host --name cross-abi --name reference-robot \
+            --name stm32-qualification-inputs --name sdk4-fuzz
       - name: Verify SDK 4 software gates and record product gates
         shell: bash
         run: |

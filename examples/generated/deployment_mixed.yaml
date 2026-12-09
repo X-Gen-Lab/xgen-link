@@ -1,0 +1,85 @@
+format: 2
+name: generated_mixed
+schema_file: schemas.yaml
+board_file: boards.yaml
+devices:
+  - {name: linux_console, board: host_contract}
+  - {name: tiny_leaf, board: tiny_contract}
+runtimes:
+  - name: console
+    domain: 1
+    device: linux_console
+    clock: example_clock
+    capabilities: [can]
+    capacity: {copy_bytes: 12, tx_records: 0, rx_records: 1, pending: 0, history: 0, streams: 0}
+    execution:
+      generation: 31
+      scan_us: 2
+      region: sram
+      storage: {state_bytes: 512, slots_bytes: 512, payload_bytes: 64, driver_bytes: 1024,
+                stack_bytes: 4096, application_bytes: 2048, margin_bytes: 2048}
+      budget: {work_items: 4, cpu_us: 400, rx_records: 2, tx_records: 0}
+      reserve: {work_items: 0, cpu_us: 0, rx_records: 0, tx_records: 0}
+      class_records:
+        critical: {rx_records: 0, tx_records: 0}
+        realtime: {rx_records: 0, tx_records: 0}
+        transactional: {rx_records: 0, tx_records: 0}
+        background: {rx_records: 1, tx_records: 0}
+      stages:
+        - {name: owner, component: application}
+      tasks:
+        - {name: receive, stage: owner, service: background, ready: example_idle,
+           run: example_unused, wcet_us: 12, period_us: 2000, burst: 1, flags: [rx]}
+        - {name: adopt, stage: owner, service: background, job: {kind: sample, binding: leaf_speed},
+           wcet_us: 20, period_us: 2000, burst: 1, flags: [drain]}
+  - name: leaf
+    domain: 1
+    device: tiny_leaf
+    role: compact_publisher
+    capabilities: [can]
+    capacity: {copy_bytes: 8, tx_records: 1, rx_records: 0, pending: 0, history: 0, streams: 0}
+    execution:
+      region: sram
+      wcet_us: 300
+      copy_frame: example_leaf_copy
+      storage: {state_bytes: 32, slots_bytes: 0, payload_bytes: 8, driver_bytes: 16,
+                stack_bytes: 128, application_bytes: 128, margin_bytes: 168}
+nodes:
+  - name: monitor
+    runtime: console
+    id: 513
+    generation: 11
+    endpoints:
+      - {name: speed, id: 81, publish: [], receive: [velocity]}
+  - name: sensor
+    runtime: leaf
+    id: 129
+    generation: 9
+    endpoints:
+      - {name: speed, id: 65, publish: [velocity], receive: []}
+links:
+  - name: leaf_can
+    id: 1
+    generation: 11
+    kind: can_classic
+    runtimes: [console, leaf]
+    max_record: 96
+    trusted: true
+    drivers: {console: classic, leaf: copy_mailbox}
+    unit_us: 160
+    committed: 1
+    lower_unit_us: 160
+    carry_in_us: 0
+    other_us: 100
+flows:
+  - name: leaf_speed
+    id: 70005
+    source: sensor.speed
+    target: monitor.speed
+    kind: sample
+    schema: velocity
+    traffic: background
+    period_us: 100000
+    path: [{link: leaf_can, to: console, can_id: 0x18000123, compact: true}]
+    execution: {source: publish, receive: receive, adopt: adopt}
+    handler: example_adopt

@@ -56,6 +56,19 @@ static xlink_status_t expired(void* ctx, const xlink_canonical_record_t* r,
     return r->source == 1 ? XLINK_OK : XLINK_DENIED;
 }
 
+static xlink_status_t slow_check(void* context,
+                                 const xlink_canonical_record_t* record,
+                                 uint64_t observed, uint64_t current,
+                                 uint64_t* due) {
+    (void)record;
+    (void)observed;
+    (void)current;
+    (void)due;
+    fixture_t* f = context;
+    f->now = f->copy.deadline_us;
+    return XLINK_OK;
+}
+
 int main(void) {
     fixture_t f = {.now = 10};
     uint8_t scratch[90], payload = 22;
@@ -102,6 +115,9 @@ int main(void) {
     f.bytes[f.copy.size - 1] ^= 1;
     CHECK(xlink_runtime_record_accept(&rx, &f.copy) == XLINK_CORRUPT);
     f.bytes[f.copy.size - 1] ^= 1;
+    CHECK(xlink_runtime_record_accept(&rx, &f.copy) == XLINK_TIMEOUT);
+    rx.authorize = slow_check;
+    rx.context = &f;
     CHECK(xlink_runtime_record_accept(&rx, &f.copy) == XLINK_TIMEOUT);
     return 0;
 }

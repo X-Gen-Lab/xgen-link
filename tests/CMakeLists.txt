@@ -49,6 +49,13 @@ foreach(component IN ITEMS executor ipc)
         )
     endif()
 endforeach()
+if(TARGET xlink_linux_executor_contract AND TARGET xlink::system)
+    target_link_libraries(xlink_linux_executor_contract PRIVATE xlink::system)
+    target_compile_definitions(
+        xlink_linux_executor_contract
+        PRIVATE XLINK_TEST_SYSTEM_OWNER=1
+    )
+endif()
 if(TARGET xlink_system_demo)
     add_test(NAME integration.system-paths COMMAND xlink_system_demo)
 endif()

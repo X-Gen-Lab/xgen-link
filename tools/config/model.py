@@ -50,7 +50,8 @@ def parse_runtimes(rows, strict=False):
     result = {}
     for row in items(rows, "runtimes", minimum=1):
         required = ("name", "domain", "capacity", "execution") if strict else ("name", "domain", "capacity")
-        fields(row, required, ("device", "clock", "send", "capabilities"),
+        optional = ("device", "clock", "send", "capabilities")
+        fields(row, required, (*optional, "role") if strict else optional,
                "runtimes")
         key = name(row["name"], "runtime.name")
         where = f"runtime {key}"
@@ -70,6 +71,8 @@ def parse_runtimes(rows, strict=False):
                 cfg[prop] = name(row[prop], f"{where}.{prop}")
         if strict:
             cfg["execution"] = row["execution"]
+            cfg["role"] = row.get("role", "system")
+            require(cfg["role"] in ("system", "compact_publisher"), where, "unknown deployment role")
         unique(result, key, cfg, where)
     return result
 
@@ -344,7 +347,8 @@ def parse_flows(rows, runtimes, endpoints, types, links, probe, strict=False):
             owners = [runtimes[source["runtime"]]]
             if kind != "sample":
                 owners.append(runtimes[target["runtime"]])
-            require(all("send" in owner for owner in owners), where, "outbound flow needs a COPY adapter")
+            require(all("send" in owner or owner.get("role") == "compact_publisher" for owner in owners),
+                    where, "outbound flow needs a COPY adapter")
         on_wire(flow, links, runtimes, row, probe)
         unique(flows, key, flow, where)
     return flows

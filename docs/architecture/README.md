@@ -20,4 +20,6 @@ SDK 4 的可选 System 负责静态启动、双维度预算、外部唤醒和阶
 3. 重组完成只证明这一跳取得记录。可靠 ACK 或 RESPONSE 来自端点。产品在最终使用控制样本时检查源龄和权限。
 4. 关闭入口后，所有者继续结算已接纳操作。平台确认 IRQ、DMA 或驱动的最后访问，应用再回收工作区。
 
+![System 逆依赖顺序停止新准入、排空、确认最后访问后释放存储。阻塞时保留当前步骤。](retirement.svg)
+
 [组件依赖与所有权表](../reference/README.md) · [协议与状态合同](../specification/README.md) · [English](en/README.md)
