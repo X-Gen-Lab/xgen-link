@@ -13,11 +13,79 @@ if(TARGET xlink::codec)
     xlink_contract(codec codec)
     xlink_contract(protected_codec codec)
 endif()
-foreach(component IN ITEMS runtime uart udp)
+foreach(
+    component
+    IN
+    ITEMS runtime uart udp system diagnostics spi rs485
+)
     if(TARGET xlink::${component})
         xlink_contract(${component} ${component})
     endif()
 endforeach()
+if(TARGET xlink::system_runtime)
+    xlink_contract(runtime_records system_runtime)
+endif()
+if(TARGET xlink::management AND TARGET xlink::network)
+    xlink_contract(reconfigure management)
+    target_link_libraries(test_reconfigure PRIVATE xlink::network)
+endif()
+if(TARGET xlink::stm32_can AND TARGET xlink::stm32_uart)
+    xlink_contract(stm32_port stm32_can)
+    target_link_libraries(test_stm32_port PRIVATE xlink::stm32_uart)
+endif()
+foreach(component IN ITEMS executor ipc)
+    if(TARGET xlink::${component}_linux)
+        add_executable(
+            xlink_linux_${component}_contract
+            integration/linux_${component}.c
+        )
+        target_link_libraries(
+            xlink_linux_${component}_contract
+            PRIVATE xlink::${component}_linux
+        )
+        add_test(
+            NAME integration.linux-${component}
+            COMMAND xlink_linux_${component}_contract
+        )
+    endif()
+endforeach()
+if(TARGET xlink_linux_executor_contract AND TARGET xlink::system)
+    target_link_libraries(xlink_linux_executor_contract PRIVATE xlink::system)
+    target_compile_definitions(
+        xlink_linux_executor_contract
+        PRIVATE XLINK_TEST_SYSTEM_OWNER=1
+    )
+endif()
+if(TARGET xlink_system_demo)
+    add_test(NAME integration.system-paths COMMAND xlink_system_demo)
+endif()
+if(
+    TARGET xlink::system_runtime
+    AND TARGET xlink::uart
+    AND TARGET xlink::udp
+    AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
+)
+    add_executable(xlink_fault_campaign fault/campaign.c)
+    target_link_libraries(
+        xlink_fault_campaign
+        PRIVATE xlink::system_runtime xlink::uart xlink::udp
+    )
+    add_test(
+        NAME qualification.fault-campaign
+        COMMAND
+            "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fault/test.py"
+            --campaign "$<TARGET_FILE:xlink_fault_campaign>"
+    )
+endif()
+if(TARGET test_diagnostics)
+    add_test(
+        NAME integration.trace-export
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_trace_export.py"
+            "$<TARGET_FILE:test_diagnostics>"
+    )
+endif()
 if(TARGET xlink::record_io_linux AND TARGET xlink::uart AND TARGET xlink::udp)
     add_executable(xlink_record_io_contract integration/record_io.c)
     target_link_libraries(

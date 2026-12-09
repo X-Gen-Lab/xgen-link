@@ -99,11 +99,11 @@ python3 tests/integration/deployment/evidence.py build/m7-cpu
 | --- | ---: | ---: | ---: | ---: |
 | ATtiny85 leaf · 512 B | 1,600 B | 45 B | 115 B | 352 B |
 | ATmega644P configuration service · 4,096 B | 17,446 B | 310 B | 657 B | 3,129 B |
-| Cortex-M0 controller · 16,384 B | 15,188 B | 0 B | 1,552 B | 14,832 B |
+| Cortex-M0 controller · 16,384 B | 15,180 B | 0 B | 1,552 B | 14,832 B |
 
 Download the reference JSON for each target to see the compiler, linked extents and stack observations. [ATtiny85 data](../../../tests/resources/robot/leaf.json) · [ATmega644P data](../../../tests/resources/robot/config.json) · [Cortex-M0 data](../../../tests/resources/robot/controller.json)
 
-This SDK 3.0 reference build used AVR GCC 7.3, Arm GNU 14.3 and `-Os` with LTO disabled. The AVR simulator exports the sender’s bytes from its SRAM mailbox after a successful run. The ATmega644P build embeds the request and retry from this routing run as firmware inputs. The Cortex-M0 firmware reads the leaf’s bytes at runtime through semihosting and writes its own status. The output directory records the tools and stack observations in `leaf/leaf.json`, `config/config.json` and `controller/controller.json`. [Leaf measurement](../../../examples/robot/firmware/leaf/run.py) · [Configuration measurement](../../../examples/robot/firmware/config/run.py) · [Controller measurement](../../../examples/robot/firmware/controller/run.py)
+This SDK 4.0 reference build used AVR GCC 7.3, Arm GNU 14.3 and `-Os` with LTO disabled. The AVR simulator exports the sender’s bytes from its SRAM mailbox after a successful run. The ATmega644P build embeds the request and retry from this routing run as firmware inputs. The Cortex-M0 firmware reads the leaf’s bytes at runtime through semihosting and writes its own status. The output directory records the tools and stack observations in `leaf/leaf.json`, `config/config.json` and `controller/controller.json`. [Leaf measurement](../../../examples/robot/firmware/leaf/run.py) · [Configuration measurement](../../../examples/robot/firmware/config/run.py) · [Controller measurement](../../../examples/robot/firmware/controller/run.py)
 
 The leaf has 224 B left after its modeled 128 B application reserve, including the 144 B margin. The configuration service has 1,593 B left after its modeled 1,536 B application reserve, including the 512 B margin. The Cortex-M0 owner keeps runtime state and test buffers on its stack, which accounts for the 0 B static row and forms part of the observed stack figure. That target has 8,688 B left after its modeled 6,144 B application reserve, including the 3,072 B margin.
 

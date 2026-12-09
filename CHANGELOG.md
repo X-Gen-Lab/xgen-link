@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.0
+
+System Runtime adds static activation, service and CPU budgets, isolated application tasks and an explicit shutdown fence. STM32 CAN and UART DMA reference ports, Linux epoll and shared memory, SPI and RS485 extend the selected platform capabilities. Link recovery uses generation-bound admission. Diagnostics exposes bounded metadata and a versioned trace exchange.
+
+Deployment manifests use format 2 with timing, resource, topology and hardware qualification artifacts from one model. The release gate verifies software and records the outstanding product evidence. [System decisions](docs/adr/en/sdk4.md) · [Deployment compiler](docs/guide/en/deployment.md) · [Qualification](docs/qualification/en/sdk4.md)
+
 ## 3.0.0
 
 One component registry generates build targets and installed dependency closure. Five build profiles and a static application runtime simplify assembly. CAN frame mapping, scheduling and channel adapters now live with the CAN binding. UART stream framing and UDP datagrams use medium-independent record handoff and have nonblocking Linux providers. Canonical and Compact bytes retain their executable wire contracts.

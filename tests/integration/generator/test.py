@@ -2,9 +2,11 @@
 """Rebuild the generated SDK assembly, exercise admission and verify Studio format."""
 import argparse
 from copy import deepcopy
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -14,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[3]
 EXAMPLE = ROOT / "examples/generated"
 CONFIG = ROOT / "tools/config/xlink_config.py"
 SCHEMA = ROOT / "tools/schema/xlink_schema.py"
+SYSTEM_PARTS = ("runtime/system.c", "runtime/executor.c", "runtime/system_runtime.c", "runtime/runtime.c",
+                "runtime/kernel.c", "runtime/partition.c", "messaging/port.c", "messaging/delivery.c",
+                "messaging/stream.c", "codec/canonical/record.c", "codec/compact/sample.c")
 sys.path.insert(0, str(ROOT / "tools/schema"))
 from xlink_schema import read_document
 
@@ -48,11 +53,11 @@ def build_roles(output, app, executable):
     return executable
 
 
-def invalid(source, scratch, label, expected):
+def invalid(source, scratch, label, expected, *options):
     src = scratch / f"{label}.json"
     output = scratch / f"{label}-products"
     src.write_text(json.dumps(source), encoding="utf-8")
-    result = subprocess.run([sys.executable, CONFIG, src, "--output", output],
+    result = subprocess.run([sys.executable, CONFIG, src, "--output", output, *options],
                             text=True, capture_output=True, timeout=50)
     assert result.returncode != 0 and expected in result.stderr and not output.exists(), (label, result.stderr)
 
@@ -155,6 +160,188 @@ def two_hops(source, scratch):
     invalid(plan, scratch, "nonrouter", "transit requires a router")
 
 
+def system_contract(scratch):
+    source = EXAMPLE / "deployment_v4.yaml"
+    out = scratch / "system"
+    cc = shlex.join(compiler())
+    command(sys.executable, CONFIG, source, "--output", out,
+            "--target-cc", f"controller={cc}", "--target-cc", f"console={cc}")
+    manifest = json.loads((out / "manifest.json").read_bytes())
+    timing = json.loads((out / "timing_report.json").read_bytes())
+    resource = json.loads((out / "resource_report.json").read_bytes())
+    qualification = json.loads((out / "qualification_plan.json").read_bytes())
+    topology = json.loads((out / "topology.json").read_bytes())
+    assert (manifest["format"], manifest["source_format"], manifest["name"]) == (2, 2, "generated_system")
+    assert manifest["studio"]["sha256"] == sha256((out / "studio.json").read_bytes()).hexdigest()
+    for key in ("manifest", "resource_report", "timing_report", "topology"):
+        assert qualification[key + "_sha256"] == sha256((out / (key + ".json")).read_bytes()).hexdigest()
+    assert qualification["hil"]["required_kinds"] == ["control", "link", "ownership", "rpc", "security",
+                                                     "bus-off", "reboot", "overload"]
+    assert qualification["soak"]["required_seconds"] == 72 * 3600
+    assert resource["runtimes"]["controller"]["class_records"]["realtime"] == {"rx_records": 1, "tx_records": 1}
+    assert topology["paths"]["display_speed"] == [{"link": "drive_can", "from": "controller", "to": "console"}]
+    bound = timing["flows"]["display_speed"]
+    assert 5000 > bound["bound_us"] == (sum(s["bound_us"] for s in bound["executor"]) +
+                                        sum(bound["links_us"]) + bound["clock_error_us"] + bound["dispatch_us"])
+    assert timing["cpu"]["motion_board"]["reserved_fraction"][0] > 0
+    abi = json.loads((out / "abi_report.json").read_bytes())
+    assert abi["evidence"] == "compiled_abi_assertions" and set(abi["objects_sha256"]) == {"controller", "console"}
+
+    executable = scratch / "generated-system"
+    command(*compiler(), "-std=c11", "-Werror", "-Wall", "-Wextra", "-Wpedantic", "-Wshadow", "-Wconversion",
+            "-I", ROOT / "include", "-I", out, EXAMPLE / "system.c", out / "xlink_config.c", out / "xlink_schema.c",
+            *(ROOT / "src" / part for part in SYSTEM_PARTS), "-o", executable)
+    assert command(executable) == "generated system: adopted=1 work=1 stopped"
+
+    data = read_document(source)
+    del data["schema_file"], data["board_file"]
+    data["schemas"] = read_document(EXAMPLE / "schemas.yaml")["schemas"]
+    data["boards"] = read_document(EXAMPLE / "boards.yaml")["boards"]
+    for label, diagnostic, change, options in (
+        ("device", "unknown reference 'unknown'", lambda d: d["devices"][1].update(board="unknown"), ()),
+        ("fifo", "commit more frames", lambda d: d["boards"][0]["drivers"][0].update(max_committed=2), ()),
+        ("driver-order", "driver queue order is unbounded",
+         lambda d: d["boards"][0]["drivers"][0].update(ordering="unknown"), ()),
+        ("driver-unit", "service is slower", lambda d: d["boards"][0]["drivers"][0].update(minimum_unit_us=200), ()),
+        ("overload", "exhausts the processor", lambda d: d["runtimes"][0]["execution"]["tasks"][0].update(burst=255), ()),
+        ("cpu-blocking", "production CPU admission refused",
+         lambda d: d["boards"][0]["cpu"].update(external_blocking_us=2000), ()),
+        ("priority-reserve", "control work has no independent poll reserve",
+         lambda d: d["runtimes"][0]["execution"]["reserve"].update(cpu_us=0), ()),
+        ("partition", "realtime needs 1 tx_records",
+         lambda d: d["runtimes"][0]["execution"]["class_records"]["realtime"].update(tx_records=0), ()),
+        ("board-ram", "RAM region is overcommitted",
+         lambda d: d["runtimes"][0]["execution"]["storage"].update(stack_bytes=32768), ()),
+        ("board-payload", "payload bytes exceed the board reservation",
+         lambda d: d["runtimes"][0]["execution"]["storage"].update(payload_bytes=4), ()),
+        ("target-abi", "target pointer ABI", lambda d: d["boards"][0]["abi"].update(pointer_bits=32),
+         ("--target-cc", f"controller={cc}")),
+        ("target-slots", "generated slots_bytes exceeds its reservation",
+         lambda d: d["runtimes"][0]["execution"]["storage"].update(slots_bytes=1),
+         ("--target-cc", f"controller={cc}")),
+        ("wrong-unit", "cannot service this Flow stage",
+         lambda d: d["runtimes"][1]["execution"]["tasks"][1]["job"].update(binding="local_speed"), ()),
+    ):
+        model = deepcopy(data)
+        change(model)
+        invalid(model, scratch, label, diagnostic, *options)
+    system_media(data, scratch)
+
+
+def mixed_contract(scratch, avr):
+    source = EXAMPLE / "deployment_mixed.yaml"
+    model = read_document(source)
+    del model["schema_file"], model["board_file"]
+    model["boards"] = read_document(EXAMPLE / "boards.yaml")["boards"]
+    model["schemas"] = read_document(EXAMPLE / "schemas.yaml")["schemas"]
+    out = scratch / "mixed"
+    cc = shlex.join(compiler())
+    target = ("--target-cc", "leaf=avr-gcc -mmcu=attiny85") if avr else ()
+    command(sys.executable, CONFIG, source, "--target-cc", f"console={cc}", *target, "--output", out)
+    manifest = json.loads((out / "manifest.json").read_bytes())
+    timing = json.loads((out / "timing_report.json").read_bytes())
+    resource = json.loads((out / "resource_report.json").read_bytes())
+    assert manifest["runtimes"][1]["publisher"]["flow"] == "leaf_speed"
+    assert manifest["runtimes"][1]["role"] == "compact_publisher" and "executor" not in manifest["runtimes"][1]
+    assert timing["cpu"]["tiny_leaf"]["reserved_fraction"] == [3, 1000]
+    assert timing["flows"]["leaf_speed"]["bound_us"] is None
+    assert resource["devices"]["tiny_leaf"]["sram"] == {"capacity_bytes": 512, "reserved_bytes": 480}
+    assert resource["runtimes"]["leaf"]["class_records"]["background"] == {"rx_records": 0, "tx_records": 1}
+
+    # Keep a native owner/shape regression on builders without an AVR toolchain.
+    native = deepcopy(model)
+    native["boards"][1]["abi"] = native["boards"][0]["abi"]
+    native["runtimes"][1]["execution"]["storage"].update(state_bytes=64)
+    native_input, native_out = scratch / "mixed-native.json", scratch / "mixed-native"
+    native_input.write_text(json.dumps(native), encoding="utf-8")
+    command(sys.executable, CONFIG, native_input, "--target-cc", f"leaf={cc}", "--output", native_out)
+    role = "-DXLINK_CONFIG_ROLE=XLINK_CONFIG_ROLE_leaf"
+    publisher = ROOT / "src/bindings/can/publisher.c"
+    dependencies = command(*compiler(), "-MM", "-I", ROOT / "include", "-I", out, role, out / "xlink_config.c")
+    assert "runtime/" not in dependencies and "xlink/xlink.h" not in dependencies
+    leaf = scratch / "mixed-leaf-native"
+    command(*compiler(), "-std=c11", "-Werror", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-I",
+            ROOT / "include", "-I", native_out, role, EXAMPLE / "micro.c", native_out / "xlink_config.c",
+            publisher, "-o", leaf)
+    command(leaf)
+
+    expected = bytes.fromhex("0403020185ff2d00")
+    capture = scratch / "mixed-leaf.bin"
+    if avr:
+        mixed_avr(out, scratch, role, publisher, capture, expected)
+    else:
+        capture.write_bytes(expected)
+    receiver = scratch / "mixed-receiver"
+    command(*compiler(), "-std=c11", "-Werror", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-I",
+            ROOT / "include", "-I", out, Path(__file__).with_name("mixed_receive.c"), out / "xlink_config.c",
+            out / "xlink_schema.c", *(ROOT / "src" / part for part in SYSTEM_PARTS), "-o", receiver)
+    assert command(receiver, capture) == "generated mixed: Compact sample adopted"
+    for label, message, change in (
+        ("micro-generic", "one fixed CAN source", lambda d: d["runtimes"][1]["capabilities"].append("router")),
+        ("micro-queue", "one driver COPY mailbox", lambda d: d["runtimes"][1]["capacity"].update(tx_records=2)),
+        ("micro-noncompact", "untimed trusted Compact SAMPLE", lambda d: d["flows"][0]["path"][0].update(compact=False)),
+        ("micro-geometry", "cannot carry the binding", lambda d: d["boards"][1]["drivers"][0].update(max_record=7)),
+        ("micro-processor", "exhausts the processor", lambda d: d["runtimes"][1]["execution"].update(wcet_us=100000)),
+    ):
+        rejected = deepcopy(model)
+        change(rejected)
+        invalid(rejected, scratch, label, message)
+
+
+def mixed_avr(out, scratch, role, publisher, capture, expected):
+    leaf = scratch / "mixed-leaf.elf"
+    support = ROOT / "tools/support/firmware"
+    command("avr-gcc", "-mmcu=attiny85", "-std=c11", "-Os", "-ffunction-sections", "-fdata-sections",
+            "-Werror", "-Wall", "-Wextra", "-pedantic-errors", "-I", ROOT / "include", "-I", out, role,
+            EXAMPLE / "micro.c", out / "xlink_config.c", publisher, "-Wl,--gc-sections", "-o", leaf)
+    names = {line.split()[-1] for line in command("avr-nm", "--defined-only", leaf).splitlines() if line}
+    assert {name for name in names if name.startswith("xlink_")} == {
+        "xlink_generated_publisher", "xlink_transport_compact_publish"}
+    for stem in ("avr_capture", "avr_stack"):
+        command(*compiler(), "-std=c11", "-O2", support / f"{stem}.c", "-lsimavr", "-o", scratch / stem)
+    command(scratch / "avr_capture", leaf, "attiny85", "s_mailbox", "8", capture)
+    assert capture.read_bytes() == expected
+    observed = command(scratch / "avr_stack", leaf, "attiny85")
+    stack = int(re.search(r"observed=(\d+) bytes", observed)[1])
+    text, initialized, bss = (int(n) for n in command("avr-size", leaf).splitlines()[1].split()[:3])
+    assert text + initialized <= 8192 and initialized + bss <= 56 and stack <= 128
+    print(f"Generated ATtiny85: flash={text + initialized}, static={initialized + bss}, observed stack={stack} B")
+
+
+def system_media(data, scratch):
+    for kind, wire in (("spi", 102), ("rs485", 111), ("ipc", 51)):
+        model = deepcopy(data)
+        link = model["links"][0]
+        link.update(kind=kind, drivers={"controller": "record_link", "console": "record_link"})
+        caps = model["boards"][0]["drivers"][0]
+        caps.update(name="record_link", kind=kind, minimum_unit_us=1,
+                    max_committed=1)
+        for owner in model["runtimes"]:
+            owner["capabilities"].append(kind)
+        if kind in ("spi", "rs485"):
+            del link["unit_us"]
+            link.update(baud=2000000, lower_unit_us=1100)
+        if kind == "rs485":
+            link["turnaround_us"] = 25
+        if kind == "ipc":
+            model["runtimes"][1]["device"] = "motion_board"
+            model["devices"].pop()
+        hop = model["flows"][1]["path"][0]
+        del hop["can_id"], hop["compact"]
+        path, out = scratch / f"strict-{kind}.json", scratch / f"strict-{kind}"
+        path.write_text(json.dumps(model), encoding="utf-8")
+        command(sys.executable, CONFIG, path, "--output", out)
+        result = json.loads((out / "manifest.json").read_bytes())["flows"][1]
+        assert result["path"][0]["wire_bytes"] == wire and result["bound_us"] < 5000
+        if kind == "rs485":
+            model["links"][0]["turnaround_us"] = 99
+            invalid(model, scratch, "turnaround", "driver and turnaround overhead exceeds")
+        if kind == "ipc":
+            model["devices"].append({"name": "linux_console", "board": "host_contract"})
+            model["runtimes"][1]["device"] = "linux_console"
+            invalid(model, scratch, "cross-device-ipc", "shared-memory IPC endpoints must use one device ABI")
+
+
 def contract(options, work):
     data = read_document(EXAMPLE / "deployment.yaml")
     del data["schema_file"]
@@ -175,9 +362,11 @@ def contract(options, work):
     assert document["flows"][2]["path"][0]["record_bytes"] == 71
     assert document["flows"][3]["path"][0]["record_bytes"] == 74
     assert json.loads((first / "resource_report.json").read_bytes())["evidence"] == "conditional_model"
-    assert json.loads((first / "manifest.schema.json").read_bytes())["properties"]["format"]["const"] == 1
+    assert document["format"] == 2 and document["source_format"] == 1
+    assert json.loads((first / "manifest.schema.json").read_bytes())["properties"]["format"]["const"] == 2
     assert sorted(x.name for x in first.iterdir()) == [
-        "manifest.json", "manifest.schema.json", "resource_report.json", "studio.json",
+        "manifest.json", "manifest.schema.json", "qualification_plan.json", "resource_report.json", "studio.json",
+        "timing_report.json", "topology.json",
         "xlink_config.c", "xlink_config.h", "xlink_schema.c", "xlink_schema.h"]
     assert command(build_roles(first, EXAMPLE / "main.c", "generated_demo")) == (
         "generated runtime: local+remote samples=2; RPC writes=1; completions=1")
@@ -185,6 +374,8 @@ def contract(options, work):
     two_hops(data, work)
     generated_stream(data, work)
     all_widths(work)
+    system_contract(work)
+    mixed_contract(work, options.avr)
     for label, expected, change in (
         ("address", "node address already owned", lambda d: d["nodes"][1].update(id=257)),
         ("can", "conflicting CAN ID", lambda d: d["flows"][3]["path"][0].update(can_id=0x10000201)),
@@ -224,6 +415,7 @@ def contract(options, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--studio", type=Path)
+    parser.add_argument("--avr", action="store_true", help="execute the mixed Micro image with avr-gcc and libsimavr")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="xlink-generator-test-") as temp:
         contract(args, Path(temp))

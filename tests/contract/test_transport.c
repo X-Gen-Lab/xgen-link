@@ -254,6 +254,29 @@ static void last_driver_access_after_stop(void) {
     CHECK(fresh.calls == 1 && fresh.status == XLINK_OK && old.calls == 1);
 }
 
+static void transfer_returns_pool_block_once(void) {
+    fixture_t f;
+    configure(&f, 2);
+    CHECK(xlink_transport_tx_init(&f.tx, &f.config) == XLINK_OK);
+    uint8_t block[sizeof(nine)];
+    memcpy(block, nine, sizeof(block));
+    completion_t pool = {0}, refused = {0};
+    CHECK(submit(&f, BACKGROUND, GEN, block, sizeof(block), 20,
+                 XLINK_TRANSPORT_TRANSFER, NULL) == XLINK_INVALID);
+    f.result[BACKGROUND] = XLINK_TRANSPORT_BORROWED;
+    CHECK(submit(&f, BACKGROUND, GEN, block, sizeof(block), 20,
+                 XLINK_TRANSPORT_TRANSFER, &pool) == XLINK_OK);
+    CHECK(submit(&f, BACKGROUND, GEN, nine, sizeof(nine), 20,
+                 XLINK_TRANSPORT_TRANSFER, &refused) == XLINK_BUSY);
+    CHECK(step(&f, 1) == 1 && pool.calls == 0 && f.held);
+    CHECK(xlink_transport_tx_cancel(&f.tx, BACKGROUND, GEN) == XLINK_OK);
+    CHECK(step(&f, 1) == 0 && pool.calls == 0);
+    CHECK(xlink_transport_tx_complete(&f.tx, f.ticket) == XLINK_OK);
+    run_ready(&f);
+    CHECK(pool.calls == 1 && pool.status == XLINK_CANCELLED && !refused.calls);
+    CHECK(xlink_transport_tx_complete(&f.tx, f.ticket) == XLINK_NOT_FOUND);
+}
+
 static void tickets_are_bound_to_the_issuing_interface(void) {
     fixture_t bus[2];
     completion_t release[2] = {0};
@@ -559,6 +582,7 @@ int main(void) {
     copy_busy_and_writable();
     refusal_expiry_and_driver_failure();
     last_driver_access_after_stop();
+    transfer_returns_pool_block_once();
     tickets_are_bound_to_the_issuing_interface();
     timeout_holds_the_final_borrow();
     strict_deadline_at_driver_handoff();

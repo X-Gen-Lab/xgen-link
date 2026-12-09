@@ -4,6 +4,10 @@ XGen Link is a C11 communication SDK for embedded nodes. It gives local samples,
 
 [中文手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English handbook](https://x-gen-lab.github.io/xgen-link/en/)
 
+## Deploy the System Runtime
+
+SDK 4 can assemble already selected application, link and driver states under one executor. The Deployment Compiler checks board capabilities, resource and timing budgets, then emits C and a qualification plan. Linux and MCU ports preserve their own media contracts. [System Runtime](docs/guide/en/system.md) · [Deployment compiler](docs/guide/en/deployment.md) · [Release qualification](docs/qualification/en/sdk4.md)
+
 ## Run the application runtime
 
 Use a C11 compiler and CMake 3.21 or newer. From a fresh checkout, enable examples and run a local publish and dispatch.
@@ -31,7 +35,7 @@ cmake --install build/first --prefix "$PWD/build/sdk"
 ```
 
 ```cmake
-find_package(XLink 3 CONFIG REQUIRED COMPONENTS runtime)
+find_package(XLink 4 CONFIG REQUIRED COMPONENTS runtime)
 target_link_libraries(device PRIVATE xlink::runtime)
 ```
 

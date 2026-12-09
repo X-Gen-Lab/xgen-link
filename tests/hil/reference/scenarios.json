@@ -1,0 +1,94 @@
+[
+  {
+    "id": "motion_adopted",
+    "kind": "control",
+    "flow": "motion",
+    "source": "controller_board",
+    "target": "power_board",
+    "result": "adopt",
+    "lifespan_us": 5000,
+    "deadline_us": 5000,
+    "min_trials": 10
+  },
+  {
+    "id": "old_motion_expired",
+    "kind": "control",
+    "flow": "motion",
+    "source": "controller_board",
+    "target": "power_board",
+    "result": "expire",
+    "lifespan_us": 5000,
+    "deadline_us": 5000,
+    "min_trials": 10
+  },
+  {
+    "id": "path_fault",
+    "kind": "link",
+    "monitor": "power_board",
+    "router": "controller_board",
+    "primary": "primary_can",
+    "backup": "backup_uart",
+    "response": "output-inhibited",
+    "detection_us": 5000,
+    "response_us": 10000,
+    "recovery_us": 50000,
+    "min_trials": 10
+  },
+  {
+    "id": "uart_dma_retirement",
+    "kind": "ownership",
+    "board": "controller_board",
+    "drain_us": 10000,
+    "min_trials": 10
+  },
+  {
+    "id": "rpc_reply_lost",
+    "kind": "rpc",
+    "flow": "set_limit",
+    "client": "controller_board",
+    "server": "power_board",
+    "deadline_us": 80000,
+    "min_trials": 10
+  },
+  {
+    "id": "durable_counter_restart",
+    "kind": "security",
+    "sender": "controller_board",
+    "receiver": "power_board",
+    "key_namespace": "bench-only",
+    "prefix": 3,
+    "min_trials": 3
+  },
+  {
+    "id": "physical_can_bus_off",
+    "kind": "bus-off",
+    "board": "controller_board",
+    "link": "primary_can",
+    "detection_us": 5000,
+    "recovery_us": 200000,
+    "min_trials": 10
+  },
+  {
+    "id": "node_reboot",
+    "kind": "reboot",
+    "board": "power_board",
+    "recovery_us": 1000000,
+    "min_trials": 10
+  },
+  {
+    "id": "control_under_background_load",
+    "kind": "overload",
+    "flow": "motion",
+    "source": "controller_board",
+    "target": "power_board",
+    "link": "primary_can",
+    "min_load_permille": 800,
+    "min_windows": 10,
+    "max_window_us": 10100,
+    "min_observation_us": 99000,
+    "min_samples": 10,
+    "deadline_us": 5000,
+    "lifespan_us": 5000,
+    "min_trials": 5
+  }
+]

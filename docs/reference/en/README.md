@@ -1,6 +1,6 @@
 # Components and build reference
 
-After installation, use `find_package(XLink 3 CONFIG REQUIRED COMPONENTS ...)` to request components. CMake generates the package and build dependencies from the same declarations. Selected capabilities determine which libraries link and which runtime state the application allocates.
+After installation, use `find_package(XLink 4 CONFIG REQUIRED COMPONENTS ...)` to request components. CMake generates the package and build dependencies from the same declarations. Selected capabilities determine which libraries link and which runtime state the application allocates.
 
 ## Deployment profiles
 
@@ -30,3 +30,15 @@ The `router` and `full` profiles enable opaque D2 forwarding through `XLINK_BUIL
 | `socketcan_transport`, `record_io_linux`, `security_linux` | Linux CAN_RAW, serial and UDP descriptor I/O, OpenSSL and durable counters. |
 
 [C headers and ownership contracts](../../zh/api.md) · [Component declarations](../../../CMakeLists.txt) · [中文](../README.md)
+
+## Optional SDK 4 components
+
+| Component | Responsibility |
+| --- | --- |
+| `system`, `system_runtime` | Bounded execution, phased retirement, application stages and record ports. |
+| `diagnostics` | Bounded trace, state events, counters and byte export. |
+| `executor_linux`, `ipc_linux` | Absolute wakeups, descriptor readiness and shared-memory record channels. |
+| `stm32_can`, `stm32_uart` | Mailbox completion and UART DMA last access. |
+| `spi`, `rs485` | Fixed full-duplex cells and half-duplex direction control. |
+
+[Owner execution](../../guide/en/system.md) · [Trace exchange](../../../tools/diagnostics/README.md)

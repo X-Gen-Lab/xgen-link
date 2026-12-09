@@ -5,6 +5,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 import struct
 import sys
@@ -247,7 +248,8 @@ def verify_security(plan, events, error):
     order(events, ("lease_committed", "seal", "accepted", "power_cut", "restarted",
                    "rx_closed", "restore_floor", "replay_rejected", "lease_committed",
                    "seal", "accepted", "store_error", "seal_rejected"))
-    before, sent, accepted, cut, reboot, closed, floor, replay, after, resumed,         delivered, store_error, denied = events
+    (before, sent, accepted, cut, reboot, closed, floor, replay, after, resumed,
+     delivered, store_error, denied) = events
     for event in (before, sent, after, resumed, store_error, denied):
         board_is(event, plan["sender"])
     for event in (accepted, closed, floor, replay, delivered):
@@ -274,8 +276,111 @@ def verify_security(plan, events, error):
             "resumed_counter": recovered}
 
 
+def verify_bus_off(plan, events, error):
+    order(events, ("active", "fault_injected", "bus_off", "mailboxes_fenced",
+                   "isolation_confirmed", "controller_restarted", "new_binding",
+                   "old_completion_rejected", "recovered"))
+    active, fault, failed, fenced, isolated, restarted, new, rejected, recovered = events
+    for event in (fault, isolated, recovered):
+        board_is(event, "instrument")
+    for event in (active, failed, fenced, restarted, new, rejected):
+        board_is(event, plan["board"])
+    link = text(plan["link"], "physical CAN link")
+    require(fault.value == failed.value == isolated.value == recovered.value == link,
+            "bus-off victim or recovered CAN link differs")
+    old = decimal(active.value, "old link generation")
+    generation = decimal(new.value, "new link generation")
+    require(0 < old < generation and fenced.value == rejected.value == active.value and
+            restarted.value == new.value, "bus-off recovery reused a retired generation")
+    for first, last in ((failed, fenced), (fenced, restarted), (isolated, restarted), (new, recovered)):
+        access_fence(first, last, error)
+    detection, recovery = elapsed(fault, failed, error), elapsed(fault, recovered, error)
+    require(detection <= number(plan["detection_us"], "bus-off detection bound", 1), "bus-off detection exceeded bound")
+    require(recovery <= number(plan["recovery_us"], "bus-off recovery bound", 1), "bus-off recovery exceeded bound")
+    return {"link": link, "old_generation": old, "new_generation": generation,
+            "detection_upper_us": detection, "recovery_upper_us": recovery}
+
+
+def verify_reboot(plan, events, error):
+    order(events, ("old_binding", "power_cut", "restarted", "new_binding", "old_on_bus",
+                   "old_generation_rejected", "current_on_bus", "adopt"))
+    old, cut, restart, new, old_wire, reject, new_wire, adopted = events
+    for event in (cut, old_wire, new_wire):
+        board_is(event, "instrument")
+    for event in (old, restart, new, reject, adopted):
+        board_is(event, plan["board"])
+    previous = decimal(old.value, "old node generation")
+    current = decimal(new.value, "new node generation")
+    require(0 < previous < current and restart.value == new.value and
+            old_wire.value == reject.value == old.value and new_wire.value == adopted.value == new.value,
+            "node reboot reused or adopted a retired generation")
+    for first, last in ((cut, restart), (new, old_wire), (old_wire, reject), (new_wire, adopted)):
+        access_fence(first, last, error)
+    upper = elapsed(cut, adopted, error)
+    require(upper <= number(plan["recovery_us"], "node recovery bound", 1), "node recovery exceeded bound")
+    return {"previous_generation": previous, "new_generation": current, "recovery_upper_us": upper}
+
+
+def verify_overload(plan, events, error):
+    require(len(events) >= 5 and events[0].kind == "load_on" and events[-1].kind == "load_off",
+            "load window markers missing")
+    start, stop = events[0], events[-1]
+    for event in (start, stop):
+        board_is(event, "instrument")
+        require(event.value == plan["link"], "load was measured on the wrong link")
+    minimum = number(plan["min_load_permille"], "minimum measured bus utilization", 1, 1000)
+    minimum_window_count = number(plan["min_windows"], "minimum load windows", 2)
+    window_limit = number(plan["max_window_us"], "maximum window interval", 1)
+    duration = stop.time_us - start.time_us - 2 * error
+    require(duration >= number(plan["min_observation_us"], "minimum continuous load", 1),
+            "continuous overload interval is too short")
+    limit = min(number(plan[key], key, 1) for key in ("deadline_us", "lifespan_us"))
+    window, windows, utilization = start, 0, 1000
+    rejected, ages, offered, adopted = 0, [], {}, set()
+    for event in events[1:-1]:
+        if event.kind == "load_window":
+            board_is(event, "instrument")
+            access_fence(window, event, error)
+            upper = elapsed(window, event, error)
+            busy = decimal(event.value, "busy time in contiguous window")
+            require(0 < upper <= window_limit and busy <= upper,
+                    "load window duration or calibrated busy time is invalid")
+            # busy is an independently calibrated lower bound for this interval.
+            observed = busy * 1000 // upper
+            require(observed >= minimum, "bus load is below the declared overload in a window")
+            windows += 1
+            utilization = min(utilization, observed)
+            window = event
+        elif event.kind == "background_rejected":
+            board_is(event, plan["target"])
+            rejected += decimal(event.value, "rejected background work item count")
+        elif event.kind == "sample":
+            board_is(event, plan["source"])
+            identity = text(event.value, "sample identity")
+            require(identity not in offered, "duplicate offered control sample")
+            offered[identity] = event
+        elif event.kind == "adopt":
+            board_is(event, plan["target"])
+            require(event.value in offered and event.value not in adopted, "unmatched or repeated control adoption")
+            sample_age = elapsed(offered[event.value], event, error)
+            require(sample_age < limit, "control adoption under overload reached its deadline")
+            ages.append(sample_age)
+            adopted.add(event.value)
+        else:
+            raise ValueError(f"unexpected overload event {event.kind!r}")
+    require(windows >= minimum_window_count and window.time_us == stop.time_us,
+            "measurement did not cover the full load interval")
+    require(adopted == offered.keys() and len(ages) >= number(plan["min_samples"], "minimum loaded samples", 2),
+            "incomplete loaded control trial")
+    require(rejected > 0, "background pressure never reached admission")
+    return {"load_windows": windows, "minimum_load_permille": utilization,
+            "observed_duration_lower_us": duration, "adoptions": len(ages),
+            "adoption_age_upper_us": max(ages), "background_rejected": rejected}
+
+
 CHECKS = {"control": verify_control, "link": verify_link, "ownership": verify_ownership,
-          "rpc": verify_rpc, "security": verify_security}
+          "rpc": verify_rpc, "security": verify_security, "bus-off": verify_bus_off,
+          "reboot": verify_reboot, "overload": verify_overload}
 
 
 def elf_machine(path):
@@ -354,6 +459,7 @@ def qualify(manifest, directory, allow_fixture=False):
     deployment = text(plan["deployment"], "deployment")
     commit = text(plan["revision"], "firmware source revision")
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "expected a full Git commit")
+    require(allow_fixture or int(commit, 16), "a physical run requires a nonzero firmware revision")
     evidence = Evidence(directory)
     capture = plan["capture"]
     capture_details = {key: text(capture[key], f"capture {key}")
@@ -364,13 +470,30 @@ def qualify(manifest, directory, allow_fixture=False):
     last = number(capture["last_us"], "capture end", first + 1)
     uncertainty = number(capture["max_event_error_us"], "capture error")
     resources = {}
+    boards = {}
     for board in sequence(plan["boards"], "boards"):
         board_id = text(board["id"], "board id")
         require(board_id not in resources, f"duplicate board {board_id}")
         resources[board_id] = resource_usage(board, evidence)
+        boards[board_id] = board
+    compiled = {}
+    if "qualification_plan" in plan:
+        from plan import PLAN, load, physical_acquisition
+        path = evidence.verified(plan["qualification_plan"])
+        require(path.name == PLAN, "use the named compiler qualification plan")
+
+        def verify_compiled(artifact, expected):
+            evidence.verified({"file": artifact.relative_to(evidence.directory).as_posix(), "sha256": expected})
+
+        qc, deployment_manifest, files = load(path.parent, read_json, verify_compiled)
+        families = physical_acquisition(qc, deployment_manifest, plan, boards, set(CHECKS))
+        compiled = {"qualification_plan_sha256": evidence.files[path],
+                    "deployment_manifest_sha256": files["manifest.json"], "mcu_families": families}
     csv_path = evidence.verified(capture["events"])
     require(len({raw, calibration, csv_path}) == 3,
             "raw capture, calibration and event projection must be separate files")
+    for descriptor in capture.get("attachments", []):
+        evidence.verified(descriptor)
     trials = capture_events(csv_path, resources, (first, last))
     scenarios = {}
     namespaces = {}
@@ -397,6 +520,8 @@ def qualify(manifest, directory, allow_fixture=False):
             except (KeyError, ValueError) as error:
                 raise ValueError(f"{name}/{trial}: {error}") from error
         scenarios[name] = {"kind": kind, "trials": results}
+        if "flow" in scenario:
+            scenarios[name]["flow"] = text(scenario["flow"], "qualified Flow name")
     require(not trials, f"undeclared scenarios in acquisition: {sorted(trials)}")
     capture_details.update(first_us=first, last_us=last, max_event_error_us=uncertainty)
     capture_details.update(raw_sha256=evidence.files[raw], calibration_sha256=evidence.files[calibration],
@@ -404,18 +529,21 @@ def qualify(manifest, directory, allow_fixture=False):
     evidence_kind = "fixture-verified" if allow_fixture else "physical-evidence-accepted"
     report = {"format": VERSION, "mode": mode, "deployment": deployment, "revision": commit,
               "result": evidence_kind, "manifest_sha256": digest(manifest), "capture": capture_details,
-              "resources": resources, "scenarios": scenarios,
+              "resources": resources, "scenarios": scenarios, **compiled,
               "artifacts": {path.relative_to(evidence.directory).as_posix(): hash_
                             for path, hash_ in sorted(evidence.files.items())}}
     return report, evidence.files
 
 
-def write_report(path, report):
+def write_report(path, report, *, replace=True):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=path.parent, prefix=".xlink-hil-") as scratch:
         temporary = Path(scratch) / path.name
         temporary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(path)
+        if replace:
+            temporary.replace(path)
+        else:
+            os.link(temporary, path)
 
 
 def main():

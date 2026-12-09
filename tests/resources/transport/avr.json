@@ -1,6 +1,6 @@
 {
   "arch": "avr",
-  "source_sha256": "29aef5767e6d1cb7aa1eda81684d4a525d071e1b0879d385bc6242b90bd0abce",
+  "source_sha256": "169fa43d6171a5136ac51bc5cc0813255cf723188e17ec1eab1ce812b1441eb8",
   "classic": {
     "mcu": "atmega328p",
     "toolchain": {
@@ -50,10 +50,10 @@
       "control_boundaries": 13,
       "control_latency_us": 2080
     },
-    "text": 14864,
+    "text": 14862,
     "data": 474,
     "bss": 342,
-    "flash_span": 15338,
+    "flash_span": 15336,
     "static_span": 816,
     "sram_symbols": {
       "s_now": 4,
@@ -78,7 +78,7 @@
     "stack_top": 2303,
     "lowest_sp": 2112,
     "stack_bytes": 191,
-    "cycles_main_to_exit": 151599,
+    "cycles_main_to_exit": 151597,
     "remaining_sram": 1041,
     "after_128_byte_application": 913
   },
@@ -130,10 +130,10 @@
       "work_peak_per_step": 1,
       "control_boundaries": 1
     },
-    "text": 14860,
+    "text": 14858,
     "data": 474,
     "bss": 454,
-    "flash_span": 15334,
+    "flash_span": 15332,
     "static_span": 928,
     "sram_symbols": {
       "s_now": 4,
@@ -158,7 +158,7 @@
     "stack_top": 2303,
     "lowest_sp": 2112,
     "stack_bytes": 191,
-    "cycles_main_to_exit": 38710,
+    "cycles_main_to_exit": 38708,
     "remaining_sram": 929,
     "after_128_byte_application": 801
   },
@@ -204,10 +204,10 @@
       "payload_bytes": 4,
       "record_bytes": 8
     },
-    "text": 15114,
+    "text": 15136,
     "data": 224,
     "bss": 29,
-    "flash_span": 15338,
+    "flash_span": 15360,
     "static_span": 253,
     "sram_symbols": {
       "s_adopted": 1,
@@ -231,7 +231,7 @@
     "stack_top": 2303,
     "lowest_sp": 2009,
     "stack_bytes": 294,
-    "cycles_main_to_exit": 17123,
+    "cycles_main_to_exit": 17020,
     "remaining_sram": 1501,
     "after_128_byte_application": 1373
   },
@@ -315,10 +315,10 @@
         "payload_bytes": 4,
         "record_bytes": 8
       },
-      "text": 7746,
+      "text": 7716,
       "data": 170,
       "bss": 17,
-      "flash_span": 7916,
+      "flash_span": 7886,
       "static_span": 187,
       "sram_symbols": {
         "s_adopted": 1,
@@ -338,7 +338,7 @@
       "stack_top": 607,
       "lowest_sp": 370,
       "stack_bytes": 237,
-      "cycles_main_to_exit": 16360,
+      "cycles_main_to_exit": 16279,
       "remaining_sram": 88,
       "after_128_byte_application": -40,
       "fits_m0_leaf_budget": false
@@ -358,7 +358,7 @@
       },
       "optimization": "-Os -DNDEBUG -fno-lto -mcall-prologues",
       "flash_capacity": 8192,
-      "overflow_bytes": 5236
+      "overflow_bytes": 5206
     }
   }
 }

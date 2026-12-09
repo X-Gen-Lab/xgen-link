@@ -1,0 +1,20 @@
+{
+  "core": {
+    "repository": "https://github.com/ARM-software/CMSIS_5.git",
+    "revision": "2b7495b8535bdcb306dac29b9ded4cfb679d7e5c",
+    "tag": "5.9.0",
+    "license": "Apache-2.0"
+  },
+  "f4": {
+    "repository": "https://github.com/STMicroelectronics/cmsis-device-f4.git",
+    "revision": "0fa0e489e053fa1ca7790bb40b4d76458f64c55d",
+    "tag": "v2.6.11",
+    "license": "Apache-2.0"
+  },
+  "g4": {
+    "repository": "https://github.com/STMicroelectronics/cmsis-device-g4.git",
+    "revision": "84d8c1d2e301e873bccd9f4b9a544f1930f66d42",
+    "tag": "v1.2.5",
+    "license": "Apache-2.0"
+  }
+}

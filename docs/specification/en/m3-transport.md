@@ -93,15 +93,15 @@ python3 tests/resources/transport/measure.py all --output build/m3-transport
 | Standalone image | Flash (B) | Static SRAM (B) | Observed stack (B) | SRAM after static and stack (B) |
 | --- | ---: | ---: | ---: | ---: |
 | ATtiny85 · Compact publisher | 1,466 | 58 | 118 | 336 |
-| ATtiny85 · Compact direct RX | 7,916 | 187 | 237 | 88 |
-| ATmega328P · two Classic lanes | 15,338 | 816 | 191 | 1,041 |
-| ATmega328P · two FD lanes | 15,334 | 928 | 191 | 929 |
-| ATmega328P · Compact RX | 15,338 | 253 | 294 | 1,501 |
-| Cortex-M0 · two Classic lanes | 8,980 | 664 | 332 | 15,388 |
-| Cortex-M0 · two FD lanes | 8,988 | 776 | 332 | 15,276 |
-| Cortex-M0 · Compact RX | 9,072 | 172 | 496 | 15,716 |
+| ATtiny85 · Compact direct RX | 7,886 | 187 | 237 | 88 |
+| ATmega328P · two Classic lanes | 15,336 | 816 | 191 | 1,041 |
+| ATmega328P · two FD lanes | 15,332 | 928 | 191 | 929 |
+| ATmega328P · Compact RX | 15,360 | 253 | 294 | 1,501 |
+| Cortex-M0 · two Classic lanes | 8,988 | 664 | 332 | 15,388 |
+| Cortex-M0 · two FD lanes | 8,996 | 776 | 332 | 15,276 |
+| Cortex-M0 · Compact RX | 9,064 | 172 | 496 | 15,716 |
 
-In the historical comparison with SDK 2.0 toolchains and workloads, the SDK 2.1 Canonical record sizing check adds support for more types. The change adds 80 B of flash to the ATtiny85 direct receiver, 86 B to the ATmega328P Compact receiver and 72 B to the Cortex-M0 Compact receiver. All three receivers retain their previous static SRAM and observed stack figures. The table shows a new reproduction with SDK 3.0. [SDK 2.0 measurements](https://github.com/X-Gen-Lab/xgen-link/blob/5b006bcf9bb7b502c87fd691eeb4e4de95696d88/docs/specification/en/m3-transport.md)
+In the historical comparison with SDK 2.0 toolchains and workloads, the SDK 2.1 Canonical record sizing check adds support for more types. The change adds 80 B of flash to the ATtiny85 direct receiver, 86 B to the ATmega328P Compact receiver and 72 B to the Cortex-M0 Compact receiver. All three receivers retain their previous static SRAM and observed stack figures. The table shows a new reproduction with SDK 4.0. [SDK 2.0 measurements](https://github.com/X-Gen-Lab/xgen-link/blob/5b006bcf9bb7b502c87fd691eeb4e4de95696d88/docs/specification/en/m3-transport.md)
 
 **512-byte leaf.** The publisher image includes the driver's eight-byte mailbox. It rejects an old generation, retries the original sequence after BUSY and verifies the copied frame after input reuse. The observed stack is 10 B below the 128 B stack allocation. Its 336 B of free SRAM covers the 128 B application reserve and 144 B margin, leaving 64 B. Direct RX validates a normalized frame, feeds a Compact endpoint and runs a deferred M2 callback. Its 88 B of free SRAM misses that partition. With the full RX state machine and Compact endpoint, the linker reports a flash overflow of 5,236 B on the 8 KiB ATtiny85. These images use `-Os -fno-lto -mcall-prologues`. [Publisher firmware](../../../tests/resources/transport/publisher.c) · [Receiver firmware](../../../tests/resources/transport/compact.c)
 

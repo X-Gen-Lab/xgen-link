@@ -33,11 +33,15 @@ typedef struct {
     bool trusted;
 } xlink_router_link_t;
 
-/** \brief Initial and current link availability. After init, use set_link to
- * alter these members. A nonzero generation identifies one isolated binding.
+/** \brief Initial and current link availability. A nonzero generation
+ * identifies one isolated binding. An optional exclusive lease and bound
+ * cover the admitted transmit path in local monotonic microseconds. After
+ * init, use router link operations to change these members.
  */
 typedef struct {
     uint64_t generation;
+    uint64_t expires_us;
+    uint32_t service_us;
     bool up;
 } xlink_router_link_state_t;
 
@@ -243,6 +247,16 @@ bool xlink_router_next(const xlink_router_t* router, uint64_t now_us,
 xlink_status_t xlink_router_set_link(xlink_router_t* router, uint8_t link,
                                      uint64_t generation, bool up,
                                      uint64_t now_us);
+
+/** \brief Open a strictly newer link with an admitted exclusive lease and
+ * an upper bound for egress service in local microseconds. The product
+ * proves all enabled flows against the isolated carrier. An exact repeat
+ * of the current admission is idempotent. Updating its lease requires
+ * a newly isolated generation. Queued work retains its original expiry.
+ */
+xlink_status_t xlink_router_admit_link(xlink_router_t* router, uint8_t link,
+                                       uint64_t generation, uint64_t expires_us,
+                                       uint32_t service_us, uint64_t now_us);
 
 /** \brief Close a local binding or activate a newer generation from closed.
  * The manifest's node remains locally owned while inactive.

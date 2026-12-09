@@ -37,10 +37,23 @@ if(XLINK_BUILD_KERNEL AND XLINK_BUILD_MESSAGING)
 endif()
 xlink_feature(XLINK_BUILD_GATEWAY "Build the authorized RPC gateway" "${gateway_default}" full)
 xlink_feature(XLINK_BUILD_RUNTIME "Build the statically composed application API" "${runtime_default}" embedded full)
+xlink_feature(XLINK_BUILD_SYSTEM "Build bounded execution and system lifecycle" "${XLINK_BUILD_RUNTIME}" embedded router full)
+set(system_runtime_default OFF)
+if(XLINK_BUILD_SYSTEM AND XLINK_BUILD_RUNTIME AND XLINK_BUILD_TRANSPORT)
+    set(system_runtime_default ON)
+endif()
+xlink_feature(XLINK_BUILD_SYSTEM_RUNTIME "Build static Runtime stages and record ports" "${system_runtime_default}" embedded full)
+xlink_feature(XLINK_BUILD_DIAGNOSTICS "Build bounded metadata-only diagnostics" "${XLINK_BUILD_SYSTEM}" full)
+xlink_feature(XLINK_BUILD_SPI "Build fixed-cell SPI record exchanges" "${XLINK_BUILD_TRANSPORT}" full)
+xlink_feature(XLINK_BUILD_RS485 "Build guarded half-duplex serial records" "${XLINK_BUILD_UART}" full)
+xlink_feature(XLINK_BUILD_STM32_CAN "Build the STM32 CAN provider contract" "${XLINK_BUILD_CAN}" embedded full)
+xlink_feature(XLINK_BUILD_STM32_UART "Build the STM32 UART DMA provider contract" "${XLINK_BUILD_UART}" embedded full)
 
 set(socketcan_default OFF)
 set(record_io_default OFF)
 set(security_linux_default OFF)
+set(executor_linux_default OFF)
+set(ipc_linux_default OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(socketcan_default "${XLINK_BUILD_CAN}")
     if(XLINK_BUILD_UART OR XLINK_BUILD_UDP)
@@ -49,11 +62,23 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     if(XLINK_PROFILE STREQUAL "full")
         set(security_linux_default "${XLINK_BUILD_SECURITY}")
     endif()
+    set(executor_linux_default "${XLINK_BUILD_SYSTEM}")
+    set(ipc_linux_default "${XLINK_BUILD_TRANSPORT}")
 endif()
 xlink_feature(XLINK_BUILD_SOCKETCAN "Build the Linux SocketCAN port" "${socketcan_default}")
 xlink_feature(XLINK_BUILD_RECORD_IO_LINUX "Build the Linux record I/O port" "${record_io_default}")
 xlink_feature(XLINK_BUILD_SECURITY_LINUX "Build OpenSSL and durable Linux security providers" "${security_linux_default}")
-foreach(provider IN ITEMS SOCKETCAN RECORD_IO_LINUX SECURITY_LINUX)
+xlink_feature(XLINK_BUILD_EXECUTOR_LINUX "Build the Linux epoll, timer and wake provider" "${executor_linux_default}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    xlink_feature(XLINK_BUILD_IPC_LINUX "Build Linux shared-memory record channels" "${ipc_linux_default}" full)
+else()
+    xlink_feature(XLINK_BUILD_IPC_LINUX "Build Linux shared-memory record channels" OFF)
+endif()
+foreach(
+    provider
+    IN
+    ITEMS SOCKETCAN RECORD_IO_LINUX SECURITY_LINUX EXECUTOR_LINUX IPC_LINUX
+)
     if(XLINK_BUILD_${provider} AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         message(FATAL_ERROR "XLINK_BUILD_${provider} requires Linux")
     endif()
@@ -150,8 +175,8 @@ xlink_component(messaging_can
 )
 xlink_component(network
     WHEN XLINK_BUILD_NETWORK
-    SOURCES src/network/router.c
-    HEADERS network/router.h
+    SOURCES src/network/router.c src/network/failover.c
+    HEADERS network/router.h network/failover.h
     DEPENDS codec
     DEFINITIONS "XLINK_NETWORK_PROTECTED=$<BOOL:${XLINK_BUILD_PROTECTED_ROUTING}>"
 )
@@ -180,8 +205,8 @@ xlink_component(security
 )
 xlink_component(management
     WHEN XLINK_BUILD_MANAGEMENT
-    SOURCES src/management/snapshot.c
-    HEADERS management/snapshot.h
+    SOURCES src/management/snapshot.c src/management/reconfigure.c
+    HEADERS management/snapshot.h management/reconfigure.h
     DEPENDS time
 )
 xlink_component(assurance
@@ -205,6 +230,57 @@ xlink_component(runtime
     SOURCES src/runtime/runtime.c
     HEADERS xlink.h
     DEPENDS kernel messaging
+)
+xlink_component(system
+    WHEN XLINK_BUILD_SYSTEM
+    SOURCES src/runtime/system.c src/runtime/executor.c
+    HEADERS runtime/system.h
+)
+xlink_component(system_runtime
+    WHEN XLINK_BUILD_SYSTEM_RUNTIME
+    SOURCES src/runtime/system_runtime.c src/runtime/records.c
+    HEADERS runtime/system_runtime.h runtime/records.h
+    DEPENDS system runtime transport
+)
+xlink_component(diagnostics
+    WHEN XLINK_BUILD_DIAGNOSTICS
+    SOURCES src/diagnostics/trace.c
+    HEADERS diagnostics/trace.h
+)
+xlink_component(spi
+    WHEN XLINK_BUILD_SPI
+    SOURCES src/bindings/spi/spi.c
+    HEADERS bindings/spi/spi.h
+    DEPENDS transport
+)
+xlink_component(rs485
+    WHEN XLINK_BUILD_RS485
+    SOURCES src/bindings/rs485/rs485.c
+    HEADERS bindings/rs485/rs485.h
+    DEPENDS uart
+)
+xlink_component(stm32_can
+    WHEN XLINK_BUILD_STM32_CAN
+    SOURCES ports/stm32/can.c
+    HEADERS ports/stm32/can.h
+    DEPENDS can
+)
+xlink_component(stm32_uart
+    WHEN XLINK_BUILD_STM32_UART
+    SOURCES ports/stm32/uart_dma.c
+    HEADERS ports/stm32/uart_dma.h
+    DEPENDS uart
+)
+xlink_component(executor_linux
+    WHEN XLINK_BUILD_EXECUTOR_LINUX
+    SOURCES ports/linux/executor.c
+    HEADERS ports/linux/executor.h
+)
+xlink_component(ipc_linux
+    WHEN XLINK_BUILD_IPC_LINUX
+    SOURCES ports/linux/ipc.c
+    HEADERS ports/linux/ipc.h
+    DEPENDS transport
 )
 if(NOT XLINK_CAPABILITIES)
     message(FATAL_ERROR "Select at least one XLink component")

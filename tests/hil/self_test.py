@@ -6,6 +6,7 @@ import copy
 import csv
 import hashlib
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -132,6 +133,156 @@ def make_fixture(directory):
     return plan, rows
 
 
+def next_fixture(directory):
+    plan, rows = make_fixture(directory)
+
+    def record(scenario, *events):
+        rows.extend((scenario, "1", *event) for event in events)
+
+    record("reboot", (27000, "old_binding", "controller", "7"),
+           (27050, "power_cut", "instrument", ""), (27100, "restarted", "controller", "8"),
+           (27150, "new_binding", "controller", "8"), (27200, "old_on_bus", "instrument", "7"),
+           (27250, "old_generation_rejected", "controller", "7"),
+           (27300, "current_on_bus", "instrument", "8"), (27350, "adopt", "controller", "8"))
+    record("busoff", (28000, "active", "controller", "8"),
+           (28050, "fault_injected", "instrument", "CAN1"), (28120, "bus_off", "controller", "CAN1"),
+           (28150, "mailboxes_fenced", "controller", "8"), (28200, "isolation_confirmed", "instrument", "CAN1"),
+           (28250, "controller_restarted", "controller", "9"), (28350, "new_binding", "controller", "9"),
+           (28400, "old_completion_rejected", "controller", "8"), (28450, "recovered", "instrument", "CAN1"))
+    record("saturation", (30000, "load_on", "instrument", "CAN1"), (30050, "sample", "leaf", "1"),
+           (30100, "background_rejected", "controller", "6"), (30150, "adopt", "controller", "1"),
+           (30200, "load_window", "instrument", "182"), (30300, "sample", "leaf", "2"),
+           (30350, "adopt", "controller", "2"), (30400, "load_window", "instrument", "179"),
+           (30400, "load_off", "instrument", "CAN1"))
+    plan["capture"]["last_us"] = 31000
+    plan["capture"]["events"] = write_events(directory, rows)
+    plan["scenarios"][0]["flow"] = plan["scenarios"][1]["flow"] = "motion"
+    plan["scenarios"][4]["flow"] = "commission"
+    plan["scenarios"].extend([
+        {"id": "reboot", "kind": "reboot", "board": "controller", "recovery_us": 350, "min_trials": 1},
+        {"id": "busoff", "kind": "bus-off", "board": "controller", "link": "CAN1", "detection_us": 100,
+         "recovery_us": 450, "min_trials": 1},
+        {"id": "saturation", "kind": "overload", "flow": "motion", "source": "leaf", "target": "controller",
+         "link": "CAN1", "min_load_permille": 800, "min_windows": 2, "max_window_us": 250,
+         "min_observation_us": 390, "min_samples": 2, "deadline_us": 5000, "lifespan_us": 5000, "min_trials": 1},
+    ])
+    devices = {}
+    compiler_boards = {}
+    for board, family in zip(plan["boards"], ("avr-tiny", "stm32f4", "", "avr-mega")):
+        name = board["id"]
+        board.update(compiled_board=name, mcu_family=family)
+        devices[name] = {"board": name}
+        compiler_boards[name] = {"cpu": {"clock_hz": 16_000_000}, "flash_bytes": board["flash_capacity_bytes"],
+                                 "regions": {"sram": {"capacity_bytes": board["regions"][0]["capacity_bytes"]}}}
+    compiled = directory / "compiled"
+    compiled.mkdir()
+    name = plan["deployment"]
+    manifest = {"format": 2, "name": name, "devices": devices, "boards": compiler_boards,
+                "links": [{"name": "primary", "kind": "can_classic"}, {"name": "backup", "kind": "uart"},
+                          {"name": "CAN1", "kind": "can_classic"}],
+                "flows": [{"name": "motion", "kind": "sample"}, {"name": "commission", "kind": "request"}]}
+    hashes = {"manifest_sha256": artifact(compiled, "manifest.json", json_bytes(manifest))["sha256"]}
+    for name_ in ("resource_report", "timing_report", "topology"):
+        hashes[f"{name_}_sha256"] = artifact(compiled, f"{name_}.json", json_bytes({"deployment": name}))["sha256"]
+    plan_data = {"format": 1, "deployment": name, **hashes,
+                 "hil": {"devices": list(devices), "min_physical_mcu_families": 2,
+                         "required_kinds": [row["kind"] for row in plan["scenarios"] if row["id"] != "expired"],
+                         "flows": {"motion": {"deadline_us": 5000, "lifetime_us": 5000},
+                                   "commission": {"deadline_us": 30000, "lifetime_us": 30000}}},
+                 "soak": {"required_seconds": 259200}}
+    descriptor = artifact(compiled, "qualification_plan.json", json_bytes(plan_data))
+    descriptor["file"] = f"compiled/{descriptor['file']}"
+    plan["qualification_plan"] = descriptor
+    return plan, rows
+
+
+def check_next():
+    from acquire import init, seal
+    from qualify import qualify
+
+    with tempfile.TemporaryDirectory(prefix="xlink-next-hil-") as temp:
+        directory = Path(temp)
+        setup, rows = next_fixture(directory)
+        manifest = directory / "manifest.json"
+        manifest.write_bytes(json_bytes(setup))
+        report, _ = qualify(manifest, directory, allow_fixture=True)
+        assert report["result"] == "fixture-verified" and len(report["scenarios"]) == 9
+        assert report["scenarios"]["busoff"]["trials"]["1"]["new_generation"] == 9
+        assert report["scenarios"]["saturation"]["trials"]["1"]["minimum_load_permille"] == 877
+
+        def rejected(changed, reason, evidence=None, *, fixture=True):
+            changed["capture"]["events"] = write_events(directory, rows if evidence is None else evidence)
+            manifest.write_bytes(json_bytes(changed))
+            try:
+                qualify(manifest, directory, allow_fixture=fixture)
+            except (ValueError, OSError) as error:
+                if reason not in str(error):
+                    raise
+            else:
+                raise AssertionError(reason)
+
+        edited = copy.deepcopy(setup)
+        edited["mode"] = "physical"
+        rejected(edited, "nonzero firmware revision", fixture=False)
+        edited = copy.deepcopy(setup)
+        edited["scenarios"] = edited["scenarios"][:-1]
+        rejected(edited, "missing required scenario kinds")
+        edited = copy.deepcopy(setup)
+        for target in edited["boards"]:
+            target["mcu_family"] = "all-same"
+        rejected(edited, "missing physical MCU families")
+        edited = copy.deepcopy(setup)
+        edited["scenarios"][0]["deadline_us"] = 5001
+        rejected(edited, "looser than the compiled Flow")
+        edited = copy.deepcopy(setup)
+        edited["boards"][0]["flash_capacity_bytes"] += 1
+        rejected(edited, "flash budget differs from the compiled board")
+        weak = [(*row[:-1], "125") if row[0] == "saturation" and row[2] == 30200 else row for row in rows]
+        rejected(setup, "below the declared overload", weak)
+        stale = [(*row[:-1], "8") if row[0] == "busoff" and row[3] == "new_binding" else row for row in rows]
+        rejected(setup, "reused a retired generation", stale)
+        old = [(*row[:-1], "7") if row[0] == "reboot" and row[3] == "adopt" else row for row in rows]
+        rejected(setup, "adopted a retired generation", old)
+
+        session = init(directory / "compiled", "1" * 40, directory / "lab")
+        assert session.exists() and (session.parent / "event-columns.csv").exists()
+        try:
+            seal(session.parent, session.parent / "settings.example.json")
+        except (ValueError, OSError):
+            assert not (session.parent / "manifest.json").exists()
+        else:
+            raise AssertionError("template was promoted to captured evidence")
+
+        release = RUNNER.parents[1] / "qualification/release.py"
+        output = directory / "release-pending.json"
+        outcome = subprocess.run([sys.executable, str(release), "--deployment", str(directory / "compiled"),
+                                  "--revision", "1" * 40, "--output", str(output), "--strict"],
+                                 capture_output=True, text=True, timeout=10)
+        assert outcome.returncode == 2, outcome.stderr
+        verdict = json.loads(output.read_text(encoding="utf-8"))
+        assert verdict["result"] == "pending" and {"soak", "physical_hil"} <= set(verdict["pending"])
+
+        if sys.platform == "linux":
+            import tty
+            master, slave = os.openpty()
+            try:
+                tty.setraw(slave)
+                test_bytes = b"raw character-device observations\r\x00\n"
+                os.write(master, test_bytes)
+                output = directory / "serial.bin"
+                outcome = subprocess.run([sys.executable, str(RUNNER.with_name("acquire.py")), "capture-stream",
+                                          "--device", os.ttyname(slave), "--output", str(output), "--seconds", "0.1"],
+                                         capture_output=True, text=True, timeout=10)
+                assert outcome.returncode == 0, outcome.stderr
+                assert output.read_bytes() == test_bytes
+            finally:
+                os.close(slave)
+                os.close(master)
+        (directory / "compiled" / "timing_report.json").write_text("{}", encoding="utf-8")
+        rejected(setup, "SHA-256 mismatch")
+        print("Compiled HIL fixture verified for nine scenarios, with ten additional rejection paths")
+
+
 def self_test():
     with tempfile.TemporaryDirectory(prefix="xlink-hil-selftest-") as temp:
         directory = Path(temp)
@@ -206,6 +357,7 @@ def self_test():
         run(plan, rows, "SHA-256 mismatch")
         assert report.read_bytes() == good
         print(f"HIL fixture verified with {rejections} rejection paths and preserved report on failure")
+    check_next()
 
 
 if __name__ == "__main__":

@@ -76,9 +76,9 @@ The table reports the local-kernel workload rebuilt with the current SDK. The or
 | Standalone image | Flash (B) | Static SRAM (B) | Observed stack (B) | SRAM after static and observed stack (B) |
 | --- | ---: | ---: | ---: | ---: |
 | M1 Compact codec, ATtiny85 | 2,268 | 133 | 145 | 234 |
-| M2 single node, ATtiny85 | 5,230 | 88 | 89 | 335 |
-| M2 single node, Cortex-M0 | 3,760 | 72 | 200 | 16,112 |
-| M2 two nodes and a clock, Cortex-M0 | 3,692 | 128 | 204 | 16,052 |
+| M2 single node, ATtiny85 | 5,244 | 88 | 89 | 335 |
+| M2 single node, Cortex-M0 | 3,752 | 72 | 200 | 16,112 |
+| M2 two nodes and a clock, Cortex-M0 | 3,684 | 128 | 216 | 16,040 |
 
 The ATtiny85's 88 B of static SRAM comprises 27 B for the flow, 15 B for its slot, 15 B for deployment configuration, 12 B for the node, 8 B for the input cell, 5 B for the runtime, 4 B for the copied payload, 1 B for the test callback count and 1 B of alignment. M0 allocates 112 B to communication and 128 B to stack on this 512 B device. This image comes in 24 B and 39 B below those allocations. Of the remaining 335 B, 128 B is reserved for the application and 144 B for margin, leaving another 63 B. [M0 resource allocation](011-resource-model.md)
 

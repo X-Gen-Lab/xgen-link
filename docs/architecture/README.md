@@ -2,6 +2,8 @@
 
 一个执行者拥有一个 Runtime。运行时按静态 Flow 装配本地 Kernel、可靠交付和 Stream。业务节点共享执行者，同一节点的应用状态、序号和事务仍归各自的所有者。路由、时间与安全能力可按部署选择。
 
+SDK 4 的可选 System 负责静态启动、双维度预算、外部唤醒和阶段化退役。部署编译器把板级能力、执行者、链路和 Flow 绑定为同一份证据。诊断环独立编译，记录部署代次和通信事件。[执行与停机](../guide/system.md) · [部署编译](../guide/deployment.md)
+
 ![XLink 四个职责平面，以及可选 Runtime 对 Kernel 和 Messaging 的装配。](planes.svg)
 
 | 平面 | 状态归属 | 工作边界 |
@@ -17,5 +19,7 @@
 2. 跨链路时，Codec 产生规定的记录字节。CAN 按帧边界调度和重组，UART 从定界字节流恢复记录，UDP 每个数据报交接一份记录。
 3. 重组完成只证明这一跳取得记录。可靠 ACK 或 RESPONSE 来自端点。产品在最终使用控制样本时检查源龄和权限。
 4. 关闭入口后，所有者继续结算已接纳操作。平台确认 IRQ、DMA 或驱动的最后访问，应用再回收工作区。
+
+![System 逆依赖顺序停止新准入、排空、确认最后访问后释放存储。阻塞时保留当前步骤。](retirement.svg)
 
 [组件依赖与所有权表](../reference/README.md) · [协议与状态合同](../specification/README.md) · [English](en/README.md)

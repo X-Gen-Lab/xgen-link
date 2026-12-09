@@ -254,6 +254,19 @@ xlink_status_t xlink_kernel_ingress(xlink_kernel_t* kernel, uint32_t flow_id,
  */
 bool xlink_kernel_ready(const xlink_kernel_t* kernel);
 
+/** \brief Observe the dedicated slot at a zero-based Flow table position.
+ * A ready result sets the exclusive deadline or UINT64_MAX for untimed work.
+ * False preserves deadline. Node retirement is serviced by kernel_step.
+ */
+bool xlink_kernel_flow_ready(const xlink_kernel_t* kernel, uint8_t index,
+                             uint64_t* deadline_us);
+
+/** \brief Dispatch or discard one queued local Flow slot. Uses the same
+ * final expiry and ownership checks as kernel_step. An idle slot returns
+ * NOT_FOUND. Reentry returns BUSY. The shared scan position is unchanged.
+ */
+xlink_status_t xlink_kernel_step_flow(xlink_kernel_t* kernel, uint8_t index);
+
 /** \brief Consume at most budget items, reporting the actual count. One
  * item delivers or discards one queued record, or marks one node DRAINED.
  * A zero budget is observational. Recursive step returns BUSY and zero

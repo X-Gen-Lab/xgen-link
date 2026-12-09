@@ -36,6 +36,10 @@ set(expected_embedded
     messaging_can
     time
     runtime
+    system
+    system_runtime
+    stm32_can
+    stm32_uart
 )
 set(expected_router
     codec
@@ -46,6 +50,7 @@ set(expected_router
     udp
     network
     network_can
+    system
 )
 set(expected_full
     ${expected_embedded}
@@ -55,11 +60,20 @@ set(expected_full
     security
     management
     assurance
+    diagnostics
+    spi
+    rs485
 )
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
     foreach(profile embedded router full)
-        list(APPEND expected_${profile} socketcan_transport record_io_linux)
+        list(
+            APPEND expected_${profile}
+            socketcan_transport
+            record_io_linux
+            executor_linux
+        )
     endforeach()
+    list(APPEND expected_full ipc_linux)
 endif()
 
 function(configure_profile profile build)
@@ -103,7 +117,7 @@ function(check_archives profile build prefix)
     set(installed)
     foreach(export IN LISTS exports)
         get_filename_component(name "${export}" NAME)
-        if(name MATCHES "^XLink-([a-z_]+)\\.cmake$")
+        if(name MATCHES "^XLink-([a-z0-9_]+)\\.cmake$")
             list(APPEND installed "${CMAKE_MATCH_1}")
         endif()
     endforeach()

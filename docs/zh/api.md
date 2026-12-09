@@ -23,6 +23,15 @@
 ```{public-header} xlink.h
 ```
 
+```{public-header} runtime/system.h
+```
+
+```{public-header} runtime/system_runtime.h
+```
+
+```{public-header} runtime/records.h
+```
+
 (api-kernel)=
 
 ## 本地运行时
@@ -119,6 +128,9 @@
 ```{public-header} network/router.h
 ```
 
+```{public-header} network/failover.h
+```
+
 (api-network-can)=
 
 ## 路由器的 CAN 适配器
@@ -155,6 +167,18 @@
 ```{public-header} bindings/uart/uart.h
 ```
 
+```{public-header} bindings/rs485/rs485.h
+```
+
+```{public-header} bindings/spi/spi.h
+```
+
+```{public-header} ports/stm32/uart_dma.h
+```
+
+```{public-header} ports/stm32/can.h
+```
+
 (api-udp)=
 
 ## UDP 数据报绑定
@@ -171,6 +195,12 @@
 链接 `xlink::record_io_linux`，使用产品持有的非阻塞串口和 UDP 描述符。[Linux 端口使用](guide/links.md)
 
 ```{public-header} ports/linux/record_io.h
+```
+
+```{public-header} ports/linux/executor.h
+```
+
+```{public-header} ports/linux/ipc.h
 ```
 
 (api-time)=
@@ -198,6 +228,12 @@
 链接 `xlink::management`。已安装的版本接受完整授权查询。发现观测只写入容量有限的独立候选表。[快照发布](specification/m6-assurance.md)
 
 ```{public-header} management/snapshot.h
+```
+
+```{public-header} management/reconfigure.h
+```
+
+```{public-header} diagnostics/trace.h
 ```
 
 (api-assurance)=

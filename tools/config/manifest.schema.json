@@ -1,11 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "XLink static deployment manifest v1",
+  "title": "XLink static deployment manifest v2",
   "type": "object",
-  "required": ["format", "name", "runtimes", "nodes", "links", "schemas", "flows", "studio"],
+  "required": ["format", "source_format", "name", "boards", "devices", "runtimes", "nodes", "links", "schemas", "flows", "studio"],
   "properties": {
-    "format": {"const": 1},
+    "format": {"const": 2},
+    "source_format": {"enum": [1, 2]},
     "name": {"type": "string"},
+    "boards": {"type": "object", "additionalProperties": {"type": "object", "required": ["profile", "abi", "cpu", "regions", "drivers"]}},
+    "devices": {"type": "object", "additionalProperties": {"type": "object", "required": ["board", "runtimes"]}},
     "runtimes": {"type": "array", "items": {"type": "object", "required": ["name", "domain", "capacity", "capabilities"]}},
     "nodes": {"type": "array", "items": {"type": "object", "required": ["name", "id", "runtime", "domain", "generation", "endpoints"]}},
     "links": {"type": "array", "items": {"type": "object", "required": ["name", "id", "generation", "kind", "runtimes", "max_record", "trusted", "reserved_fraction"]}},
@@ -13,10 +16,11 @@
     "flows": {"type": "array", "items": {"$ref": "#/$defs/flow"}},
     "studio": {
       "type": "object",
-      "required": ["path", "omitted_flows"],
+      "required": ["path", "omitted_flows", "sha256"],
       "properties": {
         "path": {"enum": ["studio.json", null]},
-        "omitted_flows": {"type": "array", "items": {"type": "string"}}
+        "omitted_flows": {"type": "array", "items": {"type": "string"}},
+        "sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"}
       }
     }
   },

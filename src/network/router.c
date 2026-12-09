@@ -6,7 +6,7 @@
  * \date            2026-12-04
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/network/router.h>
+#include "router_internal.h"
 
 #ifndef XLINK_NETWORK_PROTECTED
 #define XLINK_NETWORK_PROTECTED 0
@@ -114,8 +114,11 @@ static xlink_router_node_t* node(const xlink_router_config_t* c, uint16_t id) {
 static xlink_status_t validate_links(const xlink_router_config_t* c) {
     for (unsigned i = 0; i < c->link_count; ++i) {
         const xlink_router_link_t* link = &c->links[i];
+        const xlink_router_link_state_t* state = &c->link_states[i];
         if (!link->interface_id || !link->peer || !link->max_record ||
-            (c->link_states[i].up && !c->link_states[i].generation)) {
+            (state->up && !state->generation) ||
+            (!!state->expires_us != !!state->service_us) ||
+            (!state->up && state->expires_us)) {
             return XLINK_INVALID;
         }
         for (unsigned j = 0; j < i; ++j) {
@@ -315,9 +318,23 @@ static bool split_horizon(const xlink_router_config_t* c, uint8_t ingress,
                                  (from->shared_bus && to->shared_bus));
 }
 
+static bool link_live(const xlink_router_link_state_t* link, uint64_t now) {
+    return link->up && (!link->expires_us || now < link->expires_us);
+}
+
+static uint64_t capped(uint64_t deadline, uint64_t ceiling) {
+    return ceiling && ceiling < deadline ? ceiling : deadline;
+}
+
+static bool slack(const xlink_router_link_state_t* link, uint64_t deadline,
+                  uint64_t now) {
+    return now < deadline &&
+           (!link->service_us || link->service_us < deadline - now);
+}
+
 static bool available(const xlink_router_config_t* c, uint8_t link,
-                      const xlink_router_flow_t* f) {
-    return c->link_states[link].up && c->links[link].trusted &&
+                      const xlink_router_flow_t* f, uint64_t now) {
+    return link_live(&c->link_states[link], now) && c->links[link].trusted &&
            f->max_record <= c->links[link].max_record;
 }
 
@@ -339,15 +356,19 @@ static bool preferred(const xlink_router_route_t* route,
 
 static const xlink_router_route_t* select_route(const xlink_router_config_t* c,
                                                 uint8_t flow, uint8_t ingress,
-                                                uint16_t target, uint64_t now) {
+                                                uint16_t target, uint64_t now,
+                                                uint64_t deadline) {
     const xlink_router_route_t* best = NULL;
     for (unsigned i = 0; i < c->route_count; ++i) {
         const xlink_router_route_t* r = &c->routes[i];
+        const xlink_router_link_state_t* link = &c->link_states[r->link];
+        uint64_t until =
+            capped(capped(deadline, r->expires_us), link->expires_us);
         if (r->flow == flow &&
             (!r->first || contains(r->first, r->last, target)) &&
-            (!r->expires_us || now < r->expires_us) &&
             split_horizon(c, ingress, r->link) &&
-            available(c, r->link, &c->flows[flow]) && preferred(r, best)) {
+            available(c, r->link, &c->flows[flow], now) &&
+            slack(link, until, now) && preferred(r, best)) {
             best = r;
         }
     }
@@ -357,6 +378,13 @@ static const xlink_router_route_t* select_route(const xlink_router_config_t* c,
 static xlink_status_t reserve(const xlink_router_config_t* c, uint8_t flow,
                               uint8_t link, uint8_t target, uint64_t generation,
                               uint16_t size, uint64_t deadline, uint64_t now) {
+    if (link != XLINK_ROUTER_LOCAL) {
+        const xlink_router_link_state_t* state = &c->link_states[link];
+        deadline = capped(deadline, state->expires_us);
+        if (!slack(state, deadline, now)) {
+            return XLINK_TIMEOUT;
+        }
+    }
     bool fits = false;
     for (unsigned i = 0; i < c->slot_count; ++i) {
         xlink_router_slot_t* s = &c->slots[i];
@@ -431,7 +459,7 @@ static xlink_status_t group_reserve(const xlink_router_config_t* c,
                 !split_horizon(c, link, b->link)) {
                 continue;
             }
-            if (!available(c, b->link, &c->flows[g->flow])) {
+            if (!available(c, b->link, &c->flows[g->flow], now)) {
                 return XLINK_DENIED;
             }
             generation = c->link_states[b->link].generation;
@@ -525,13 +553,11 @@ static xlink_status_t unicast_ingress(const xlink_router_config_t* c,
             return XLINK_DENIED;
         }
         const xlink_router_route_t* route =
-            select_route(c, flow, link, hop->destination, now);
+            select_route(c, flow, link, hop->destination, now, deadline);
         if (!route) {
             return XLINK_NOT_FOUND;
         }
-        if (route->expires_us && route->expires_us < deadline) {
-            deadline = route->expires_us;
-        }
+        deadline = capped(deadline, route->expires_us);
         status = reserve(c, flow, route->link, 0,
                          c->link_states[route->link].generation, size, deadline,
                          now);
@@ -579,10 +605,14 @@ xlink_status_t xlink_router_ingress(xlink_router_t* router, uint8_t link,
     const xlink_router_config_t* c = router->config;
     if (link == XLINK_ROUTER_LOCAL
             ? generation != 0
-            : (link >= c->link_count || !c->link_states[link].up ||
+            : (link >= c->link_count ||
+               !link_live(&c->link_states[link], now) ||
                !c->links[link].trusted || size > c->links[link].max_record ||
                generation != c->link_states[link].generation)) {
         return XLINK_DENIED;
+    }
+    if (link != XLINK_ROUTER_LOCAL) {
+        deadline = capped(deadline, c->link_states[link].expires_us);
     }
     xlink_canonical_hop_t hop;
 #if XLINK_NETWORK_PROTECTED
@@ -641,10 +671,10 @@ xlink_status_t xlink_router_ingress(xlink_router_t* router, uint8_t link,
 }
 
 static bool still_live(const xlink_router_config_t* c,
-                       const xlink_router_slot_t* s) {
+                       const xlink_router_slot_t* s, uint64_t now) {
     if (s->link != XLINK_ROUTER_LOCAL) {
         const xlink_router_link_state_t* link = &c->link_states[s->link];
-        return link->up && link->generation == s->generation;
+        return link_live(link, now) && link->generation == s->generation;
     }
     const xlink_router_node_t* local = &c->nodes[s->node_index];
     return local->active && local->generation == s->generation;
@@ -666,7 +696,7 @@ static void offer(const xlink_router_config_t* c, xlink_router_slot_t* s,
     xlink_status_t status;
     if (now >= s->deadline_us) {
         status = XLINK_TIMEOUT;
-    } else if (!still_live(c, s)) {
+    } else if (!still_live(c, s, now)) {
         status = XLINK_DENIED;
     } else if (s->link == XLINK_ROUTER_LOCAL) {
         const xlink_router_node_t* local = &c->nodes[s->node_index];
@@ -675,9 +705,11 @@ static void offer(const xlink_router_config_t* c, xlink_router_slot_t* s,
         if (status == XLINK_OK) {
             status = local->accept(local->context, &record, now);
         }
-    } else {
+    } else if (slack(&c->link_states[s->link], s->deadline_us, now)) {
         status = c->send(c->send_context, &c->links[s->link], s->generation,
                          s->data, s->size, s->deadline_us);
+    } else {
+        status = XLINK_TIMEOUT;
     }
     if (status == XLINK_BUSY) {
         s->due_us = after(now, c->retry_us);
@@ -704,8 +736,8 @@ xlink_status_t xlink_router_step(xlink_router_t* router, uint64_t now,
         if (router->cursor == c->slot_count) {
             router->cursor = 0;
         }
-        if (s->size &&
-            (now >= s->due_us || now >= s->deadline_us || !still_live(c, s))) {
+        if (s->size && (now >= s->due_us || now >= s->deadline_us ||
+                        !still_live(c, s, now))) {
             offer(c, s, now);
             ++*worked;
         }
@@ -727,7 +759,7 @@ bool xlink_router_next(const xlink_router_t* router, uint64_t now,
         if (s->size) {
             uint64_t due =
                 s->due_us < s->deadline_us ? s->due_us : s->deadline_us;
-            if (!still_live(c, s) || due <= now) {
+            if (!still_live(c, s, now) || due <= now) {
                 *wake = now;
                 return true;
             }
@@ -767,7 +799,58 @@ xlink_status_t xlink_router_set_link(xlink_router_t* router, uint8_t link,
         return XLINK_NOT_FOUND;
     }
     xlink_router_link_state_t* state = &router->config->link_states[link];
-    return set_active(&state->generation, &state->up, generation, up);
+    if (up && state->up && state->expires_us) {
+        return XLINK_DENIED;
+    }
+    status = set_active(&state->generation, &state->up, generation, up);
+    if (status == XLINK_OK) {
+        state->expires_us = 0;
+        state->service_us = 0;
+    }
+    return status;
+}
+
+xlink_status_t xlink_router_admit_link(xlink_router_t* router, uint8_t link,
+                                       uint64_t generation, uint64_t expires,
+                                       uint32_t service, uint64_t now) {
+    xlink_status_t status = enter(router, now);
+    if (status != XLINK_OK) {
+        return status;
+    }
+    if (link >= router->config->link_count) {
+        return XLINK_NOT_FOUND;
+    }
+    if (!service || expires <= now || service >= expires - now) {
+        return XLINK_INVALID;
+    }
+    xlink_router_link_state_t* state = &router->config->link_states[link];
+    if (state->up &&
+        (state->expires_us != expires || state->service_us != service)) {
+        return XLINK_DENIED;
+    }
+    status = set_active(&state->generation, &state->up, generation, true);
+    if (status == XLINK_OK) {
+        state->expires_us = expires;
+        state->service_us = service;
+    }
+    return status;
+}
+
+xlink_status_t xlink_router_retire_link(xlink_router_t* router, uint8_t link,
+                                        uint64_t generation, uint64_t now) {
+    xlink_status_t status = enter(router, now);
+    if (status != XLINK_OK) {
+        return status;
+    }
+    if (link >= router->config->link_count) {
+        return XLINK_NOT_FOUND;
+    }
+    xlink_router_link_state_t* state = &router->config->link_states[link];
+    if (state->up || generation < state->generation) {
+        return XLINK_DENIED;
+    }
+    state->generation = generation;
+    return XLINK_OK;
 }
 
 xlink_status_t xlink_router_set_node(xlink_router_t* router, uint16_t id,

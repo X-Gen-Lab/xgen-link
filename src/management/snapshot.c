@@ -6,7 +6,7 @@
  * \date            2026-12-04
  * \copyright       Copyright (c) 2026 X-Gen Lab
  */
-#include <xlink/management/snapshot.h>
+#include "snapshot_internal.h"
 
 enum {
     AUTH_BITS = XLINK_MANAGEMENT_HOP | XLINK_MANAGEMENT_ENDPOINT,
@@ -227,38 +227,91 @@ xlink_status_t xlink_management_init(xlink_management_t* state,
     return XLINK_OK;
 }
 
-xlink_status_t
-xlink_management_install(xlink_management_t* state,
-                         const xlink_management_snapshot_t* candidate,
-                         const uint8_t* proof, size_t proof_size, uint64_t now,
-                         const xlink_management_snapshot_t** retired) {
-    xlink_status_t status = enter(state, now);
-    if (status != XLINK_OK) {
-        return status;
-    }
-    if (!candidate || !retired || (proof_size && !proof)) {
+static xlink_status_t candidate_shape(const xlink_management_t* state,
+                                      const xlink_management_snapshot_t* plan,
+                                      const uint8_t* proof, size_t proof_size,
+                                      uint64_t now) {
+    const xlink_management_config_t* c = state->config;
+    if (!plan || (proof_size && !proof)) {
         return XLINK_INVALID;
     }
-    const xlink_management_config_t* c = state->config;
     if (!c->verify || state->update_blocked ||
-        candidate->version <= state->version) {
+        plan->version <= state->version) {
         return XLINK_DENIED;
     }
-    if (now >= candidate->expires_us) {
+    if (now >= plan->expires_us) {
         return XLINK_TIMEOUT;
     }
     if (proof_size > c->max_proof_size) {
         return XLINK_NO_SPACE;
     }
-    status = valid_shape(state, c, candidate);
+    return valid_shape(state, c, plan);
+}
+
+static xlink_status_t verified(const xlink_management_t* state,
+                               const xlink_management_snapshot_t* plan,
+                               const uint8_t* proof, size_t proof_size,
+                               uint64_t now) {
+    const xlink_management_config_t* c = state->config;
+    xlink_status_t status = c->verify(c->context, plan, proof, proof_size, now);
+    if (status != XLINK_OK) {
+        return status;
+    }
+    status = validate(c, plan);
+    if (status != XLINK_OK || !state->active) {
+        return status;
+    }
+    for (unsigned i = 0; i < plan->node_count; ++i) {
+        const xlink_management_node_t* current = &plan->nodes[i];
+        for (unsigned j = 0; j < state->active->node_count; ++j) {
+            const xlink_management_node_t* old = &state->active->nodes[j];
+            if (current->generation < old->generation &&
+                same_node(current, old)) {
+                return XLINK_DENIED;
+            }
+        }
+    }
+    return XLINK_OK;
+}
+
+xlink_status_t
+xlink_management_check(xlink_management_t* state,
+                       const xlink_management_snapshot_t* candidate,
+                       const uint8_t* proof, size_t proof_size, uint64_t now) {
+    xlink_status_t status = enter(state, now);
+    if (status == XLINK_OK) {
+        status = candidate_shape(state, candidate, proof, proof_size, now);
+    }
     if (status != XLINK_OK) {
         return status;
     }
     state->calling = true;
-    status = c->verify(c->context, candidate, proof, proof_size, now);
-    if (status == XLINK_OK) {
-        status = validate(c, candidate);
+    status = verified(state, candidate, proof, proof_size, now);
+    state->calling = false;
+    return status;
+}
+
+xlink_status_t xlink_management_commit(
+    xlink_management_t* state, const xlink_management_snapshot_t* candidate,
+    const uint8_t* proof, size_t proof_size, uint64_t now,
+    const xlink_management_snapshot_t** retired, const void* owner) {
+    xlink_status_t status = enter(state, now);
+    if (status != XLINK_OK) {
+        return status;
     }
+    if (!retired) {
+        return XLINK_INVALID;
+    }
+    if (state->staged_owner != owner) {
+        return XLINK_BUSY;
+    }
+    status = candidate_shape(state, candidate, proof, proof_size, now);
+    if (status != XLINK_OK) {
+        return status;
+    }
+    const xlink_management_config_t* c = state->config;
+    state->calling = true;
+    status = verified(state, candidate, proof, proof_size, now);
     if (status == XLINK_OK && c->store) {
         status = c->store(c->context, state->version, candidate->version);
         /* BUSY guarantees no write. Other provider failures cannot be retried
@@ -272,6 +325,15 @@ xlink_management_install(xlink_management_t* state,
         state->version = candidate->version;
     }
     return status;
+}
+
+xlink_status_t
+xlink_management_install(xlink_management_t* state,
+                         const xlink_management_snapshot_t* candidate,
+                         const uint8_t* proof, size_t proof_size, uint64_t now,
+                         const xlink_management_snapshot_t** retired) {
+    return xlink_management_commit(state, candidate, proof, proof_size, now,
+                                   retired, NULL);
 }
 
 static bool valid_interval(const xlink_management_rule_t* rule,
@@ -379,6 +441,9 @@ xlink_management_close(xlink_management_t* state, uint64_t now,
     }
     if (!retired) {
         return XLINK_INVALID;
+    }
+    if (state->staged_owner) {
+        return XLINK_BUSY;
     }
     *retired = state->active;
     *state = (xlink_management_t){0};

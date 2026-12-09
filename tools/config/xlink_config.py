@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Admit a static XLink deployment and emit C11, resource and Studio artifacts."""
 import argparse
+from hashlib import sha256
 import os
 from pathlib import Path
 import shlex
@@ -12,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/schema"))
 from xlink_schema import Invalid, publish, read_document
 from model import load
-from render import render
+from render import json_text, render
 
 
 class Contract:
@@ -36,12 +37,12 @@ def compile_probe(output):
     # The CLI invokes the same source functions as the SDK. A prebuilt host
     # executable can be supplied on systems that generate offline or cross-build.
     files = ("tools/config/probe.c", "src/codec/canonical/record.c", "src/bindings/can/frame.c",
-             "src/bindings/uart/uart.c", "src/transport/budget.c")
+             "src/bindings/uart/uart.c", "src/bindings/spi/spi.c", "src/transport/budget.c")
     cc = shlex.split(os.environ.get("CC", "cc"))
     if not cc:
         raise Invalid("select a native C11 compiler or provide --probe")
     try:
-        subprocess.run([*cc, "-std=c11", "-I", ROOT / "include",
+        subprocess.run([*cc, "-std=c11", "-DXLINK_PROBE_SPI=1", "-I", ROOT / "include",
                         *[ROOT / filename for filename in files], "-o", output],
                        check=True, capture_output=True, text=True, timeout=45)
     except subprocess.SubprocessError as error:
@@ -49,11 +50,43 @@ def compile_probe(output):
         raise Invalid(f"could not build the native contract probe: {details.strip()}") from error
 
 
+def check_targets(entries, files, model, target_dir, source_dir):
+    if not entries:
+        return
+    if model["source_format"] != 2:
+        raise Invalid("target compiler checks require deployment input format 2")
+    for filename in ("xlink_config.c", "xlink_config.h", "xlink_schema.c", "xlink_schema.h"):
+        (target_dir / filename).write_text(files[filename], encoding="utf-8")
+    checked = {}
+    for entry in entries:
+        role, separator, command = entry.partition("=")
+        if not separator or role in checked or role not in model["runtimes"]:
+            raise Invalid(f"invalid or repeated target compiler role {role!r}")
+        cc = shlex.split(command)
+        if not cc:
+            raise Invalid(f"missing target compiler for {role}")
+        checked[role] = {}
+        for filename in ("xlink_config.c", "xlink_schema.c"):
+            obj = target_dir / (role + "-" + filename + ".o")
+            args = [*cc, "-std=c11", "-pedantic-errors", "-I", ROOT / "include", "-I", source_dir,
+                    f"-DXLINK_CONFIG_ROLE=XLINK_CONFIG_ROLE_{role}", "-c", target_dir / filename, "-o", obj]
+            try:
+                subprocess.run(args, check=True, text=True, capture_output=True, timeout=45)
+            except subprocess.SubprocessError as error:
+                reason = getattr(error, "stderr", "") or str(error)
+                raise Invalid(f"target compiler refused role {role}: {reason.strip()}") from error
+            checked[role][filename] = sha256(obj.read_bytes()).hexdigest()
+    files["abi_report.json"] = json_text({"format": 1, "deployment": model["name"],
+                                         "evidence": "compiled_abi_assertions", "objects_sha256": checked})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--probe", type=Path, help="prebuilt native xlink_config_probe")
+    parser.add_argument("--target-cc", metavar="ROLE=COMMAND", action="append", default=[],
+                        help="compile the generated role and check its target ABI before publication")
     args = parser.parse_args()
     try:
         source = read_document(args.input)
@@ -63,7 +96,8 @@ def main():
             if not args.probe:
                 compile_probe(exe)
             model = load(source, args.input.resolve().parent, Contract(exe))
-            result = render(*model)
+            result = render(model)
+            check_targets(args.target_cc, result, model, Path(directory), args.input.resolve().parent)
             result["manifest.schema.json"] = (Path(__file__).parent / "manifest.schema.json").read_text(
                 encoding="utf-8")
             publish(args.output, result)

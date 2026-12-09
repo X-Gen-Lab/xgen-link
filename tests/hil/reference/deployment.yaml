@@ -1,0 +1,213 @@
+format: 2
+name: stm32_reference_bench
+board_file: boards.yaml
+schemas:
+- name: velocity
+  id: 1
+  version: 1
+  fields:
+  - {name: linear, type: i16, unit: mm/s}
+  - {name: angular, type: i16, unit: mrad/s}
+- name: setting
+  id: 2
+  version: 1
+  fields:
+  - {name: limit, type: u16}
+devices:
+- {name: controller_board, board: stm32f407_discovery}
+- {name: power_board, board: nucleo_stm32g474re}
+qualification:
+  required_kinds: [control, link, ownership, rpc, security, bus-off, reboot, overload]
+runtimes:
+- name: controller
+  domain: 1
+  device: controller_board
+  clock: bench_clock
+  send: bench_send
+  capabilities: [can, uart, security]
+  capacity: {copy_bytes: 512, tx_records: 3, rx_records: 3, pending: 1, history: 0, streams: 0}
+  execution:
+    generation: 21
+    scan_us: 5
+    region: sram
+    storage: {state_bytes: 4096, slots_bytes: 4096, payload_bytes: 512, driver_bytes: 2048, stack_bytes: 8192,
+      application_bytes: 4096, margin_bytes: 4096}
+    budget: {work_items: 8, cpu_us: 500, rx_records: 4, tx_records: 4}
+    reserve: {work_items: 2, cpu_us: 120, rx_records: 2, tx_records: 2}
+    class_records:
+      critical: {rx_records: 0, tx_records: 0}
+      realtime: {rx_records: 2, tx_records: 2}
+      transactional: {rx_records: 1, tx_records: 1}
+      background: {rx_records: 0, tx_records: 0}
+    stages:
+    - {name: app, component: application}
+    tasks:
+    - name: samples
+      stage: app
+      service: realtime
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 24
+      period_us: 2000
+      burst: 8
+      flags: [tx, rx]
+    - name: config
+      stage: app
+      service: transactional
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 40
+      period_us: 2000
+      burst: 4
+      flags: [tx, rx, drain]
+- name: power
+  domain: 1
+  device: power_board
+  clock: bench_clock
+  send: bench_send
+  capabilities: [can, uart, security]
+  capacity: {copy_bytes: 512, tx_records: 3, rx_records: 3, pending: 0, history: 2, streams: 0}
+  execution:
+    generation: 22
+    scan_us: 5
+    region: sram
+    storage: {state_bytes: 4096, slots_bytes: 4096, payload_bytes: 512, driver_bytes: 2048, stack_bytes: 8192,
+      application_bytes: 4096, margin_bytes: 4096}
+    budget: {work_items: 8, cpu_us: 500, rx_records: 4, tx_records: 4}
+    reserve: {work_items: 2, cpu_us: 120, rx_records: 2, tx_records: 2}
+    class_records:
+      critical: {rx_records: 0, tx_records: 0}
+      realtime: {rx_records: 2, tx_records: 2}
+      transactional: {rx_records: 1, tx_records: 1}
+      background: {rx_records: 0, tx_records: 0}
+    stages:
+    - {name: app, component: application}
+    tasks:
+    - name: samples
+      stage: app
+      service: realtime
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 24
+      period_us: 2000
+      burst: 8
+      flags: [tx, rx]
+    - name: config
+      stage: app
+      service: transactional
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 40
+      period_us: 2000
+      burst: 4
+      flags: [tx, rx, drain]
+    - name: adopt
+      stage: app
+      service: realtime
+      job: {kind: sample, binding: motion}
+      wcet_us: 30
+      period_us: 2000
+      burst: 6
+      flags: [drain]
+nodes:
+- name: source
+  runtime: controller
+  id: 257
+  generation: 7
+  endpoints:
+  - name: speed
+    id: 64
+    publish: [velocity]
+    receive: []
+  - name: config
+    id: 65
+    publish: [setting]
+    receive: [setting]
+- name: target
+  runtime: power
+  id: 258
+  generation: 9
+  endpoints:
+  - name: speed
+    id: 65
+    publish: []
+    receive: [velocity]
+  - name: config
+    id: 66
+    publish: [setting]
+    receive: [setting]
+links:
+- name: primary_can
+  id: 1
+  generation: 11
+  kind: can_classic
+  runtimes: [controller, power]
+  max_record: 96
+  trusted: true
+  drivers: {controller: classic, power: classic}
+  unit_us: 160
+  committed: 1
+  lower_unit_us: 160
+  carry_in_us: 0
+  other_us: 100
+- name: backup_uart
+  id: 2
+  generation: 12
+  kind: uart
+  runtimes: [controller, power]
+  max_record: 96
+  trusted: true
+  drivers: {controller: serial, power: serial}
+  baud: 1000000
+  committed: 1
+  lower_unit_us: 2010
+  carry_in_us: 0
+  other_us: 100
+flows:
+- name: motion
+  id: 70001
+  source: source.speed
+  target: target.speed
+  kind: sample
+  schema: velocity
+  traffic: realtime
+  period_us: 10000
+  deadline_us: 5000
+  lifetime_us: 5000
+  dispatch_us: 500
+  window: 16
+  path:
+  - {link: primary_can, to: power, can_id: 134218019, compact: true}
+  execution: {source: samples, receive: samples, adopt: adopt}
+  handler: bench_adopt
+- name: set_limit
+  id: 70002
+  source: source.config
+  target: target.config
+  kind: request
+  schema: setting
+  traffic: transactional
+  period_us: 100000
+  deadline_us: 80000
+  dispatch_us: 400
+  path:
+  - {link: backup_uart, to: power}
+  execution: {source: config, receive: config, adopt: config}
+  handler: bench_request
+  complete: bench_complete
+  feedback: set_limit_reply
+  reliable: {retry_us: 25000, retry_span_us: 30000, residence_us: 20000, service_us: 500, result_hold_us: 20000,
+    max_attempts: 2, history: 2}
+- name: set_limit_reply
+  id: 70003
+  source: target.config
+  target: source.config
+  kind: response
+  schema: setting
+  traffic: realtime
+  period_us: 100000
+  deadline_us: 20000
+  dispatch_us: 400
+  path:
+  - {link: backup_uart, to: controller}
+  execution: {source: samples, receive: samples, adopt: samples}

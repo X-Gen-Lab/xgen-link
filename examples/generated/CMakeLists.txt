@@ -5,8 +5,62 @@ set(XLINK_GENERATED_DIR "" CACHE PATH "Directory published by xlink-config")
 if(NOT EXISTS "${XLINK_GENERATED_DIR}/xlink_config.c")
     message(FATAL_ERROR "Set XLINK_GENERATED_DIR to the generated deployment")
 endif()
+file(READ "${XLINK_GENERATED_DIR}/manifest.json" manifest)
+string(JSON source_format GET "${manifest}" source_format)
+set(XLINK_GENERATED_MICRO_ROLE
+    ""
+    CACHE STRING
+    "Select the generated Micro leaf role"
+)
+if(XLINK_GENERATED_MICRO_ROLE)
+    if(
+        NOT source_format EQUAL 2
+        OR NOT XLINK_GENERATED_MICRO_ROLE MATCHES "^[A-Za-z][A-Za-z0-9_]*$"
+    )
+        message(
+            FATAL_ERROR
+            "The Micro role requires a valid format-2 role name"
+        )
+    endif()
+    if(NOT TARGET xlink::can_publisher)
+        find_package(XLink 4 CONFIG REQUIRED COMPONENTS can_publisher)
+    endif()
+    add_executable(
+        xlink_generated_demo
+        micro.c
+        "${XLINK_GENERATED_DIR}/xlink_config.c"
+    )
+    target_include_directories(
+        xlink_generated_demo
+        PRIVATE "${XLINK_GENERATED_DIR}"
+    )
+    target_compile_definitions(
+        xlink_generated_demo
+        PRIVATE
+            XLINK_CONFIG_ROLE=XLINK_CONFIG_ROLE_${XLINK_GENERATED_MICRO_ROLE}
+    )
+    target_link_libraries(xlink_generated_demo PRIVATE xlink::can_publisher)
+    return()
+endif()
+if(source_format EQUAL 2)
+    if(NOT TARGET xlink::system_runtime)
+        find_package(XLink 4 CONFIG REQUIRED COMPONENTS system_runtime)
+    endif()
+    add_executable(
+        xlink_generated_demo
+        system.c
+        "${XLINK_GENERATED_DIR}/xlink_config.c"
+        "${XLINK_GENERATED_DIR}/xlink_schema.c"
+    )
+    target_include_directories(
+        xlink_generated_demo
+        PRIVATE "${XLINK_GENERATED_DIR}"
+    )
+    target_link_libraries(xlink_generated_demo PRIVATE xlink::system_runtime)
+    return()
+endif()
 if(NOT TARGET xlink::runtime)
-    find_package(XLink 3 CONFIG REQUIRED COMPONENTS runtime)
+    find_package(XLink 4 CONFIG REQUIRED COMPONENTS runtime)
 endif()
 
 add_library(

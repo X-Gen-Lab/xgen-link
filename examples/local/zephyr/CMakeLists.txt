@@ -19,5 +19,5 @@ foreach(
         )
     endif()
 endforeach()
-target_sources(app PRIVATE main.c ../owner.c)
+target_sources(app PRIVATE main.c ../owner.c ../../../ports/zephyr/wake.c)
 xlink_rtos_owner(app)

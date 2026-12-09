@@ -232,6 +232,7 @@ xlink_status_t xlink_init(xlink_t* r, const xlink_config_t* c) {
     r->now_us = now;
     r->cursor = 0;
     r->calling = false;
+    r->quiesced = false;
     r->closing = false;
     return XLINK_OK;
 }
@@ -254,7 +255,7 @@ static xlink_status_t enter(xlink_t* r, bool during_close, bool timed) {
     if (!r) {
         return XLINK_INVALID;
     }
-    if (r->calling || (!during_close && r->closing)) {
+    if (r->calling || (!during_close && r->quiesced)) {
         return XLINK_BUSY;
     }
     if (!r->config) {
@@ -528,9 +529,12 @@ static xlink_status_t stream_ingress(xlink_t* r,
 
 xlink_status_t xlink_ingress(xlink_t* r, const xlink_canonical_record_t* record,
                              uint64_t first, const uint64_t* expires) {
-    xlink_status_t status = enter(r, false, true);
+    xlink_status_t status = enter(r, true, true);
     if (status != XLINK_OK) {
         return status;
+    }
+    if (r->closing) {
+        return leave(r, XLINK_BUSY);
     }
     if (!record || (record->payload_size && !record->payload) ||
         (record->kind != XLINK_CANONICAL_SAMPLE && expires)) {
@@ -538,6 +542,12 @@ xlink_status_t xlink_ingress(xlink_t* r, const xlink_canonical_record_t* record,
     }
     if (record->domain != r->config->kernel->domain ||
         (expires && first > r->now_us)) {
+        return leave(r, XLINK_DENIED);
+    }
+    if (r->quiesced && record->kind != XLINK_CANONICAL_ACK &&
+        record->kind != XLINK_CANONICAL_RESPONSE &&
+        !(record->kind == XLINK_CANONICAL_STREAM &&
+          record->code != XLINK_CANONICAL_STREAM_OPEN)) {
         return leave(r, XLINK_DENIED);
     }
     switch (record->kind) {
@@ -617,6 +627,90 @@ xlink_status_t xlink_step(xlink_t* r, size_t budget, size_t* worked) {
     return leave(r, status);
 }
 
+static bool stream_eligible(const xlink_stream_t* s, bool closing, uint64_t now,
+                            uint64_t* candidate) {
+    if (xlink_stream_next(s, now, candidate)) {
+        return true;
+    }
+    /* A terminal Stream can owe history after the last pending send. */
+    if (closing && s->history_through && s->history_through >= now &&
+        s->history_through < UINT64_MAX) {
+        *candidate = s->history_through + 1U;
+        return true;
+    }
+    return false;
+}
+
+bool xlink_runtime_service_next(const xlink_t* r,
+                                xlink_runtime_service_t service, uint8_t index,
+                                uint64_t now, uint64_t* ready,
+                                uint64_t* deadline) {
+    if (!r || !r->config || r->calling || now < r->now_us || !ready ||
+        !deadline || ready == deadline) {
+        return false;
+    }
+    const xlink_config_t* c = r->config;
+    uint64_t candidate = now;
+    uint64_t expiry = UINT64_MAX;
+    bool found;
+    switch (service) {
+        case XLINK_RUNTIME_FLOW:
+            found = xlink_kernel_flow_ready(&r->kernel, index, &expiry);
+            break;
+        case XLINK_RUNTIME_DELIVERY:
+            found = !r->closing && index < c->delivery_count &&
+                    xlink_delivery_next(c->deliveries[index].state, now,
+                                        &candidate) == XLINK_OK;
+            break;
+        case XLINK_RUNTIME_STREAM:
+            found = index < c->stream_count &&
+                    stream_eligible(c->streams[index].state, r->closing, now,
+                                    &candidate);
+            break;
+        default:
+            return false;
+    }
+    if (found) {
+        *ready = candidate;
+        *deadline = expiry;
+    }
+    return found;
+}
+
+xlink_status_t xlink_runtime_service_step(xlink_t* r,
+                                          xlink_runtime_service_t service,
+                                          uint8_t index) {
+    const xlink_status_t status = enter(r, true, true);
+    if (status != XLINK_OK) {
+        return status;
+    }
+    const xlink_config_t* c = r->config;
+    uint16_t position;
+    switch (service) {
+        case XLINK_RUNTIME_FLOW:
+            return leave(r, r->kernel.config
+                                ? xlink_kernel_step_flow(&r->kernel, index)
+                                : XLINK_NOT_FOUND);
+        case XLINK_RUNTIME_DELIVERY:
+            if (index >= c->delivery_count) {
+                return leave(r, XLINK_INVALID);
+            }
+            position = (uint16_t)(1U + index);
+            break;
+        case XLINK_RUNTIME_STREAM:
+            if (index >= c->stream_count) {
+                return leave(r, XLINK_INVALID);
+            }
+            position = (uint16_t)(1U + c->delivery_count + index);
+            break;
+        default:
+            return leave(r, XLINK_INVALID);
+    }
+    size_t worked = 0;
+    const xlink_status_t outcome = work_one(r, position, &worked);
+    return leave(r, outcome == XLINK_OK && !worked ? XLINK_NOT_FOUND : outcome);
+}
+
 xlink_status_t xlink_next_deadline(xlink_t* r, uint64_t* wake) {
     if (!wake) {
         return XLINK_INVALID;
@@ -643,14 +737,8 @@ xlink_status_t xlink_next_deadline(xlink_t* r, uint64_t* wake) {
     for (unsigned i = 0; i < c->stream_count; ++i) {
         uint64_t candidate;
         const xlink_stream_t* s = c->streams[i].state;
-        bool reported = xlink_stream_next(s, r->now_us, &candidate);
-        /* A terminal Stream can owe history even with no pending sends.
-         * During shutdown its expiry is also an owner wakeup. */
-        if (!reported && r->closing && s->history_through >= r->now_us &&
-            s->history_through && s->history_through < UINT64_MAX) {
-            candidate = s->history_through + 1U;
-            reported = true;
-        }
+        const bool reported =
+            stream_eligible(s, r->closing, r->now_us, &candidate);
         if (reported && (!found || candidate < earliest)) {
             earliest = candidate;
             found = true;
@@ -708,16 +796,21 @@ static xlink_status_t close_stream(xlink_stream_t* s, uint64_t now) {
     return status;
 }
 
-xlink_status_t xlink_deinit(xlink_t* r) {
-    xlink_status_t status = enter(r, true, true);
+xlink_status_t xlink_runtime_quiesce(xlink_t* r) {
+    const xlink_status_t status = enter(r, true, false);
     if (status != XLINK_OK) {
         return status;
     }
+    r->quiesced = true;
+    return leave(r, XLINK_OK);
+}
+
+static xlink_status_t drain_runtime(xlink_t* r) {
     r->closing = true;
     const xlink_config_t* c = r->config;
-    status = close_kernel(r);
+    xlink_status_t status = close_kernel(r);
     if (status != XLINK_OK) {
-        return leave(r, status);
+        return status;
     }
     bool busy = false;
     for (unsigned i = 0; i < c->delivery_count; ++i) {
@@ -727,19 +820,37 @@ xlink_status_t xlink_deinit(xlink_t* r) {
         }
         status = xlink_delivery_close(d, r->now_us);
         if (status != XLINK_OK && status != XLINK_BUSY) {
-            return leave(r, status);
+            return status;
         }
         busy |= status == XLINK_BUSY;
     }
     for (unsigned i = 0; i < c->stream_count; ++i) {
         status = close_stream(c->streams[i].state, r->now_us);
         if (status != XLINK_OK && status != XLINK_BUSY) {
-            return leave(r, status);
+            return status;
         }
         busy |= status == XLINK_BUSY;
     }
-    if (busy) {
-        return leave(r, XLINK_BUSY);
+    return busy ? XLINK_BUSY : XLINK_OK;
+}
+
+xlink_status_t xlink_runtime_drain(xlink_t* r) {
+    const xlink_status_t status = enter(r, true, true);
+    if (status != XLINK_OK) {
+        return status;
+    }
+    return leave(r, r->quiesced ? drain_runtime(r) : XLINK_DENIED);
+}
+
+xlink_status_t xlink_deinit(xlink_t* r) {
+    xlink_status_t status = enter(r, true, true);
+    if (status != XLINK_OK) {
+        return status;
+    }
+    r->quiesced = true;
+    status = drain_runtime(r);
+    if (status != XLINK_OK) {
+        return leave(r, status);
     }
     *r = (xlink_t){0};
     return XLINK_OK;

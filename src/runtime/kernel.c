@@ -483,6 +483,34 @@ bool xlink_kernel_ready(const xlink_kernel_t* kernel) {
     return false;
 }
 
+bool xlink_kernel_flow_ready(const xlink_kernel_t* kernel, uint8_t index,
+                             uint64_t* deadline_us) {
+    if (!kernel || !kernel->config || !deadline_us ||
+        index >= kernel->config->flow_count ||
+        !available(kernel->config, index)) {
+        return false;
+    }
+    const uint64_t* deadline = kernel->config->slots[index].expires_us;
+    *deadline_us = deadline ? *deadline : UINT64_MAX;
+    return true;
+}
+
+xlink_status_t xlink_kernel_step_flow(xlink_kernel_t* kernel, uint8_t index) {
+    if (!kernel || !kernel->config || index >= kernel->config->flow_count) {
+        return XLINK_INVALID;
+    }
+    if (kernel->stepping) {
+        return XLINK_BUSY;
+    }
+    if (!available(kernel->config, index)) {
+        return XLINK_NOT_FOUND;
+    }
+    kernel->stepping = true;
+    dispatch(kernel->config, index);
+    kernel->stepping = false;
+    return XLINK_OK;
+}
+
 xlink_status_t xlink_kernel_step(xlink_kernel_t* kernel, size_t budget,
                                  size_t* worked) {
     if (!worked) {

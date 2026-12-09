@@ -2,6 +2,8 @@
 
 One executor owns each runtime. The runtime assembles the local kernel, reliable delivery and streams through static flows. Local nodes share the executor and retain their own application state, identities and transactions. Each deployment selects the routing, time and security capabilities it needs.
 
+The optional SDK 4 System owns static activation, execution budgets, external readiness and phased retirement. The deployment compiler binds board, executor, links and flows into one evidence set. An optional trace ring records generations and communication evidence. [Execution and retirement](../../guide/en/system.md) · [Deployment compiler](../../guide/en/deployment.md)
+
 ![Four XLink responsibility planes and the optional runtime that composes Kernel and Messaging.](../planes.svg)
 
 | Plane | State owner | Contract |
@@ -17,5 +19,7 @@ One executor owns each runtime. The runtime assembles the local kernel, reliable
 2. For a link transfer, Codec writes the record bytes. CAN schedules and reassembles at frame boundaries. UART recovers records from a delimited stream. UDP hands off one record per datagram.
 3. Reassembly obtains a record at one hop. The endpoint issues reliable ACK or RESPONSE. The product checks age and authorization where a control sample takes effect.
 4. After closing admission, the owner settles accepted work. The platform confirms final IRQ, DMA or driver access before the application reclaims storage.
+
+![System closes admission, drains, fences and releases in reverse dependency order. BUSY retains the current boundary.](../retirement.svg)
 
 [Component dependencies and ownership](../../reference/en/README.md) · [Wire and state contracts](../../specification/en/README.md) · [中文](../README.md)

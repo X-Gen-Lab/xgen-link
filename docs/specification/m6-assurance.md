@@ -70,11 +70,11 @@ target_link_libraries(device PRIVATE xlink::assurance xlink::security_linux)
 
 | 目标与工作负载 | Flash | 静态 SRAM | 观测栈 | 剩余 SRAM |
 | --- | ---: | ---: | ---: | ---: |
-| ATmega328P · 时间与管理 | 13,104 B | 468 B | 327 B | 1,253 B |
-| ATmega328P · 保护接纳 | 29,976 B | 967 B | 767 B | 314 B |
-| Cortex-M0 · 时间与管理 | 5,728 B | 112 B | 416 B | 15,856 B |
-| Cortex-M0 · 保护接纳 | 12,880 B | 534 B | 1,016 B | 14,834 B |
-| ATtiny85 · 时间与管理 | 超出 3,456 B | — | — | — |
+| ATmega328P · 时间与管理 | 13,634 B | 470 B | 327 B | 1,251 B |
+| ATmega328P · 保护接纳 | 29,976 B | 969 B | 767 B | 312 B |
+| Cortex-M0 · 时间与管理 | 5,936 B | 120 B | 424 B | 15,840 B |
+| Cortex-M0 · 保护接纳 | 12,880 B | 542 B | 1,016 B | 14,826 B |
+| ATtiny85 · 时间与管理 | 超出 3,834 B | — | — | — |
 | ATtiny85 · 保护接纳 | 超出 18,910 B | — | — | — |
 
 剩余 SRAM 扣除静态区和观测栈。两个夹具都在 MSP430 仿真运行。MCU 夹具用测试提供者核对密码、授权和存储的调用边界，保护夹具使用内存租约。表中大小用于计算可移植模块及其缓冲开销，产品须另行计入实际密码、计数持久化、应用和中断开销。OpenSSL 和文件提供者按上述 Linux 验收独立运行。[ATmega328P](../../tests/resources/assurance/atmega328p.json) · [Cortex-M0](../../tests/resources/assurance/cortex-m0.json) · [ATtiny85](../../tests/resources/assurance/attiny85.json)

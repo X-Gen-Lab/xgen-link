@@ -84,11 +84,11 @@ The router workload reserves two 51-byte COPY slots and one multicast history en
 
 | Target and workload | Flash | Static SRAM | Observed stack | Remaining SRAM |
 | --- | ---: | ---: | ---: | ---: |
-| ATmega328P · router | 15,798 B | 523 B | 245 B | 1,280 B |
+| ATmega328P · router | 17,892 B | 547 B | 246 B | 1,255 B |
 | ATmega328P · gateway | 21,498 B | 476 B | 481 B | 1,091 B |
-| Cortex-M0 · router | 7,392 B | 304 B | 420 B | 15,660 B |
+| Cortex-M0 · router | 7,848 B | 320 B | 420 B | 15,644 B |
 | Cortex-M0 · gateway | 9,079 B | 376 B | 696 B | 15,312 B |
-| ATtiny85 · router | Exceeds by 6,524 B | — | — | — |
+| ATtiny85 · router | Exceeds by 8,262 B | — | — | — |
 | ATtiny85 · gateway | Exceeds by 11,526 B | — | — | — |
 
 These are optimized outputs from the reference toolchains. Remaining SRAM accounts for the static span and observed stack. The router workload combines only Network and Codec. The gateway workload drives bidirectional RPC through logical callbacks. The link maps check that neither workload pulls in a heap allocator, the M2 sampling kernel or the CAN driver. Both workloads also ran on the MSP430 simulator. [ATmega328P](../../../tests/resources/network/atmega328p.json) · [Cortex-M0](../../../tests/resources/network/cortex-m0.json) · [ATtiny85](../../../tests/resources/network/attiny85.json)
