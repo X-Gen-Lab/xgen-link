@@ -1,6 +1,6 @@
 # Components and build reference
 
-After installation, use `find_package(XLink 4 CONFIG REQUIRED COMPONENTS ...)` to request components. CMake generates the package and build dependencies from the same declarations. Selected capabilities determine which libraries link and which runtime state the application allocates.
+After installation, use `find_package(XLink 5 CONFIG REQUIRED COMPONENTS ...)` to request components. CMake generates the package and build dependencies from the same declarations. Selected capabilities determine which libraries link and which runtime state the application allocates.
 
 ## Deployment profiles
 
@@ -36,6 +36,9 @@ The `router` and `full` profiles enable opaque D2 forwarding through `XLINK_BUIL
 | Component | Responsibility |
 | --- | --- |
 | `system`, `system_runtime` | Bounded execution, phased retirement, application stages and record ports. |
+| `fabric` | Cross-domain IPC, shared buffers, Flow lifecycle and distributed configuration. |
+| `fabric_configuration_linux` | Durable configuration decision journal. |
+| `fabric_evidence` | Bounded causal evidence and Studio exchange. |
 | `diagnostics` | Bounded trace, state events, counters and byte export. |
 | `executor_linux`, `ipc_linux` | Absolute wakeups, descriptor readiness and shared-memory record channels. |
 | `stm32_can`, `stm32_uart` | Mailbox completion and UART DMA last access. |

@@ -21,9 +21,13 @@
 :maxdepth: 1
 
 guide/README
+guide/fabric
 architecture/README
 specification/README
+specification/distributed-system-fabric
 reference/README
 qualification/README
+qualification/sdk5
 adr/README
+adr/sdk5-fabric
 ```

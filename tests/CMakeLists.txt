@@ -25,6 +25,105 @@ endforeach()
 if(TARGET xlink::system_runtime)
     xlink_contract(runtime_records system_runtime)
 endif()
+if(TARGET xlink::fabric)
+    foreach(component IN ITEMS ipc lifecycle configuration)
+        xlink_contract(fabric_${component} fabric)
+    endforeach()
+    add_executable(xlink_fabric_pool_model model/fabric_pool.c)
+    target_link_libraries(xlink_fabric_pool_model PRIVATE xlink::fabric)
+    add_test(
+        NAME model.fabric-pool
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/model/fabric_pool.py"
+            "$<TARGET_FILE:xlink_fabric_pool_model>"
+    )
+    add_test(
+        NAME model.fabric-configuration
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/model/fabric_configuration.py"
+    )
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(Threads REQUIRED)
+        add_executable(
+            xlink_fabric_ipc_threads
+            integration/fabric_ipc_threads.c
+        )
+        target_link_libraries(
+            xlink_fabric_ipc_threads
+            PRIVATE xlink::fabric Threads::Threads
+        )
+        add_test(
+            NAME integration.fabric-ipc-threads
+            COMMAND xlink_fabric_ipc_threads
+        )
+        set_tests_properties(
+            integration.fabric-ipc-threads
+            PROPERTIES TIMEOUT 20
+        )
+    endif()
+endif()
+if(TARGET xlink::fabric_configuration_linux)
+    xlink_contract(fabric_configuration_linux fabric_configuration_linux)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_definitions(
+            test_fabric_configuration_linux
+            PRIVATE XLINK_TEST_WRAP_FSYNC=1
+        )
+        target_link_options(
+            test_fabric_configuration_linux
+            PRIVATE "LINKER:--wrap=fsync"
+        )
+    endif()
+endif()
+if(TARGET xlink_fabric_control)
+    add_test(
+        NAME integration.fabric-control
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_fabric_control.py"
+            "$<TARGET_FILE:xlink_fabric_control>"
+    )
+endif()
+if(TARGET xlink::fabric)
+    add_test(
+        NAME integration.fabric-compiler
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/generator/fabric.py"
+    )
+    add_test(
+        NAME qualification.fabric-hil
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_fabric_hil.py"
+    )
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_test(
+            NAME qualification.physical-review
+            COMMAND
+                "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_physical_review.py"
+        )
+        add_test(
+            NAME qualification.resource-ledger
+            COMMAND
+                "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_resource_ledger.py"
+        )
+    endif()
+endif()
+if(TARGET xlink::fabric_evidence)
+    xlink_contract(fabric_evidence fabric_evidence)
+    add_test(
+        NAME integration.fabric-evidence
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/integration/test_fabric_evidence.py"
+            "$<TARGET_FILE:test_fabric_evidence>"
+    )
+endif()
 if(TARGET xlink::management AND TARGET xlink::network)
     xlink_contract(reconfigure management)
     target_link_libraries(test_reconfigure PRIVATE xlink::network)
@@ -76,6 +175,36 @@ if(
             "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fault/test.py"
             --campaign "$<TARGET_FILE:xlink_fault_campaign>"
     )
+    if(TARGET xlink::fabric)
+        add_executable(xlink_fabric_campaign fault/campaign.c)
+        target_compile_definitions(
+            xlink_fabric_campaign
+            PRIVATE XLINK_TEST_FABRIC=1
+        )
+        target_link_libraries(
+            xlink_fabric_campaign
+            PRIVATE xlink::system_runtime xlink::uart xlink::udp xlink::fabric
+        )
+        add_test(
+            NAME qualification.fabric-fault-campaign
+            COMMAND
+                "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/fault/test.py" --campaign
+                "$<TARGET_FILE:xlink_fabric_campaign>" --workload fabric
+        )
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            add_test(
+                NAME qualification.deployed-workload
+                COMMAND
+                    "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_deployed_workload.py"
+                    "${CMAKE_BINARY_DIR}" "$<CONFIG>"
+                    "$<TARGET_FILE:xlink_fabric_campaign>"
+                    "--cc=${CMAKE_C_COMPILER}" "--c-flags=${CMAKE_C_FLAGS}"
+                    "--link-flags=${CMAKE_EXE_LINKER_FLAGS}"
+            )
+        endif()
+    endif()
 endif()
 if(TARGET test_diagnostics)
     add_test(

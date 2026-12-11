@@ -7,6 +7,7 @@
 | 运行并安装 SDK | [快速开始](../zh/quickstart.md) |
 | 从 YAML 装配节点、Flow 和载荷 | [静态配置与 Schema](configuration.md) |
 | 编译板级能力、时序与验收计划 | [部署编译器](deployment.md) |
+| 编译并运行分布式系统 | [Fabric 部署与迁移](fabric.md) |
 | 统一执行和退役 | [System Runtime](system.md) |
 | 把记录交给外设 | [CAN、UART 和 UDP](links.md) |
 | 配置 CAN 邮箱、重组与完成回调 | [CAN 端口装配](../zh/porting.md) |

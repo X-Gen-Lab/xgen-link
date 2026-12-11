@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(XLink VERSION 4.0.0 LANGUAGES C)
+project(XLink VERSION 5.0.0 LANGUAGES C)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 

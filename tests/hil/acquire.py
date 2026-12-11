@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 
-from plan import ARTIFACTS, PLAN, load
+from plan import load, plan_path
 from qualify import EVENT_COLUMNS, digest, qualify, read_json, require, text, write_report
 
 SESSION = "session.json"
@@ -30,7 +30,7 @@ def reference(directory, name):
 
 def init(build, revision, output, scenarios=None):
     require(re.fullmatch(r"[0-9a-f]{40}", revision) and int(revision, 16), "expected a nonzero Git revision")
-    plan, manifest, _ = load(build, read_json)
+    plan, manifest, files = load(build, read_json)
     require(plan["hil"]["devices"], "physical acquisition needs a compiled deployment with declared devices")
     scenario_rows = read_json(scenarios) if scenarios else []
     require(isinstance(scenario_rows, list), "scenario template must be an array")
@@ -43,11 +43,14 @@ def init(build, revision, output, scenarios=None):
     compiled.mkdir()
     (lab / "capture").mkdir()
     (lab / "firmware").mkdir()
-    for name in (*ARTIFACTS, PLAN):
-        shutil.copyfile(build / name, compiled / name)
+    plan_name = plan_path(manifest)
+    for name in sorted(files.keys() | {plan_name}):
+        target = compiled / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(build / name, target)
     load(compiled, read_json)
     write_report(lab / SESSION, {"format": 1, "revision": revision, "deployment": plan["deployment"],
-                                 "qualification_plan": reference(lab, f"compiled/{PLAN}")})
+                                 "qualification_plan": reference(lab, f"compiled/{plan_name}")})
     roles = []
     for identifier, role in manifest["devices"].items():
         board = manifest["boards"][role["board"]]
@@ -60,6 +63,13 @@ def init(build, revision, output, scenarios=None):
                       "regions": [{"name": name, "capacity_bytes": region["capacity_bytes"],
                                    "application_reserved_bytes": None, "margin_bytes": None, "stacks": []}
                                   for name, region in board["regions"].items()]})
+        if manifest["format"] == 3:
+            roles[-1].update(role=next(row["name"] for row in manifest["runtimes"] if row["device"] == identifier),
+                             scenario="primary", flash_readback=f"firmware/{identifier}-flash.bin",
+                             boot_observation=f"capture/{identifier}-boot.json",
+                             build_provenance=f"firmware/{identifier}-build.json")
+            for region in roles[-1]["regions"]:
+                region["start_address"] = None
     write_report(lab / "settings.example.json", {
         "boards": roles,
         "capture": {"instrument": None, "clock_reference": None, "load": None,
@@ -111,6 +121,9 @@ def seal(directory, settings, output=None):
     for board in manifest["boards"]:
         for key in ("elf", "map", "resources"):
             board[key] = reference(directory, board[key])
+        for key in ("flash_readback", "boot_observation", "build_provenance"):
+            if key in board:
+                board[key] = reference(directory, board[key])
     projected = manifest["capture"]
     for key in ("raw", "calibration", "events"):
         projected[key] = reference(directory, projected[key])

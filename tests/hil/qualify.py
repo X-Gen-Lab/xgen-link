@@ -8,10 +8,12 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from physical import identity, stm32_image, verify_review
 
 VERSION = 1
 U64_MAX = (1 << 64) - 1
@@ -450,7 +452,62 @@ def resource_usage(board, evidence):
     return {**identification, "flash_bytes": flash, "flash_capacity_bytes": flash_capacity, "regions": regions}
 
 
-def qualify(manifest, directory, allow_fixture=False):
+def verify_linked_boards(plan, evidence, resources, compiled_manifest):
+    pools = {row["owner"]: row["capacity"]
+             for row in compiled_manifest["fabric"]["resource_pools"].values() if row["kind"] == "flash"}
+    serials = set()
+    require(len({row["scenario"] for row in plan["boards"]}) == 1,
+            "physical boards must start in the same compiled scenario")
+    for board in plan["boards"]:
+        name = board["id"]
+        require(board["serial"] not in serials, "physical board serials must be unique")
+        serials.add(board["serial"])
+        owner = board["role"]
+        device_roles = {row["name"] for row in compiled_manifest["runtimes"] if row["device"] == name}
+        require(device_roles == {owner}, f"{name}: expected one firmware role matching the compiled device")
+        scenario = board["scenario"]
+        require(scenario in compiled_manifest["scenarios"], f"{name}: unknown firmware scenario")
+        marker = identity(plan["revision"], compiled_manifest["system_ir_sha256"], scenario, owner)
+        boot = evidence.verified(board["boot_observation"])
+        readback = evidence.verified(board["flash_readback"])
+        build = evidence.verified(board["build_provenance"])
+        require(len({boot, readback, build}) == 3, f"{name}: firmware evidence requires separate inputs")
+        ram = {}
+        for region in board["regions"]:
+            start = number(region["start_address"], "SRAM start", 1, 0xffffffff)
+            end = start + region["capacity_bytes"]
+            require(end <= 2**32 and all(end <= lo or hi <= start for lo, hi in ram.values()),
+                    f"{name}: overlapping or invalid physical SRAM")
+            ram[region["name"]] = (start, end)
+        current = resources[name]
+        capacity = min(current["flash_capacity_bytes"], pools.get(name, current["flash_capacity_bytes"]))
+        image = evidence.verified(board["elf"])
+        require(image.stat().st_size <= 32 * 1024 * 1024 and readback.stat().st_size <= capacity,
+                f"{name}: firmware or readback exceeds supported size")
+        linked_flash, linked_ram = stm32_image(image.read_bytes(), readback.read_bytes(), capacity, ram, marker)
+        require(linked_flash == current["flash_bytes"] and
+                all(linked_ram[k] <= row["static_bytes"] for k, row in current["regions"].items()),
+                f"{name}: linked resources disagree with the measured resource ledger")
+        observation = read_json(boot)
+        expected = {"serial": board["serial"], "role": owner, "scenario": scenario,
+                    "identity": marker[:-1].decode("ascii"), "firmware_sha256": current["firmware_sha256"],
+                    "capture_raw_sha256": plan["capture"]["raw"]["sha256"]}
+        require(all(observation.get(key) == value for key, value in expected.items()),
+                f"{name}: observed boot identity differs from the reviewed capture")
+        record = read_json(build)
+        expected_build = {"revision": plan["revision"], "scenario": scenario, "role": owner,
+                          "system_ir_sha256": compiled_manifest["system_ir_sha256"],
+                          "firmware_sha256": current["firmware_sha256"], "map_sha256": current["map_sha256"]}
+        require(all(record.get(key) == value for key, value in expected_build.items()) and
+                text(record["build_invocation"], f"{name} build invocation"),
+                f"{name}: firmware build provenance does not identify the candidate role and artifacts")
+        current.update(role=owner, scenario=scenario, linked_flash_bytes=linked_flash,
+                       linked_sram_bytes=linked_ram, flash_readback_sha256=evidence.files[readback],
+                       boot_observation_sha256=evidence.files[boot], build_provenance_sha256=evidence.files[build])
+
+
+def qualify(manifest, directory, allow_fixture=False, review=None):
+    manifest_hash = digest(manifest)
     plan = read_json(manifest)
     require(number(plan["format"], "manifest format") == VERSION, "unsupported manifest format")
     mode = plan["mode"]
@@ -471,6 +528,7 @@ def qualify(manifest, directory, allow_fixture=False):
     uncertainty = number(capture["max_event_error_us"], "capture error")
     resources = {}
     boards = {}
+    fabric = False
     for board in sequence(plan["boards"], "boards"):
         board_id = text(board["id"], "board id")
         require(board_id not in resources, f"duplicate board {board_id}")
@@ -478,17 +536,28 @@ def qualify(manifest, directory, allow_fixture=False):
         boards[board_id] = board
     compiled = {}
     if "qualification_plan" in plan:
-        from plan import PLAN, load, physical_acquisition
+        from plan import FABRIC_PLAN, PLAN, load, physical_acquisition, plan_path
         path = evidence.verified(plan["qualification_plan"])
-        require(path.name == PLAN, "use the named compiler qualification plan")
+        if path.name == PLAN:
+            root = path.parent
+        elif path.parts[-2:] == Path(FABRIC_PLAN).parts:
+            root = path.parents[1]
+        else:
+            raise ValueError("use the named compiler qualification plan")
 
         def verify_compiled(artifact, expected):
             evidence.verified({"file": artifact.relative_to(evidence.directory).as_posix(), "sha256": expected})
 
-        qc, deployment_manifest, files = load(path.parent, read_json, verify_compiled)
+        qc, deployment_manifest, files = load(root, read_json, verify_compiled)
+        require(path == root / plan_path(deployment_manifest), "compiled qualification plan path mismatch")
         families = physical_acquisition(qc, deployment_manifest, plan, boards, set(CHECKS))
         compiled = {"qualification_plan_sha256": evidence.files[path],
                     "deployment_manifest_sha256": files["manifest.json"], "mcu_families": families}
+        if deployment_manifest["format"] == 3:
+            fabric = True
+            verify_linked_boards(plan, evidence, resources, deployment_manifest)
+            compiled.update(system_ir_sha256=deployment_manifest["system_ir_sha256"],
+                            deployment_lock_sha256=files["deployment.lock"])
     csv_path = evidence.verified(capture["events"])
     require(len({raw, calibration, csv_path}) == 3,
             "raw capture, calibration and event projection must be separate files")
@@ -526,9 +595,27 @@ def qualify(manifest, directory, allow_fixture=False):
     capture_details.update(first_us=first, last_us=last, max_event_error_us=uncertainty)
     capture_details.update(raw_sha256=evidence.files[raw], calibration_sha256=evidence.files[calibration],
                            events_sha256=evidence.files[csv_path])
+    require(digest(manifest) == manifest_hash and all(digest(path) == hash_ for path, hash_ in evidence.files.items()),
+            "acquisition inputs changed during verification")
     evidence_kind = "fixture-verified" if allow_fixture else "physical-evidence-accepted"
+    if fabric:
+        evidence_kind = "physical-independent-review-required"
+        if review:
+            expected = {"manifest_sha256": manifest_hash, "revision": commit,
+                        "deployment_manifest_sha256": compiled["deployment_manifest_sha256"],
+                        "raw_sha256": capture_details["raw_sha256"],
+                        "calibration_sha256": capture_details["calibration_sha256"],
+                        "events_sha256": capture_details["events_sha256"]}
+            require(not review[2].resolve().is_relative_to(evidence.directory),
+                    "select the physical reviewer trust key outside the evidence directory")
+            compiled["independent_review"] = verify_review(*review, expected, read_json, digest)
+            evidence_kind = "physical-evidence-accepted"
+            evidence.files.update({path.resolve(): digest(path) for path in review
+                                   if path.resolve().is_relative_to(evidence.directory)})
+    else:
+        require(not review, "independent physical review is supported by the Fabric HIL contract")
     report = {"format": VERSION, "mode": mode, "deployment": deployment, "revision": commit,
-              "result": evidence_kind, "manifest_sha256": digest(manifest), "capture": capture_details,
+              "result": evidence_kind, "manifest_sha256": manifest_hash, "capture": capture_details,
               "resources": resources, "scenarios": scenarios, **compiled,
               "artifacts": {path.relative_to(evidence.directory).as_posix(): hash_
                             for path, hash_ in sorted(evidence.files.items())}}
@@ -551,6 +638,9 @@ def main():
     parser.add_argument("manifest", type=Path, nargs="?")
     parser.add_argument("--evidence", type=Path, help="directory containing the captured artifacts")
     parser.add_argument("--output", type=Path, help="qualification report to write on success")
+    parser.add_argument("--independent-review", type=Path, metavar="STATEMENT")
+    parser.add_argument("--review-signature", type=Path)
+    parser.add_argument("--review-public-key", type=Path)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--fixture", action="store_true", help="verify a synthetic fixture as fixture evidence")
     modes.add_argument("--self-test", action="store_true", help="run the synthetic positive and negative evidence cases")
@@ -564,12 +654,15 @@ def main():
             return
         require(args.manifest is not None and args.evidence is not None and args.output is not None,
                 "a manifest, --evidence and --output are required")
-        report, protected = qualify(args.manifest, args.evidence, args.fixture)
-        require(args.output.resolve() not in {args.manifest.resolve(), *protected},
+        review = (args.independent_review, args.review_signature, args.review_public_key)
+        require(not any(review) or all(review), "physical review requires a statement, signature and trust key")
+        report, protected = qualify(args.manifest, args.evidence, args.fixture, review if all(review) else None)
+        require(args.output.resolve() not in {args.manifest.resolve(), *protected,
+                                              *(path.resolve() for path in review if path)},
                 "report cannot overwrite input or captured evidence")
         write_report(args.output, report)
         print(f"Verified {report['mode']} observations for {len(report['scenarios'])} scenarios: {args.output}")
-    except (ValueError, OSError, KeyError, TypeError, csv.Error) as error:
+    except (ValueError, OSError, KeyError, TypeError, csv.Error, subprocess.SubprocessError) as error:
         sys.exit(f"qualification: {error}")
 
 

@@ -208,6 +208,8 @@ def system_contract(scratch):
          lambda d: d["boards"][0]["cpu"].update(external_blocking_us=2000), ()),
         ("priority-reserve", "control work has no independent poll reserve",
          lambda d: d["runtimes"][0]["execution"]["reserve"].update(cpu_us=0), ()),
+        ("steady-rate", "mapped steady release rate exceeds executor token refill",
+         lambda d: d["runtimes"][1]["execution"]["tasks"][1].update(period_us=20000, burst=3), ()),
         ("partition", "realtime needs 1 tx_records",
          lambda d: d["runtimes"][0]["execution"]["class_records"]["realtime"].update(tx_records=0), ()),
         ("board-ram", "RAM region is overcommitted",

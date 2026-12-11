@@ -7,7 +7,7 @@ set(package_path PATHS "${SDK_PREFIX}" NO_DEFAULT_PATH)
 if(REJECT_COMPONENT)
     find_package(
         XLink
-        4
+        5
         CONFIG
         REQUIRED
         COMPONENTS ${REJECT_COMPONENT} ${package_path}
@@ -22,19 +22,22 @@ endif()
 string(REPLACE "," ";" present "${EXPECTED_COMPONENTS}")
 if(ADDITIVE)
     set(requestable ${present})
-    list(REMOVE_ITEM requestable security_linux)
+    list(REMOVE_ITEM requestable security_linux fabric_configuration_linux)
     list(GET requestable 0 first)
     list(GET requestable -1 last)
-    find_package(XLink 4 CONFIG REQUIRED COMPONENTS ${first} ${package_path})
+    find_package(XLink 5 CONFIG REQUIRED COMPONENTS ${first} ${package_path})
     find_package(
         XLink
-        4
+        5
         CONFIG
         REQUIRED
         COMPONENTS ${last}
-        OPTIONAL_COMPONENTS security_linux ${package_path}
+        OPTIONAL_COMPONENTS
+            security_linux
+            fabric_configuration_linux
+            ${package_path}
     )
-    if(XLink_security_linux_FOUND)
+    if(XLink_security_linux_FOUND OR XLink_fabric_configuration_linux_FOUND)
         message(
             FATAL_ERROR
             "An optional component with a missing dependency was imported"
@@ -48,13 +51,13 @@ if(ADDITIVE)
     )
     list(REMOVE_DUPLICATES expected_targets)
 elseif(COMPONENT STREQUAL "default")
-    find_package(XLink 4 CONFIG REQUIRED ${package_path})
+    find_package(XLink 5 CONFIG REQUIRED ${package_path})
     set(expected_targets ${present})
     list(GET present 0 library)
 else()
     find_package(
         XLink
-        4
+        5
         CONFIG
         REQUIRED
         COMPONENTS ${COMPONENT}

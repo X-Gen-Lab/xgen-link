@@ -164,11 +164,11 @@ msgstr ""
 "recovery](specification/m6-assurance.md)"
 
 msgid ""
-"这里的类型、返回值和缓冲区约束取自 Linux 完整安装包的公开 C 头文件。独立工程通过 `find_package(XLink 3 CONFIG REQUIRED COMPONENTS …)` "
+"这里的类型、返回值和缓冲区约束取自 Linux 完整安装包的公开 C 头文件。独立工程通过 `find_package(XLink 5 CONFIG REQUIRED COMPONENTS …)` "
 "选择组件。"
 msgstr ""
 "The types, status values and buffer contracts come from the public headers of the full Linux SDK. "
-"Use `find_package(XLink 3 CONFIG REQUIRED COMPONENTS …)` from a separate application."
+"Use `find_package(XLink 5 CONFIG REQUIRED COMPONENTS …)` from a separate application."
 
 msgid "应用运行时"
 msgstr "Application runtime"
@@ -233,3 +233,9 @@ msgid "链接 `xlink::record_io_linux`，使用产品持有的非阻塞串口和
 msgstr ""
 "Link `xlink::record_io_linux` to use caller-owned nonblocking serial and UDP descriptors. [Linux "
 "port setup](guide/links.md)"
+
+msgid "分布式执行、配置与证据"
+msgstr "Distributed execution, configuration and evidence"
+
+msgid "`xlink::fabric` 提供有界跨域队列、共享缓冲租约、Flow 门禁和配置事务。 Linux 持久配置日志位于 `xlink::fabric_configuration_linux`。 `xlink::fabric_evidence` 负责有界诊断和因果事件。"
+msgstr "`xlink::fabric` provides bounded cross-domain queues, shared-buffer leases, Flow gates and configuration transactions. `xlink::fabric_configuration_linux` supplies the durable Linux journal. `xlink::fabric_evidence` provides bounded diagnostics and causal events."

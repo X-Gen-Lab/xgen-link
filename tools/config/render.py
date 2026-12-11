@@ -4,7 +4,7 @@ import json
 import re
 
 from model import CAN, CLASS, ENCODING
-from xlink_schema import require, render as render_schemas
+from xlink_schema import full_range, require, render as render_schemas, unit_scale
 
 
 def json_text(value):
@@ -12,8 +12,8 @@ def json_text(value):
 
 
 def simple_schema(schema):
-    return all(f["type"] in ("u8", "i16", "u16", "i32", "u32") and f["count"] == 1
-               for f in schema["fields"])
+    return all(f["type"] in ("u8", "i16", "u16", "i32", "u32") and f["count"] == 1 and
+               full_range(f) and unit_scale(f) for f in schema["fields"])
 
 
 def studio(deployment, types, owners, links, flows):
@@ -24,14 +24,19 @@ def studio(deployment, types, owners, links, flows):
     for link in can:
         result["links"].append({k: link[k] for k in ("name", "generation", "id")})
         result["interfaces"].append({"id": link["id"], "link": link["id"]})
+    versions = {}
     for schema in types.values():
-        if simple_schema(schema):
-            result["schemas"].append({**schema, "fields": [
+        versions[schema["id"]] = versions.get(schema["id"], 0) + 1
+    supported_types = {key for key, schema in types.items()
+                       if simple_schema(schema) and versions[schema["id"]] == 1}
+    for key, schema in types.items():
+        if key in supported_types:
+            result["schemas"].append({**{prop: schema[prop] for prop in ("name", "id", "version", "size")}, "fields": [
                 {k: f[k] for k in ("name", "type", "offset", "unit")} for f in schema["fields"]]})
     supported = set()
     for flow in flows.values():
         if (flow["requires"] != "trusted-link" or len(flow["path"]) != 1 or not flow["schema"] or
-                not simple_schema(flow["schema"])):
+                flow["schema"]["name"] not in supported_types):
             continue
         hop = flow["path"][0]
         link = links[hop["link"]]
@@ -49,7 +54,8 @@ def studio(deployment, types, owners, links, flows):
         if "reliable" in flow and flow["traffic"] == 2:
             feedback = flows[flow["feedback"]]
             if (len(feedback["path"]) != 1 or feedback["path"][0]["link"] != link["name"] or
-                    feedback["traffic"] != 1 or (feedback["schema"] and not simple_schema(feedback["schema"]))):
+                    feedback["traffic"] != 1 or (feedback["schema"] and
+                                                feedback["schema"]["name"] not in supported_types)):
                 continue
             policy = flow["reliable"]
             # Studio's current owner sizes its transfer-ID hold with a bound

@@ -61,6 +61,8 @@ set(expected_full
     management
     assurance
     diagnostics
+    fabric
+    fabric_evidence
     spi
     rs485
 )

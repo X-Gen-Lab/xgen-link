@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [host, kernel, codec, messaging, network, can, asan, security-linux]
+        preset: [host, kernel, codec, messaging, network, can, asan, security-linux, fabric]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -16,9 +16,19 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r dependencies/environment-tools.txt
       - name: Install OpenSSL headers for the optional Linux provider
-        if: matrix.preset == 'security-linux'
+        if: matrix.preset == 'security-linux' || matrix.preset == 'fabric' || matrix.preset == 'asan'
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libssl-dev
-      - run: cmake --preset ${{ matrix.preset }} -DXLINK_TEST_GTEST=${{ matrix.preset == 'host' && 'ON' || 'OFF' }}
+      - name: Install Fabric compiler dependencies
+        if: matrix.preset == 'fabric' || matrix.preset == 'asan'
+        run: python -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
+      - name: Configure native contracts
+        shell: bash
+        run: |
+          args=(-DXLINK_TEST_GTEST=${{ matrix.preset == 'host' && 'ON' || 'OFF' }})
+          if [[ "${{ matrix.preset }}" == asan ]]; then
+            args+=(-DXLINK_BUILD_FABRIC=ON -DXLINK_BUILD_SECURITY_LINUX=ON)
+          fi
+          cmake --preset "${{ matrix.preset }}" "${args[@]}"
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error --output-junit ctest.xml
       - name: Reproduce the XLink Next M1 protocol experiments
@@ -182,6 +192,7 @@ jobs:
               subprocess.run(['git', '-C', target, 'checkout', '--detach', spec['revision']], check=True)
           PYTHON
           python examples/platform/stm32/check.py --cmsis-core build/cmsis-core --cmsis-f4 build/cmsis-f4 --cmsis-g4 build/cmsis-g4 --output build/stm32/ports
+          python examples/platform/stm32/check_jiaoyang.py --cmsis-core build/cmsis-core --cmsis-f4 build/cmsis-f4 --output build/stm32/jiaoyang-sram
           python tools/config/xlink_config.py tests/hil/reference/deployment.yaml --target-cc 'controller=arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb' --target-cc 'power=arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb' --output build/stm32/deployment
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -339,10 +350,64 @@ jobs:
           name: sdk4-fuzz
           path: build/fuzz.log
           if-no-files-found: error
+  fabric-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libssl-dev
+      - run: python -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
+      - name: Verify and archive the Fabric reference
+        run: python3 examples/fabric/run.py --output build/fabric-reference
+      - name: Independently rebuild and package the candidate
+        run: |
+          python3 tests/qualification/fabric_release.py build --revision "$GITHUB_SHA" --output build/fabric-package
+          mkdir -p build/fabric-unpacked
+          tar -xzf build/fabric-package/xlink-sdk.tar.gz -C build/fabric-unpacked
+          for scenario in primary backup; do
+            python3 tests/qualification/soak.py run --workload deployed --scenario "$scenario" \
+              --campaign "build/fabric-unpacked/qualification/deployed/$scenario" \
+              --deployment build/fabric-unpacked/deployment/manifest.json --revision "$GITHUB_SHA" \
+              --seconds 2 --interval 0.2 --output "build/deployed-smoke/$scenario"
+          done
+          python3 tests/qualification/fabric_release.py verify build/fabric-package --revision "$GITHUB_SHA" \
+            --soak build/deployed-smoke/primary --soak build/deployed-smoke/backup --output build/fabric-report.json
+          strict=0
+          python3 tests/qualification/fabric_release.py verify build/fabric-package --revision "$GITHUB_SHA" \
+            --soak build/deployed-smoke/primary --soak build/deployed-smoke/backup --require-product \
+            --output build/fabric-product-gates.json || strict=$?
+          test "$strict" -eq 2
+      - name: Replay the trace with the exact deployment selected for upload
+        run: |
+          python3 tools/config/verify_deployment.py build/fabric-reference/deployment
+          python3 tools/diagnostics/fabric_trace.py build/fabric-reference/deployment/manifest.json \
+            build/fabric-reference/generated-trace/acquisition.json --output build/replayed-fabric-view.json
+          cmp build/replayed-fabric-view.json build/fabric-reference/generated-trace/trace-view.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fabric-candidate
+          if-no-files-found: error
+          path: |
+            build/fabric-package/
+            build/fabric-report.json
+            build/fabric-product-gates.json
+            build/deployed-smoke/
+            build/fabric-reference/reference-run.json
+            build/fabric-reference/contracts.xml
+            build/fabric-reference/logs/
+            build/fabric-reference/deployment/
+            build/fabric-reference/generated-trace/*.json
+            build/fabric-reference/generated-trace/*.xlfx
+            build/fabric-reference/generated-trace/*.elf
+            build/fabric-reference/robot/
+            build/fabric-reference/smoke/
   qualification:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: [native, generator, abi, robot, stm32, targets, freertos, zephyr, quality]
+    needs: [native, generator, abi, robot, stm32, targets, freertos, zephyr, quality, fabric-package]
     permissions:
       contents: read
       actions: read
