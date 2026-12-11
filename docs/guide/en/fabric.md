@@ -34,6 +34,23 @@ qualification plan names the observations needed on the selected product.
 `--target-cc` checks the generated objects against the compiler ABI. The
 reference runner also links and runs the selected host role assemblies.
 
+### Describe services, budgets and fault domains
+
+A Service names existing endpoint roles. The compiler resolves references,
+fixed-width payload layouts, units and versions. With format 3, schemas may
+also declare raw integer ranges and a positive rational scale. The codec
+validates the complete input before modifying its output. Compatibility is
+directional. A consuming range must cover the producing range and both wire
+layouts and units must agree. A Flow still chooses one exact schema version.
+
+A redundant scenario declares both directions of a reliable Flow. Resource
+claims name their owner, purpose, capacity and reserve. A control reserve
+cannot be counted as background capacity, and a diagnostic buffer has its
+own allocation. The compiler rejects a candidate that misses its source-age
+or deadline bound under the declared load, including source release jitter.
+Read the separate topology and fault-domain reports before treating links as
+independent.
+
 ## Select and integrate
 
 | Component | Contract |

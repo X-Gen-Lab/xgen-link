@@ -108,7 +108,6 @@ void example_adopt(void* context, const xlink_kernel_flow_t* flow,
           message->target_generation == local->target.generation);
     const xlink_status_t status = xlink_fabric_flow_check(
         &gate, &pending.binding, *message->expires_us, owner_us);
-    pending.queued = false;
     uint8_t stage = XLINK_TRACE_ADOPTED;
     if (status == XLINK_OK) {
         xlink_schema_velocity_t velocity;
@@ -130,6 +129,7 @@ void example_adopt(void* context, const xlink_kernel_flow_t* flow,
                                        .stage = stage,
                                        .kind = XLINK_CANONICAL_SAMPLE};
     CHECK(xlink_fabric_evidence_emit(&trace, &event, NULL, NULL) == XLINK_OK);
+    pending.queued = false;
 }
 
 static xlink_fabric_domain_identity_t local_owner(void) {
@@ -267,6 +267,7 @@ static void exercise(void) {
     stale.binding.activation = initial.binding.activation;
     CHECK(xlink_fabric_flow_activate(&gate, &stale, owner_us) == XLINK_DENIED);
     CHECK(xlink_fabric_flow_activate(&gate, &fresh, owner_us) == XLINK_OK);
+    CHECK(xlink_fabric_flow_withdraw(&gate, &initial.binding) == XLINK_DENIED);
     CHECK(publish(&initial.binding, &withdrawn, owner_us + 4000U) ==
           XLINK_DENIED);
     CHECK(publish(&fresh.binding, &withdrawn, original_expiry) ==

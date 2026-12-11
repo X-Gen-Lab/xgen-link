@@ -54,6 +54,21 @@ def check():
         role = copied / "roles/backup/xlink_fabric_plan.h"
         role.write_bytes(role.read_bytes() + b"\n")
         rejects(lambda: load(copied, read_json), "Fabric compiled bundle verification failed")
+
+        bench = directory / "bench"
+        subprocess.run([sys.executable, ROOT / "tools/config/xlink_config.py",
+                        ROOT / "tests/hil/reference/deployment_fabric.yaml",
+                        "--output", bench], check=True, timeout=120)
+        bench_plan, bench_manifest, bench_files = load(bench, read_json)
+        assert fabric_switches(bench_plan) == {("primary_can", "backup_uart")}
+        assert "roles/uart_standby/xlink_fabric_plan.h" in bench_files
+        assert {device["board"] for device in bench_manifest["devices"].values()} == {
+            "stm32f407_discovery", "nucleo_stm32g474re",
+        }
+        bench_session = init(bench, revision, directory / "bench-lab",
+                             ROOT / "tests/hil/reference/scenarios.json")
+        bench_settings = read_json(bench_session.parent / "settings.example.json")
+        assert {board["id"] for board in bench_settings["boards"]} == set(bench_plan["hil"]["devices"])
     print("format-3 compiled lab-input contract passed; physical capture remains separate")
 
 

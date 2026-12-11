@@ -46,8 +46,14 @@ Flow 限值编译。软件参考部署采用 Host 合同，其结果适用于该
 ```sh
 python3 tests/hil/qualify.py --self-test
 python3 tests/qualification/test_fabric_hil.py
-python3 tests/hil/acquire.py init --deployment build/sdk5-unpacked/deployment \
-  --revision "$revision" --output build/sdk5-lab
+python3 tests/qualification/fabric_release.py build --revision "$revision" \
+    --deployment-source tests/hil/reference/deployment_fabric.yaml \
+    --output build/sdk5-board-package
+mkdir -p build/sdk5-board-unpacked
+tar -xzf build/sdk5-board-package/xlink-sdk.tar.gz -C build/sdk5-board-unpacked
+python3 tests/hil/acquire.py init --deployment build/sdk5-board-unpacked/deployment \
+  --revision "$revision" --scenarios tests/hil/reference/scenarios.json \
+  --output build/sdk5-lab
 ```
 
 由生成的样板填写 `settings.json`，保存真实板卡标识、ELF 和链接 map、
@@ -57,7 +63,7 @@ python3 tests/hil/acquire.py init --deployment build/sdk5-unpacked/deployment \
 python3 tests/hil/acquire.py seal --lab build/sdk5-lab --settings build/sdk5-lab/settings.json
 python3 tests/hil/qualify.py build/sdk5-lab/manifest.json --evidence build/sdk5-lab \
   --output build/sdk5-hil-audit.json
-python3 tests/qualification/fabric_release.py verify build/sdk5-package \
+python3 tests/qualification/fabric_release.py verify build/sdk5-board-package \
   --hil-manifest build/sdk5-lab/manifest.json --hil-evidence build/sdk5-lab
 ```
 
@@ -119,3 +125,13 @@ IPC、共享池和 Flow 生命周期，表中栈为软件仿真观测值。
 
 后续 SDK 6 的自适应部署、SDK 7 的弹性 Fabric 与 SDK 8 的平台生态需要
 以 SDK 5 实际部署和故障数据为依据。
+
+板级样例的 CAN 主路和 UART 备路分别得到 2,376 µs 和 4,650 µs 的
+条件上界。主备各两个 Cortex-M4 角色通过 ABI 编译。两路共享信号参考与
+板端，UART 上界以最低 4.8 Mbaud、8N1 的声明和核算的 RPC 流量为前提。
+最后访问未知或共同故障发生时，入口保持关闭。
+
+Linux IPC 的进程在创建 POSIX 队列时中断，可能留下未完成初始化的名字。
+复用该端口的部署为每次启动代次分配独立名字，在初始化完成后公布。
+回收残留对象需要已确认的部署所有权。执行时钟故障时，待退役存储保留到
+平台提供最后访问证明。

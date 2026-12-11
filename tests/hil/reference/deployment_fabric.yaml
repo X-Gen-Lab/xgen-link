@@ -1,0 +1,346 @@
+# STM32F407 Discovery and NUCLEO-G474RE physical acquisition candidate.
+# Reuse the board ABI and provider limits. Clock, timing, and resource budgets
+# remain conditional until the specified load and faults are measured.
+format: 3
+name: stm32_fabric_reference_bench
+board_file: boards.yaml
+schemas:
+- name: velocity
+  id: 1
+  version: 1
+  fields:
+  - {name: linear, type: i16, unit: mm/s}
+  - {name: angular, type: i16, unit: mrad/s}
+- name: setting
+  id: 2
+  version: 1
+  fields:
+  - {name: limit, type: u16}
+devices:
+- {name: controller_board, board: stm32f407_discovery}
+- {name: power_board, board: nucleo_stm32g474re}
+qualification:
+  required_kinds: [control, link, ownership, rpc, security, bus-off, reboot, overload]
+runtimes:
+- name: controller
+  domain: 1
+  device: controller_board
+  clock: bench_clock
+  send: bench_send
+  capabilities: [can, uart, security]
+  capacity: {copy_bytes: 512, tx_records: 3, rx_records: 3, pending: 1, history: 0, streams: 0}
+  execution:
+    generation: 21
+    scan_us: 5
+    region: sram
+    storage: {state_bytes: 4096, slots_bytes: 4096, payload_bytes: 512, driver_bytes: 2048, stack_bytes: 8192,
+      application_bytes: 4096, margin_bytes: 4096}
+    budget: {work_items: 8, cpu_us: 500, rx_records: 4, tx_records: 4}
+    reserve: {work_items: 2, cpu_us: 120, rx_records: 2, tx_records: 2}
+    class_records:
+      critical: {rx_records: 0, tx_records: 0}
+      realtime: {rx_records: 2, tx_records: 2}
+      transactional: {rx_records: 1, tx_records: 1}
+      background: {rx_records: 0, tx_records: 0}
+    stages:
+    - {name: app, component: application}
+    tasks:
+    - name: samples
+      stage: app
+      service: realtime
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 24
+      period_us: 2000
+      burst: 10
+      flags: [tx, rx]
+    - name: config
+      stage: app
+      service: transactional
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 40
+      period_us: 2000
+      burst: 4
+      flags: [tx, rx, drain]
+- name: power
+  domain: 1
+  device: power_board
+  clock: bench_clock
+  send: bench_send
+  capabilities: [can, uart, security]
+  capacity: {copy_bytes: 512, tx_records: 3, rx_records: 3, pending: 0, history: 2, streams: 0}
+  execution:
+    generation: 22
+    scan_us: 5
+    region: sram
+    storage: {state_bytes: 4096, slots_bytes: 4096, payload_bytes: 512, driver_bytes: 2048, stack_bytes: 8192,
+      application_bytes: 4096, margin_bytes: 4096}
+    budget: {work_items: 8, cpu_us: 500, rx_records: 4, tx_records: 4}
+    reserve: {work_items: 2, cpu_us: 120, rx_records: 2, tx_records: 2}
+    class_records:
+      critical: {rx_records: 0, tx_records: 0}
+      realtime: {rx_records: 2, tx_records: 2}
+      transactional: {rx_records: 1, tx_records: 1}
+      background: {rx_records: 0, tx_records: 0}
+    stages:
+    - {name: app, component: application}
+    tasks:
+    - name: samples
+      stage: app
+      service: realtime
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 24
+      period_us: 2000
+      burst: 8
+      flags: [tx, rx]
+    - name: config
+      stage: app
+      service: transactional
+      ready: bench_ready
+      run: bench_step
+      wcet_us: 40
+      period_us: 2000
+      burst: 8
+      flags: [tx, rx, drain]
+    - name: adopt
+      stage: app
+      service: realtime
+      job: {kind: sample, binding: motion}
+      wcet_us: 30
+      period_us: 2000
+      burst: 6
+      flags: [drain]
+nodes:
+- name: source
+  runtime: controller
+  id: 257
+  generation: 7
+  endpoints:
+  - name: speed
+    id: 64
+    publish: [velocity]
+    receive: []
+  - name: config
+    id: 65
+    publish: [setting]
+    receive: [setting]
+- name: target
+  runtime: power
+  id: 258
+  generation: 9
+  endpoints:
+  - name: speed
+    id: 65
+    publish: []
+    receive: [velocity]
+  - name: config
+    id: 66
+    publish: [setting]
+    receive: [setting]
+links:
+- name: primary_can
+  id: 1
+  generation: 11
+  kind: can_classic
+  runtimes: [controller, power]
+  max_record: 96
+  trusted: true
+  drivers: {controller: classic, power: classic}
+  unit_us: 160
+  committed: 1
+  lower_unit_us: 160
+  carry_in_us: 0
+  other_us: 100
+- name: backup_uart
+  id: 2
+  generation: 12
+  kind: uart
+  runtimes: [controller, power]
+  max_record: 96
+  trusted: true
+  drivers: {controller: serial, power: serial}
+  # Short 3.3 V full-duplex fixture link, 8N1, configured at nominal 5 Mbaud.
+  # Each direction must meet the modeled minimum effective baud and sender gap.
+  baud: 4800000
+  committed: 1
+  lower_unit_us: 420
+  carry_in_us: 0
+  other_us: 100
+flows:
+- name: motion
+  id: 70001
+  source: source.speed
+  target: target.speed
+  kind: sample
+  schema: velocity
+  traffic: realtime
+  period_us: 10000
+  deadline_us: 5000
+  lifetime_us: 5000
+  dispatch_us: 500
+  window: 16
+  path:
+  - {link: primary_can, to: power, can_id: 134218019, compact: true}
+  execution: {source: samples, receive: samples, adopt: adopt}
+  handler: bench_adopt
+- name: set_limit
+  id: 70002
+  source: source.config
+  target: target.config
+  kind: request
+  schema: setting
+  traffic: transactional
+  period_us: 100000
+  deadline_us: 80000
+  dispatch_us: 400
+  path:
+  - {link: backup_uart, to: power}
+  execution: {source: config, receive: config, adopt: config}
+  handler: bench_request
+  complete: bench_complete
+  feedback: set_limit_reply
+  reliable: {retry_us: 25000, retry_span_us: 30000, residence_us: 20000, service_us: 500, result_hold_us: 20000,
+    max_attempts: 2, history: 2}
+- name: set_limit_reply
+  id: 70003
+  source: target.config
+  target: source.config
+  kind: response
+  schema: setting
+  traffic: realtime
+  period_us: 100000
+  deadline_us: 20000
+  dispatch_us: 400
+  path:
+  - {link: backup_uart, to: controller}
+  execution: {source: samples, receive: samples, adopt: samples}
+
+fabric:
+  revision: 1
+  authority: stm32_bench_operator
+  fault_domains:
+    - {name: bench_reference, kind: link, depends_on: []}
+    - {name: controller_power, kind: power, depends_on: []}
+    - {name: power_supply, kind: power, depends_on: []}
+    - {name: controller_reset, kind: reset, depends_on: [controller_power]}
+    - {name: power_reset, kind: reset, depends_on: [power_supply]}
+    - {name: controller_owner, kind: execution, depends_on: [controller_reset]}
+    - {name: power_owner, kind: execution, depends_on: [power_reset]}
+    - {name: controller_serial_dma, kind: driver, depends_on: [controller_reset]}
+    - {name: power_serial_dma, kind: driver, depends_on: [power_reset]}
+    - {name: classic_can_segment, kind: link, depends_on: [bench_reference]}
+    - {name: uart_segment, kind: link, depends_on: [bench_reference, controller_serial_dma, power_serial_dma]}
+  devices:
+    controller_board: [controller_reset]
+    power_board: [power_reset]
+  execution_domains:
+    controller: {id: 1, fault_domains: [controller_owner]}
+    power: {id: 1, fault_domains: [power_owner]}
+  links:
+    primary_can:
+      fault_domains: [classic_can_segment]
+      medium: can_medium
+      drivers: {controller: f407_bxcan, power: g474_fdcan}
+    backup_uart:
+      fault_domains: [uart_segment]
+      medium: uart_medium
+      drivers: {controller: f407_usart, power: g474_usart}
+  services:
+    - {name: motion_source, node: source, endpoints: [speed]}
+    - {name: bench_settings, node: target, endpoints: [config]}
+  resource_pools:
+    - name: can_medium
+      kind: bus
+      owner: controller_board
+      capacity: 1
+      reserve: 1
+      claims: [{owner: controller, purpose: control, amount: 1}]
+    - name: uart_medium
+      kind: bus
+      owner: controller_board
+      capacity: 1
+      reserve: 0
+      claims: [{owner: controller, purpose: transaction, amount: 1}]
+    - name: f407_bxcan
+      kind: driver
+      owner: controller
+      capacity: 1
+      reserve: 1
+      claims: [{owner: controller, purpose: control, amount: 1}]
+    - name: g474_fdcan
+      kind: driver
+      owner: power
+      capacity: 1
+      reserve: 1
+      claims: [{owner: power, purpose: control, amount: 1}]
+    - name: f407_usart
+      kind: driver
+      owner: controller
+      capacity: 1
+      reserve: 0
+      claims: [{owner: controller, purpose: transaction, amount: 1}]
+    - name: g474_usart
+      kind: driver
+      owner: power
+      capacity: 1
+      reserve: 0
+      claims: [{owner: power, purpose: transaction, amount: 1}]
+    - name: controller_uart_dma
+      kind: dma
+      owner: controller
+      capacity: 2
+      reserve: 0
+      claims: [{owner: controller, purpose: transaction, amount: 2}]
+    - name: power_uart_dma
+      kind: dma
+      owner: power
+      capacity: 2
+      reserve: 0
+      claims: [{owner: power, purpose: transaction, amount: 2}]
+    - name: controller_uart_irq
+      kind: irq
+      owner: controller
+      capacity: 3
+      reserve: 0
+      claims: [{owner: controller, purpose: transaction, amount: 3}]
+    - name: power_uart_irq
+      kind: irq
+      owner: power
+      capacity: 3
+      reserve: 0
+      claims: [{owner: power, purpose: transaction, amount: 3}]
+    - name: controller_events
+      kind: diagnostic
+      owner: controller
+      region: sram
+      capacity: 1024
+      reserve: 0
+      claims: [{owner: controller, purpose: diagnostics, amount: 1024}]
+    - name: power_events
+      kind: diagnostic
+      owner: power
+      region: sram
+      capacity: 1024
+      reserve: 0
+      claims: [{owner: power, purpose: diagnostics, amount: 1024}]
+    - name: controller_flash
+      kind: flash
+      owner: controller_board
+      capacity: 1048576
+      reserve: 0
+      claims: [{owner: controller, purpose: recovery, amount: 32768}]
+    - name: power_flash
+      kind: flash
+      owner: power_board
+      capacity: 524288
+      reserve: 0
+      claims: [{owner: power, purpose: recovery, amount: 16384}]
+  failovers:
+    - name: uart_standby
+      # Both paths depend on the board endpoints and signal reference. Keep the
+      # control gate closed on a common failure or while last access is unknown.
+      independent: false
+      routes:
+        - {flow: motion, path: [{link: backup_uart, to: power}]}

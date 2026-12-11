@@ -55,8 +55,14 @@ that host model.
 ```sh
 python3 tests/hil/qualify.py --self-test
 python3 tests/qualification/test_fabric_hil.py
-python3 tests/hil/acquire.py init --deployment build/sdk5-unpacked/deployment \
-  --revision "$revision" --output build/sdk5-lab
+python3 tests/qualification/fabric_release.py build --revision "$revision" \
+    --deployment-source tests/hil/reference/deployment_fabric.yaml \
+    --output build/sdk5-board-package
+mkdir -p build/sdk5-board-unpacked
+tar -xzf build/sdk5-board-package/xlink-sdk.tar.gz -C build/sdk5-board-unpacked
+python3 tests/hil/acquire.py init --deployment build/sdk5-board-unpacked/deployment \
+  --revision "$revision" --scenarios tests/hil/reference/scenarios.json \
+  --output build/sdk5-lab
 ```
 
 Complete `settings.json` from the generated template. Record real board
@@ -68,7 +74,7 @@ settings and the scenario geometries in the [bench contract](../../../tests/hil/
 python3 tests/hil/acquire.py seal --lab build/sdk5-lab --settings build/sdk5-lab/settings.json
 python3 tests/hil/qualify.py build/sdk5-lab/manifest.json --evidence build/sdk5-lab \
   --output build/sdk5-hil-audit.json
-python3 tests/qualification/fabric_release.py verify build/sdk5-package \
+python3 tests/qualification/fabric_release.py verify build/sdk5-board-package \
   --hil-manifest build/sdk5-lab/manifest.json --hil-evidence build/sdk5-lab
 ```
 
@@ -142,3 +148,15 @@ depend on system acceptance.
 
 Future adaptive deployment, resilient Fabric and platform ecosystem work
 in SDK 6–8 will use evidence from actual SDK 5 deployments.
+
+The board example budgets 2,376 µs on primary CAN and 4,650 µs on standby
+UART. Both Cortex-M4 roles compile for each assembly. The links share the
+signal reference and boards. The UART model assumes 8N1, at least 4.8 Mbaud
+and the admitted RPC traffic. Keep the gate closed during a common failure
+or while final access remains uncertain.
+
+A process interrupted while creating a POSIX queue can leave an incomplete
+name. Deployments using Linux IPC allocate a fresh name for each boot
+incarnation and publish it after initialization. Removal of an old object
+requires confirmed deployment ownership. A failed execution clock can leave
+storage fenced pending platform last-access evidence.
