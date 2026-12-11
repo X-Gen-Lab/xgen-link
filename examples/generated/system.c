@@ -10,6 +10,10 @@
 #include "xlink_schema.h"
 #include <stdio.h>
 
+#if XLINK_DEPLOYMENT_FORMAT == 3
+#include "xlink_fabric_plan.h"
+#endif
+
 static uint64_t s_now = 100U;
 static unsigned s_adoptions;
 
@@ -75,6 +79,12 @@ void example_complete(void* context, xlink_delivery_token_t token,
 int main(void) {
     xlink_system_t system = {0};
     xlink_exec_result_t result;
+    bool local_speed = false;
+    for (size_t i = 0; i < xlink_generated_flow_count; ++i) {
+        if (xlink_generated_flows[i].id == XLINK_FLOW_LOCAL_SPEED) {
+            local_speed = true;
+        }
+    }
     const xlink_schema_velocity_t sample = {.linear = -123, .angular = 45};
     uint8_t bytes[XLINK_SCHEMA_VELOCITY_BYTES];
     if (xlink_schema_velocity_encode(bytes, sizeof(bytes), &sample) !=
@@ -82,17 +92,23 @@ int main(void) {
         xlink_system_init(&system, &xlink_generated_system,
                           &xlink_generated_workspace) != XLINK_OK ||
         xlink_system_start(&system) != XLINK_OK ||
-        xlink_publish_until(&xlink_generated_application,
-                            XLINK_FLOW_LOCAL_SPEED, bytes, sizeof(bytes),
-                            s_now + 4000U) != XLINK_OK ||
+        (local_speed &&
+         xlink_publish_until(&xlink_generated_application,
+                             XLINK_FLOW_LOCAL_SPEED, bytes, sizeof(bytes),
+                             s_now + 4000U) != XLINK_OK) ||
         s_adoptions != 0U ||
         xlink_system_poll(&system, &xlink_generated_poll_budget, &result) !=
             XLINK_OK ||
-        result.work_items != 1U || s_adoptions != 1U ||
+        result.work_items != (unsigned)local_speed ||
+        s_adoptions != (unsigned)local_speed ||
         xlink_system_stop(&system) != XLINK_OK ||
         xlink_system_state(&system) != XLINK_SYSTEM_STOPPED) {
         return 1;
     }
-    puts("generated system: adopted=1 work=1 stopped");
+    printf("generated system: adopted=%u work=%u stopped\n", s_adoptions,
+           (unsigned)result.work_items);
+#if XLINK_DEPLOYMENT_FORMAT == 3
+    puts("system_ir_sha256=" XLINK_FABRIC_SYSTEM_IR_SHA256);
+#endif
     return 0;
 }

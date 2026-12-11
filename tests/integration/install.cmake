@@ -93,8 +93,15 @@ foreach(component IN ITEMS default ${present})
     set(allow_ssl OFF)
     set(disable_ssl ON)
     if(
-        "security_linux" IN_LIST present
-        AND (component STREQUAL "default" OR component STREQUAL "security_linux")
+        component STREQUAL "security_linux"
+        OR component STREQUAL "fabric_configuration_linux"
+        OR (
+            component STREQUAL "default"
+            AND (
+                "security_linux" IN_LIST present
+                OR "fabric_configuration_linux" IN_LIST present
+            )
+        )
     )
         set(allow_ssl ON)
         set(disable_ssl OFF)
@@ -153,7 +160,7 @@ foreach(component IN LISTS missing)
         )
     endif()
 endforeach()
-foreach(major IN ITEMS 1 2 3)
+foreach(major IN ITEMS 1 2 3 4)
     execute_process(
         COMMAND
             ${configure} -B "${SDK_TEST_DIR}/old-major" -DCONSUMER_LANGUAGE=C

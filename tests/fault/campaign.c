@@ -12,6 +12,11 @@
 #include <xlink/bindings/udp/udp.h>
 #include <xlink/runtime/system_runtime.h>
 
+#ifdef XLINK_TEST_FABRIC
+#include <stdatomic.h>
+#include <xlink/fabric/ipc.h>
+#endif
+
 #define CHECK(condition)                                                       \
     do {                                                                       \
         if (!(condition)) {                                                    \
@@ -90,6 +95,18 @@ typedef struct {
     uint64_t bad_crc;
     uint64_t stale;
     uint64_t dropped;
+#ifdef XLINK_TEST_FABRIC
+    xlink_fabric_ipc_t ipc;
+    xlink_fabric_ipc_config_t ipc_config;
+    xlink_fabric_ipc_sender_t sender;
+    xlink_fabric_ipc_receiver_t receiver;
+    xlink_fabric_ipc_slot_t ipc_slots[2];
+    uint8_t ipc_payload[2 * RECORD];
+    uint64_t ipc_copies;
+    uint64_t ipc_fences;
+    uint64_t ipc_stale;
+    bool delay_fence;
+#endif
 } campaign_t;
 
 static uint64_t now(void* context) {
@@ -173,8 +190,93 @@ static xlink_status_t ingress(campaign_t* c, endpoint_t* target,
 
 static xlink_status_t uart_accept(void* context, const xlink_record_t* record) {
     campaign_t* c = context;
+#ifdef XLINK_TEST_FABRIC
+    const xlink_status_t status =
+        xlink_fabric_ipc_submit(&c->sender, record, c->now);
+    if (status == XLINK_OK) {
+        ++c->ipc_copies;
+    }
+    return status;
+#else
+    return ingress(c, &c->server, record);
+#endif
+}
+
+#ifdef XLINK_TEST_FABRIC
+static atomic_flag s_ipc_guard = ATOMIC_FLAG_INIT;
+
+static bool ipc_enter(void* context) {
+    atomic_flag* guard = context;
+    return !atomic_flag_test_and_set_explicit(guard, memory_order_acquire);
+}
+
+static void ipc_leave(void* context) {
+    atomic_flag* guard = context;
+    atomic_flag_clear_explicit(guard, memory_order_release);
+}
+
+static xlink_status_t ipc_receive(void* context, const xlink_record_t* record) {
+    campaign_t* c = context;
     return ingress(c, &c->server, record);
 }
+
+static void ipc_bind(campaign_t* c) {
+    c->ipc_config.sync =
+        (xlink_fabric_sync_t){ipc_enter, ipc_leave, &s_ipc_guard};
+    c->ipc_config.slots = c->ipc_slots;
+    c->ipc_config.payload = c->ipc_payload;
+    c->ipc_config.payload_bytes = sizeof(c->ipc_payload);
+    c->ipc_config.capacity = 2U;
+    c->ipc_config.max_record = RECORD;
+    c->ipc_config.mode = XLINK_FABRIC_FIFO;
+    ++c->ipc_config.generation;
+    c->ipc_config.source =
+        (xlink_fabric_domain_identity_t){.device_id = 2U,
+                                         .boot_incarnation = 1U,
+                                         .domain_id = 1U,
+                                         .generation = 1U};
+    c->ipc_config.target =
+        (xlink_fabric_domain_identity_t){.device_id = 2U,
+                                         .boot_incarnation = 1U,
+                                         .domain_id = 2U,
+                                         .generation = c->restarts + 1U};
+    CHECK(xlink_fabric_ipc_init(&c->ipc, &c->ipc_config) == XLINK_OK);
+    c->sender =
+        (xlink_fabric_ipc_sender_t){.channel = &c->ipc,
+                                    .generation = c->ipc_config.generation,
+                                    .source = c->ipc_config.source,
+                                    .target = c->ipc_config.target};
+    c->receiver =
+        (xlink_fabric_ipc_receiver_t){.channel = &c->ipc,
+                                      .generation = c->ipc_config.generation,
+                                      .source = c->ipc_config.source,
+                                      .target = c->ipc_config.target};
+}
+
+static xlink_status_t ipc_last_access(void* context, uint64_t generation) {
+    campaign_t* c = context;
+    CHECK(generation == c->receiver.generation);
+    if (c->delay_fence) {
+        c->delay_fence = false;
+        return XLINK_BUSY;
+    }
+    CHECK(xlink_system_state(&c->server.system) == XLINK_SYSTEM_STOPPED);
+    /* The harness drives both the UART owner and the application owner
+       synchronously. No provider or work item retains these endpoints. */
+    ++c->ipc_fences;
+    return XLINK_OK;
+}
+
+static void ipc_retire(campaign_t* c) {
+    uint64_t generation = c->ipc_config.generation;
+    CHECK(xlink_fabric_ipc_quiesce(&c->ipc, generation) == XLINK_OK);
+    c->delay_fence = true;
+    CHECK(xlink_fabric_ipc_retire(&c->ipc, generation, false, ipc_last_access,
+                                  c) == XLINK_BUSY);
+    CHECK(xlink_fabric_ipc_retire(&c->ipc, generation, false, ipc_last_access,
+                                  c) == XLINK_OK);
+}
+#endif
 
 static xlink_status_t udp_accept(void* context, const xlink_record_t* record) {
     campaign_t* c = context;
@@ -219,6 +321,11 @@ static xlink_status_t serial_deliver(campaign_t* c, bool corrupt) {
         &c->rx, c->serial, c->serial_size, c->now, c->now, &consumed);
     CHECK(consumed == c->serial_size);
     c->serial_size = 0;
+#ifdef XLINK_TEST_FABRIC
+    if (status == XLINK_OK) {
+        status = xlink_fabric_ipc_rx_step(&c->receiver, c->now, ipc_receive, c);
+    }
+#endif
     return status;
 }
 
@@ -423,12 +530,23 @@ static void restart(campaign_t* c) {
     };
     CHECK(xlink_system_stop(&c->client.system) == XLINK_OK);
     CHECK(xlink_system_stop(&c->server.system) == XLINK_OK);
+#ifdef XLINK_TEST_FABRIC
+    xlink_fabric_ipc_sender_t stale_sender = c->sender;
+    ipc_retire(c);
+#endif
     c->epoch += 2;
     ++c->restarts;
     c->client.identity = (xlink_messaging_identity_t){0};
     c->server.identity = (xlink_messaging_identity_t){0};
     configure(c, &c->client, true);
     configure(c, &c->server, false);
+#ifdef XLINK_TEST_FABRIC
+    ipc_bind(c);
+    const xlink_record_t stale_record = {&value, 1U, c->now, c->now + 3U};
+    CHECK(xlink_fabric_ipc_submit(&stale_sender, &stale_record, c->now) ==
+          XLINK_DENIED);
+    ++c->ipc_stale;
+#endif
     CHECK(send_record(c, &old, c->now + 3) == XLINK_OK);
     CHECK(serial_deliver(c, false) == XLINK_DENIED);
     ++c->stale;
@@ -459,6 +577,9 @@ static void init(campaign_t* c) {
     CHECK(xlink_uart_tx_init(&c->tx, &c->tx_config) == XLINK_OK);
     CHECK(xlink_uart_rx_init(&c->rx, &c->rx_config) == XLINK_OK);
     CHECK(xlink_udp_init(&c->udp, &c->udp_config) == XLINK_OK);
+#ifdef XLINK_TEST_FABRIC
+    ipc_bind(c);
+#endif
     configure(c, &c->client, true);
     configure(c, &c->server, false);
 }
@@ -472,9 +593,15 @@ static void run_batch(campaign_t* c) {
         "{\"rounds\":%" PRIu64 ",\"samples\":%" PRIu64 ",\"expired\":%" PRIu64
         ",\"bad_crc\":%" PRIu64 ",\"effects\":%" PRIu64
         ",\"completions\":%" PRIu64 ",\"dropped\":%" PRIu64
-        ",\"restarts\":%" PRIu64 ",\"stale\":%" PRIu64 "}\n",
+        ",\"restarts\":%" PRIu64 ",\"stale\":%" PRIu64,
         c->rounds, c->server.samples, c->expired, c->bad_crc, c->server.effects,
         c->client.completions, c->dropped, c->restarts, c->stale);
+#ifdef XLINK_TEST_FABRIC
+    printf(",\"ipc_copies\":%" PRIu64 ",\"ipc_fences\":%" PRIu64
+           ",\"ipc_stale\":%" PRIu64,
+           c->ipc_copies, c->ipc_fences, c->ipc_stale);
+#endif
+    puts("}");
     CHECK(fflush(stdout) == 0);
 }
 
@@ -486,6 +613,9 @@ int main(void) {
         if (strcmp(command, "stop\n") == 0) {
             CHECK(xlink_system_stop(&state.client.system) == XLINK_OK);
             CHECK(xlink_system_stop(&state.server.system) == XLINK_OK);
+#ifdef XLINK_TEST_FABRIC
+            ipc_retire(&state);
+#endif
             CHECK(xlink_uart_tx_deinit(&state.tx) == XLINK_OK);
             CHECK(xlink_uart_rx_deinit(&state.rx) == XLINK_OK);
             CHECK(xlink_udp_deinit(&state.udp) == XLINK_OK);

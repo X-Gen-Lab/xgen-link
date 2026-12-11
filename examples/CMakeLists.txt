@@ -52,6 +52,20 @@ if(TARGET xlink::runtime)
     add_subdirectory(runtime)
 endif()
 if(
+    TARGET xlink::fabric_configuration_linux
+    AND TARGET xlink::security_linux
+    AND TARGET xlink::record_io_linux
+)
+    add_executable(xlink_fabric_control fabric/control.c)
+    target_link_libraries(
+        xlink_fabric_control
+        PRIVATE
+            xlink::fabric_configuration_linux
+            xlink::security_linux
+            xlink::record_io_linux
+    )
+endif()
+if(
     TARGET xlink::system_runtime
     AND TARGET xlink_demo_can
     AND TARGET xlink::uart

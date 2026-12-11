@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://x-gen-lab.github.io/xgen-link/schemas/fabric-acquisition-1.json",
+  "title": "XLink Fabric trace acquisition",
+  "type": "object",
+  "required": ["schema", "format", "manifest_sha256", "producers"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "xlink.fabric-acquisition"},
+    "format": {"const": 1},
+    "manifest_sha256": {"$ref": "#/$defs/digest"},
+    "producers": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/producer"}}
+  },
+  "$defs": {
+    "nonzero_u16": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "nonzero_u32": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+    "nonzero_u64": {"type": "integer", "minimum": 1, "maximum": 18446744073709551615},
+    "u64": {"type": "integer", "minimum": 0, "maximum": 18446744073709551615},
+    "i64": {"type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807},
+    "digest": {"type": "string", "pattern": "^(?!0{64}$)[0-9a-f]{64}$"},
+    "capture": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "pattern": "^[^/].*\\.xlfx$"},
+        "sha256": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "mapping": {
+      "type": ["object", "null"],
+      "required": ["reference", "from_local_us", "until_local_us", "offset_min_us", "offset_max_us"],
+      "additionalProperties": false,
+      "properties": {
+        "reference": {"type": "string", "minLength": 1},
+        "from_local_us": {"$ref": "#/$defs/u64"},
+        "until_local_us": {"$ref": "#/$defs/nonzero_u64"},
+        "offset_min_us": {"$ref": "#/$defs/i64"},
+        "offset_max_us": {"$ref": "#/$defs/i64"}
+      }
+    },
+    "producer": {
+      "type": "object",
+      "required": [
+        "id", "boot_incarnation", "domain_generation", "origin", "clock_domain",
+        "role", "firmware_sha256", "captures"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/nonzero_u32"},
+        "boot_incarnation": {"$ref": "#/$defs/nonzero_u64"},
+        "domain_generation": {"$ref": "#/$defs/nonzero_u64"},
+        "origin": {
+          "type": "array",
+          "minItems": 3,
+          "prefixItems": [
+            {"$ref": "#/$defs/nonzero_u16"},
+            {"$ref": "#/$defs/nonzero_u16"},
+            {"$ref": "#/$defs/nonzero_u64"}
+          ],
+          "items": false
+        },
+        "clock_domain": {"$ref": "#/$defs/nonzero_u16"},
+        "role": {"enum": ["driver", "runtime", "application"]},
+        "firmware_sha256": {"$ref": "#/$defs/digest"},
+        "captures": {"type": "array", "items": {"$ref": "#/$defs/capture"}},
+        "clock_mapping": {"$ref": "#/$defs/mapping"}
+      }
+    }
+  }
+}

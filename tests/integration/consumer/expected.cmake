@@ -26,6 +26,9 @@ set(expected_components
     system
     system_runtime
     diagnostics
+    fabric
+    fabric_evidence
+    fabric_configuration_linux
     spi
     rs485
     stm32_can
@@ -63,6 +66,17 @@ set(expected_headers_runtime xlink.h)
 set(expected_headers_system runtime/system.h)
 set(expected_headers_system_runtime runtime/records.h runtime/system_runtime.h)
 set(expected_headers_diagnostics diagnostics/trace.h)
+set(expected_headers_fabric
+    fabric/identity.h
+    fabric/ipc.h
+    fabric/lifecycle.h
+    fabric/configuration.h
+    fabric/pool.h
+)
+set(expected_headers_fabric_evidence fabric/evidence.h)
+set(expected_headers_fabric_configuration_linux
+    ports/linux/fabric_configuration.h
+)
 set(expected_headers_spi bindings/spi/spi.h)
 set(expected_headers_rs485 bindings/rs485/rs485.h)
 set(expected_headers_stm32_can ports/stm32/can.h)
@@ -102,3 +116,6 @@ set(expected_requires_rs485 uart transport)
 set(expected_requires_stm32_can can can_frame)
 set(expected_requires_stm32_uart uart transport)
 set(expected_requires_ipc_linux transport)
+set(expected_requires_fabric transport)
+set(expected_requires_fabric_evidence diagnostics)
+set(expected_requires_fabric_configuration_linux fabric transport)

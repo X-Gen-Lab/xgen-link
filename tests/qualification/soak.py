@@ -21,6 +21,8 @@ REQUIRED_SECONDS = 72 * 60 * 60
 MAX_GAP_NS = 10 * SECOND
 MAX_RESIDENT_GROWTH = 8 * 1024 * 1024
 PER_ROUND = ("samples", "expired", "bad_crc", "effects", "completions", "dropped")
+WORKLOADS = ("sdk4", "fabric")
+IPC_COUNTERS = ("ipc_copies", "ipc_fences", "ipc_stale")
 
 
 def require(condition, message):
@@ -50,14 +52,21 @@ def clock():
     return (time.monotonic_ns(), time.clock_gettime_ns(time.CLOCK_BOOTTIME))
 
 
-def counters(sample, batch):
+def counters(sample, batch, workload):
     rounds = batch * BATCH
-    require(isinstance(sample, dict) and sample.keys() == {"rounds", "restarts", "stale", *PER_ROUND},
+    expected = {"rounds", "restarts", "stale", *PER_ROUND}
+    if workload == "fabric":
+        expected.update(IPC_COUNTERS)
+    require(isinstance(sample, dict) and sample.keys() == expected,
             "incomplete campaign counters")
     require(all(type(value) is int and value >= 0 for value in sample.values()), "invalid campaign counter")
     require(sample["rounds"] == rounds and all(sample[field] == rounds for field in PER_ROUND)
             and sample["restarts"] == sample["stale"] == batch,
             "counters lost a sample, rejection, single RPC effect or restart")
+    if workload == "fabric":
+        require(sample["ipc_copies"] == 4 * rounds + batch
+                and sample["ipc_fences"] == sample["ipc_stale"] == batch,
+                "IPC handoff, fence or stale-generation evidence disagrees")
 
 
 def read_sample(ready, channel, timeout):
@@ -85,11 +94,12 @@ def append(journal, row):
     journal.flush()
 
 
-def run(program, manifest, output, commit, seconds, interval):
+def run(program, manifest, output, commit, seconds, interval, workload="sdk4"):
     require(revision(commit), "full nonzero Git revision required")
     require(type(seconds) is int and seconds > 0, "positive duration required")
     require(0.05 <= interval <= 5, "progress interval outside [0.05, 5] seconds")
     require(sys.platform == "linux", "soak runner requires Linux monotonic/boot clocks and process counters")
+    require(workload in WORKLOADS, "unknown soak workload")
     binary = program.resolve(strict=True)
     manifest = manifest.resolve(strict=True)
     binary_hash, manifest_hash = digest(binary), digest(manifest)
@@ -105,6 +115,8 @@ def run(program, manifest, output, commit, seconds, interval):
                       "started_at_utc": datetime.now(timezone.utc).isoformat(),
                       "host_boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
                       "process": child.pid, "start_ns": before, "boot_start_ns": boot_before}
+            if workload == "fabric":
+                config["workload"] = workload
             save(run_file, config)
             batch, previous, boot_previous = 0, before, boot_before
             with selectors.DefaultSelector() as ready:
@@ -113,7 +125,7 @@ def run(program, manifest, output, commit, seconds, interval):
                     batch += 1
                     child.stdin.write(b"step\n")
                     observed = read_sample(ready, child.stdout, timeout=5)
-                    counters(observed, batch)
+                    counters(observed, batch, workload)
                     measured, boottime = clock()
                     require(0 < measured - previous <= MAX_GAP_NS and
                             0 < boottime - boot_previous <= MAX_GAP_NS, "continuous progress gap exceeded")
@@ -155,6 +167,8 @@ def check_journal(config, seal, journal):
             "invalid or unsuccessful soak execution")
     require(revision(config["revision"]) and sha(config["binary_sha256"]) and
             sha(config["deployment_manifest_sha256"]), "incomplete executable or deployment provenance")
+    workload = config.get("workload", "sdk4")
+    require(workload in WORKLOADS, "unknown soak workload")
     seconds = config["requested_seconds"]
     require(type(seconds) is int and seconds > 0, "invalid requested duration")
     qualified = seconds >= REQUIRED_SECONDS
@@ -177,7 +191,7 @@ def check_journal(config, seal, journal):
             worst_gap = max(worst_gap, boot_gap)
             batches += 1
             counts = sample["counters"]
-            counters(counts, batches)
+            counters(counts, batches, workload)
             rss, fds = sample["rss_bytes"], sample["open_fds"]
             require(type(rss) is int and rss > 0 and type(fds) is int and fds >= 3, "invalid worker resource measurement")
             if batches == 1:
@@ -190,6 +204,7 @@ def check_journal(config, seal, journal):
     require(0 <= seal["stopped_ns"] - last <= MAX_GAP_NS and
             0 <= seal["boot_stop_ns"] - boot_last <= MAX_GAP_NS, "worker clean exit exceeded the watchdog")
     return {"format": FORMAT, "result": seal["mode"], "revision": config["revision"],
+            "workload": workload,
             "binary_sha256": config["binary_sha256"], "deployment_manifest_sha256": config["deployment_manifest_sha256"],
             "observed_elapsed_ns": last - first, "worst_progress_gap_ns": worst_gap,
             "batches": batches, "final_counters": counts,
@@ -215,12 +230,14 @@ def main():
     start.add_argument("--seconds", type=int, default=REQUIRED_SECONDS,
                        help="shorter runs are marked smoke and do not qualify")
     start.add_argument("--interval", type=float, default=2, help="seconds between progress checks")
+    start.add_argument("--workload", choices=WORKLOADS, default="sdk4")
     inspect = commands.add_parser("verify", help="recheck the journal independently")
     inspect.add_argument("directory", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "run":
-            result = run(args.campaign, args.deployment, args.output, args.revision, args.seconds, args.interval)
+            result = run(args.campaign, args.deployment, args.output, args.revision,
+                         args.seconds, args.interval, args.workload)
         else:
             result = verify(args.directory)
         print(json.dumps(result, indent=2))

@@ -1,6 +1,6 @@
 {
   "arch": "arm",
-  "source_sha256": "d9aa43ff065aac7163b356b0cf1fec4c5a737c54abe2381af84267b94b52eb02",
+  "source_sha256": "60aa17ea8660b8526f55180a26830df6119edb28c0947b0966bef5e0d99ae8f7",
   "classic": {
     "mcu": "cortex-m0",
     "toolchain": {

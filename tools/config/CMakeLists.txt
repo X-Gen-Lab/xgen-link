@@ -3,7 +3,7 @@ project(XLinkConfigProbe LANGUAGES C)
 
 find_package(
     XLink
-    4
+    5
     CONFIG
     REQUIRED
     COMPONENTS codec can_frame transport uart udp

@@ -8,7 +8,7 @@
     "crtattiny85.o": "ee371ae53f5a9630aabc4ec47922d04cbce455e983d25ce7bccc806f0068a254"
   },
   "simulator": "simavr 1.6",
-  "source_sha256": "cc806bf1e6c4b752c017cb9f005cf205060146c685359fbc068809db2fb783b4",
+  "source_sha256": "7ea37f0acc402d224611d0c045affd835cdb0d7933d03f6940c2673564857275",
   "kernel_symbols": [
     "xlink_kernel_bind",
     "xlink_kernel_deinit",

@@ -44,6 +44,12 @@ if(XLINK_BUILD_SYSTEM AND XLINK_BUILD_RUNTIME AND XLINK_BUILD_TRANSPORT)
 endif()
 xlink_feature(XLINK_BUILD_SYSTEM_RUNTIME "Build static Runtime stages and record ports" "${system_runtime_default}" embedded full)
 xlink_feature(XLINK_BUILD_DIAGNOSTICS "Build bounded metadata-only diagnostics" "${XLINK_BUILD_SYSTEM}" full)
+xlink_feature(XLINK_BUILD_FABRIC "Build bounded distributed execution and configuration" OFF full)
+set(fabric_evidence_default OFF)
+if(XLINK_BUILD_FABRIC AND XLINK_BUILD_DIAGNOSTICS)
+    set(fabric_evidence_default ON)
+endif()
+xlink_feature(XLINK_BUILD_FABRIC_EVIDENCE "Build distributed trace evidence" "${fabric_evidence_default}")
 xlink_feature(XLINK_BUILD_SPI "Build fixed-cell SPI record exchanges" "${XLINK_BUILD_TRANSPORT}" full)
 xlink_feature(XLINK_BUILD_RS485 "Build guarded half-duplex serial records" "${XLINK_BUILD_UART}" full)
 xlink_feature(XLINK_BUILD_STM32_CAN "Build the STM32 CAN provider contract" "${XLINK_BUILD_CAN}" embedded full)
@@ -68,6 +74,11 @@ endif()
 xlink_feature(XLINK_BUILD_SOCKETCAN "Build the Linux SocketCAN port" "${socketcan_default}")
 xlink_feature(XLINK_BUILD_RECORD_IO_LINUX "Build the Linux record I/O port" "${record_io_default}")
 xlink_feature(XLINK_BUILD_SECURITY_LINUX "Build OpenSSL and durable Linux security providers" "${security_linux_default}")
+set(fabric_configuration_linux_default OFF)
+if(XLINK_BUILD_SECURITY_LINUX AND XLINK_BUILD_FABRIC)
+    set(fabric_configuration_linux_default ON)
+endif()
+xlink_feature(XLINK_BUILD_FABRIC_CONFIGURATION_LINUX "Build durable Linux configuration decisions" "${fabric_configuration_linux_default}")
 xlink_feature(XLINK_BUILD_EXECUTOR_LINUX "Build the Linux epoll, timer and wake provider" "${executor_linux_default}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     xlink_feature(XLINK_BUILD_IPC_LINUX "Build Linux shared-memory record channels" "${ipc_linux_default}" full)
@@ -77,7 +88,13 @@ endif()
 foreach(
     provider
     IN
-    ITEMS SOCKETCAN RECORD_IO_LINUX SECURITY_LINUX EXECUTOR_LINUX IPC_LINUX
+    ITEMS
+        SOCKETCAN
+        RECORD_IO_LINUX
+        SECURITY_LINUX
+        EXECUTOR_LINUX
+        IPC_LINUX
+        FABRIC_CONFIGURATION_LINUX
 )
     if(XLINK_BUILD_${provider} AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         message(FATAL_ERROR "XLINK_BUILD_${provider} requires Linux")
@@ -246,6 +263,28 @@ xlink_component(diagnostics
     WHEN XLINK_BUILD_DIAGNOSTICS
     SOURCES src/diagnostics/trace.c
     HEADERS diagnostics/trace.h
+)
+xlink_component(fabric
+    WHEN XLINK_BUILD_FABRIC
+    SOURCES src/fabric/ipc.c src/fabric/lifecycle.c src/fabric/configuration.c src/fabric/pool.c
+    HEADERS fabric/identity.h fabric/ipc.h fabric/lifecycle.h fabric/configuration.h fabric/pool.h
+    DEPENDS transport
+)
+xlink_component(fabric_evidence
+    WHEN XLINK_BUILD_FABRIC_EVIDENCE
+    SOURCES src/fabric/evidence.c
+    HEADERS fabric/evidence.h
+    DEPENDS diagnostics
+)
+xlink_component(fabric_configuration_linux
+    WHEN XLINK_BUILD_FABRIC_CONFIGURATION_LINUX
+    SOURCES ports/linux/fabric_configuration.c
+    HEADERS ports/linux/fabric_configuration.h
+    DEPENDS fabric
+    PACKAGE OpenSSL
+    VERSION 3.0
+    PACKAGE_COMPONENTS Crypto
+    EXTERNAL_TARGETS OpenSSL::Crypto
 )
 xlink_component(spi
     WHEN XLINK_BUILD_SPI

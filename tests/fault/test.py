@@ -40,13 +40,13 @@ def watchdog():
             raise AssertionError("idle worker escaped the watchdog")
 
 
-def test(campaign):
+def test(campaign, workload):
     with tempfile.TemporaryDirectory(prefix="xlink-campaign-") as temp:
         directory = Path(temp)
         deployment = directory / "manifest.json"
         deployment.write_text('{"format":1,"name":"synthetic campaign smoke"}\n', encoding="utf-8")
         good = directory / "smoke"
-        measured = soak.run(campaign, deployment, good, "1" * 40, 1, 0.1)
+        measured = soak.run(campaign, deployment, good, "1" * 40, 1, 0.1, workload)
         verified = soak.verify(good)
         assert measured == verified and verified["result"] == "smoke" and verified["batches"] >= 2
         assert verified["observed_elapsed_ns"] >= soak.SECOND
@@ -85,6 +85,9 @@ def test(campaign):
               lambda config, seal, rows: rows[-1].update(rss_bytes=rows[0]["rss_bytes"] +
                                                         soak.MAX_RESIDENT_GROWTH + 1))
         trial("hash", "hash mismatch", lambda config, seal, rows: rows.pop(), rehash=False)
+        if workload == "fabric":
+            trial("ipc", "IPC handoff",
+                  lambda config, seal, rows: rows[-1]["counters"].update(ipc_fences=0))
         (good / "seal.json").unlink()
         denied(good, "seal.json")
         watchdog()
@@ -94,4 +97,6 @@ def test(campaign):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campaign", required=True, type=Path)
-    test(parser.parse_args().campaign)
+    parser.add_argument("--workload", choices=soak.WORKLOADS, default="sdk4")
+    args = parser.parse_args()
+    test(args.campaign, args.workload)

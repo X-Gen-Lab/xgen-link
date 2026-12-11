@@ -4,7 +4,7 @@ project(XLinkRustCodec LANGUAGES C)
 # The installed prefix must match the Rust target even when CMake cross-compiles.
 find_package(
     XLink
-    4
+    5
     REQUIRED
     CONFIG
     COMPONENTS codec

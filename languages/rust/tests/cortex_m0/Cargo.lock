@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "xlink-codec"
-version = "4.0.0"
+version = "5.0.0"
 
 [[package]]
 name = "xlink-rust-probe"
-version = "4.0.0"
+version = "5.0.0"
 dependencies = [
  "xlink-codec",
 ]

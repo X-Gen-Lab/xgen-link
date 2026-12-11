@@ -478,17 +478,26 @@ def qualify(manifest, directory, allow_fixture=False):
         boards[board_id] = board
     compiled = {}
     if "qualification_plan" in plan:
-        from plan import PLAN, load, physical_acquisition
+        from plan import FABRIC_PLAN, PLAN, load, physical_acquisition, plan_path
         path = evidence.verified(plan["qualification_plan"])
-        require(path.name == PLAN, "use the named compiler qualification plan")
+        if path.name == PLAN:
+            root = path.parent
+        elif path.parts[-2:] == Path(FABRIC_PLAN).parts:
+            root = path.parents[1]
+        else:
+            raise ValueError("use the named compiler qualification plan")
 
         def verify_compiled(artifact, expected):
             evidence.verified({"file": artifact.relative_to(evidence.directory).as_posix(), "sha256": expected})
 
-        qc, deployment_manifest, files = load(path.parent, read_json, verify_compiled)
+        qc, deployment_manifest, files = load(root, read_json, verify_compiled)
+        require(path == root / plan_path(deployment_manifest), "compiled qualification plan path mismatch")
         families = physical_acquisition(qc, deployment_manifest, plan, boards, set(CHECKS))
         compiled = {"qualification_plan_sha256": evidence.files[path],
                     "deployment_manifest_sha256": files["manifest.json"], "mcu_families": families}
+        if deployment_manifest["format"] == 3:
+            compiled.update(system_ir_sha256=deployment_manifest["system_ir_sha256"],
+                            deployment_lock_sha256=files["deployment.lock"])
     csv_path = evidence.verified(capture["events"])
     require(len({raw, calibration, csv_path}) == 3,
             "raw capture, calibration and event projection must be separate files")

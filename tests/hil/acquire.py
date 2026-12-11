@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 
-from plan import ARTIFACTS, PLAN, load
+from plan import load, plan_path
 from qualify import EVENT_COLUMNS, digest, qualify, read_json, require, text, write_report
 
 SESSION = "session.json"
@@ -30,7 +30,7 @@ def reference(directory, name):
 
 def init(build, revision, output, scenarios=None):
     require(re.fullmatch(r"[0-9a-f]{40}", revision) and int(revision, 16), "expected a nonzero Git revision")
-    plan, manifest, _ = load(build, read_json)
+    plan, manifest, files = load(build, read_json)
     require(plan["hil"]["devices"], "physical acquisition needs a compiled deployment with declared devices")
     scenario_rows = read_json(scenarios) if scenarios else []
     require(isinstance(scenario_rows, list), "scenario template must be an array")
@@ -43,11 +43,14 @@ def init(build, revision, output, scenarios=None):
     compiled.mkdir()
     (lab / "capture").mkdir()
     (lab / "firmware").mkdir()
-    for name in (*ARTIFACTS, PLAN):
-        shutil.copyfile(build / name, compiled / name)
+    plan_name = plan_path(manifest)
+    for name in sorted(files.keys() | {plan_name}):
+        target = compiled / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(build / name, target)
     load(compiled, read_json)
     write_report(lab / SESSION, {"format": 1, "revision": revision, "deployment": plan["deployment"],
-                                 "qualification_plan": reference(lab, f"compiled/{PLAN}")})
+                                 "qualification_plan": reference(lab, f"compiled/{plan_name}")})
     roles = []
     for identifier, role in manifest["devices"].items():
         board = manifest["boards"][role["board"]]
