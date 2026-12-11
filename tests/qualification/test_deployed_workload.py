@@ -23,12 +23,14 @@ def generate(source, output):
     command(sys.executable, ROOT / "tools/config/xlink_config.py", source, "--output", output)
 
 
-def build(root, sdk, scenario):
+def build(root, sdk, scenario, options):
     deployment = root / "deployment"
     assembly = deployment if scenario == "primary" else deployment / "roles" / scenario
     build_dir = root / scenario
     command("cmake", "-S", ROOT / "examples/fabric/deployed", "-B", build_dir, "-G", "Ninja",
-            f"-DCMAKE_PREFIX_PATH={sdk}", f"-DXLINK_GENERATED_DIR={assembly}")
+            f"-DCMAKE_PREFIX_PATH={sdk}", f"-DXLINK_GENERATED_DIR={assembly}",
+            f"-DCMAKE_BUILD_TYPE={options.build_config}", f"-DCMAKE_C_COMPILER={options.cc}",
+            f"-DCMAKE_C_FLAGS={options.c_flags}", f"-DCMAKE_EXE_LINKER_FLAGS={options.link_flags}")
     command("cmake", "--build", build_dir, "--parallel", "2")
     return build_dir / "xlink_deployed_worker"
 
@@ -42,17 +44,17 @@ def rejects(action, reason):
         raise AssertionError(f"did not reject {reason}")
 
 
-def check(root, parent, build_config, legacy_binary):
+def check(root, options):
     revision = "1" * 40
     sdk = root / "sdk"
-    command("cmake", "--install", parent, "--config", build_config, "--prefix", sdk)
+    command("cmake", "--install", options.parent, "--config", options.build_config, "--prefix", sdk)
     spec = ROOT / "examples/generated/deployment_fabric.yaml"
     deployment = root / "deployment"
     generate(spec, deployment)
     manifest = deployment / "manifest.json"
     results, package = {}, {"revision": revision, "deployed_workloads": {}}
     for scenario in ("primary", "backup"):
-        binary = build(root, sdk, scenario)
+        binary = build(root, sdk, scenario, options)
         output = root / f"observed-{scenario}"
         results[scenario] = run(binary, manifest, output, revision, 1, 0.1, "deployed", scenario)
         package["deployed_workloads"][scenario] = {"sha256": digest(binary)}
@@ -79,12 +81,12 @@ def check(root, parent, build_config, legacy_binary):
     rejects(lambda: run(original, changed, root / "wrong-plan", revision, 1, 0.1, "deployed", "primary"),
             "running roles or paths differ")
     assert not (root / "wrong-plan/seal.json").exists()
-    changed_run = run(build(altered, sdk, "primary"), changed, altered / "observed", revision, 1, 0.1,
+    changed_run = run(build(altered, sdk, "primary", options), changed, altered / "observed", revision, 1, 0.1,
                       "deployed", "primary")
     assert changed_run["periods_us"]["70001"] == 2 * primary["periods_us"]["70001"]
     assert changed_run["final_counters"]["70001"] < changed_run["final_counters"]["70002"]
     legacy = root / "legacy"
-    run(legacy_binary, manifest, legacy, revision, 1, 0.1, "fabric")
+    run(options.legacy_binary, manifest, legacy, revision, 1, 0.1, "fabric")
     rejects(lambda: campaign_gate([legacy], package, REQUIRED_SECONDS, ROOT, deployment, results.keys()),
             "requires a deployed workload")
 
@@ -100,5 +102,13 @@ def check(root, parent, build_config, legacy_binary):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("parent", type=Path)
+    parser.add_argument("build_config")
+    parser.add_argument("legacy_binary", type=Path)
+    parser.add_argument("--cc", required=True)
+    parser.add_argument("--c-flags", required=True)
+    parser.add_argument("--link-flags", required=True)
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="xlink-deployed-contract-") as scratch:
-        check(Path(scratch), Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]))
+        check(Path(scratch), args)

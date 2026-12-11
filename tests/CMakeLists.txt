@@ -200,6 +200,8 @@ if(
                     "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_deployed_workload.py"
                     "${CMAKE_BINARY_DIR}" "$<CONFIG>"
                     "$<TARGET_FILE:xlink_fabric_campaign>"
+                    "--cc=${CMAKE_C_COMPILER}" "--c-flags=${CMAKE_C_FLAGS}"
+                    "--link-flags=${CMAKE_EXE_LINKER_FLAGS}"
             )
         endif()
     endif()
