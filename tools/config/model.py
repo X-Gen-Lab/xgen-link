@@ -2,7 +2,8 @@
 from fractions import Fraction
 from pathlib import Path
 
-from xlink_schema import fields, flag, integer, items, name, read_document, require, schemas, unique
+from xlink_schema import (fields, flag, full_range, integer, items, name, read_document, require, schemas, unique,
+                          unit_scale)
 
 LIMIT = 2**32 - 1
 CAN = ("can_classic", "can_fd")
@@ -31,19 +32,21 @@ def bounded_fields(row, limits, where):
     return {key: integer(row[key], low, high, f"{where}.{key}") for key, low, high in limits}
 
 
-def schema_file(source, directory):
-    require(("schemas" in source) != ("schema_file" in source), "deployment",
-            "supply either inline schemas or schema_file")
-    if "schemas" in source:
-        return schemas(source["schemas"])
-    value = source["schema_file"]
-    require(isinstance(value, str) and bool(value), "schema_file", "expected a relative path")
+def catalog_rows(source, directory, key, formats=(1,)):
+    file_key = key[:-1] + "_file"
+    require((key in source) != (file_key in source), "deployment",
+            f"supply either inline {key} or {file_key}")
+    if key in source:
+        return source[key]
+    value = source[file_key]
+    require(isinstance(value, str) and bool(value), file_key, "expected a relative path")
     path = Path(value)
-    require(not path.is_absolute() and ".." not in path.parts, "schema_file",
+    require(not path.is_absolute() and ".." not in path.parts and
+            (directory / path).resolve().is_relative_to(directory.resolve()), file_key,
             "expected a path within the deployment directory")
-    loaded = fields(read_document(directory / path), ("format", "schemas"), (), path)
-    require(type(loaded["format"]) is int and loaded["format"] == 1, path, "unsupported schema format")
-    return schemas(loaded["schemas"])
+    loaded = fields(read_document(directory / path), ("format", key), (), path)
+    require(type(loaded["format"]) is int and loaded["format"] in formats, path, "unsupported catalogue format")
+    return loaded[key]
 
 
 def parse_runtimes(rows, strict=False):
@@ -243,6 +246,11 @@ def on_wire(flow, links, runtimes, row, probe):
                         schema["id"] == schema["version"] == 1 and
                         [(f["type"], f["count"]) for f in schema["fields"]] == [("i16", 1)] * 2,
                         where, "Compact requires one trusted Classic CAN velocity-i16-v1 hop")
+                if "byte_order" in schema:
+                    require([(f["name"], f["unit"]) for f in schema["fields"]] ==
+                            [("linear", "mm/s"), ("angular", "mrad/s")] and
+                            all(full_range(f) and unit_scale(f) for f in schema["fields"]), where,
+                            "Compact requires the original raw velocity field units, range and scale")
             entry["units"] = 1 if compact else probe("media", kind, record)[0]
             entry["unit_us"] = path["unit_us"]
         else:
@@ -378,7 +386,7 @@ def pair_feedback(flows):
         flow.setdefault("attempts", 1)
 
 
-def admit_links(links, probe):
+def admit_links(links, probe, origin_deadlines=None):
     for link in links.values():
         where = f"link {link['name']}"
         can_ids = {}
@@ -409,11 +417,22 @@ def admit_links(links, probe):
                     continue
                 if "can_id" in hop and candidate["can_id"] > hop["can_id"]:
                     continue
-                require(not upstream or peer["deadline_us"], label,
-                        f"unknown upstream jitter for {peer['name']}")
-                interference.extend((candidate["unit_us"] * candidate["units"], peer["period_us"],
-                                     peer["jitter_us"] + (peer["deadline_us"] if upstream else 0),
-                                     peer["burst"] * peer["attempts"]))
+                cost = candidate["unit_us"] * candidate["units"]
+                if origin_deadlines is None:
+                    require(not upstream or peer["deadline_us"], label,
+                            f"unknown upstream jitter for {peer['name']}")
+                    jitter = peer["jitter_us"] + (peer["deadline_us"] if upstream else 0)
+                    burst = peer["burst"] * peer["attempts"]
+                else:
+                    # One token represents the entire originating operation,
+                    # including all retry emissions. Charge the complete
+                    # upstream release window, including a response source.
+                    require(peer["deadline_us"], label, f"unknown upstream jitter for {peer['name']}")
+                    cost *= peer["attempts"]
+                    jitter = peer["jitter_us"] + peer["deadline_us"] + origin_deadlines.get(peer["name"], 0)
+                    burst = peer["burst"]
+                require(cost <= LIMIT and jitter <= LIMIT, label, "interference exceeds model representation")
+                interference.extend((cost, peer["period_us"], jitter, burst))
             carry = link["carry_in_us"] + hop["units"] * hop["unit_us"] * (flow["burst"] - 1)
             limit = min(flow["deadline_us"], flow["lifetime_us"] or LIMIT)
             status, channel, bound = probe("admit", flow["period_us"], limit, hop["unit_us"], hop["units"],
@@ -536,7 +555,7 @@ def delivery_groups(owner, flows):
     return groups
 
 
-def load(source, directory, probe):
+def load(source, directory, probe, *, fabric=False):
     from platforms import (budget_class_records, configure_platform, flow_timing, qualification)
 
     fields(source, ("format", "name", "runtimes", "nodes", "flows"),
@@ -546,17 +565,20 @@ def load(source, directory, probe):
     require(strict or not (source.keys() & {"boards", "board_file", "devices"}), "deployment",
             "board and device declarations require input format 2")
     deployment = name(source["name"], "deployment.name")
-    types = schema_file(source, directory)
+    types = schemas(catalog_rows(source, directory, "schemas"), contract=fabric)
     runtimes = parse_runtimes(source["runtimes"], strict)
     nodes, endpoints = parse_nodes(source["nodes"], runtimes, types)
     links = parse_links(source.get("links", []), runtimes, probe, strict)
     flows = parse_flows(source["flows"], runtimes, endpoints, types, links, probe, strict)
     pair_feedback(flows)
-    boards, devices, cpu = configure_platform(source, directory, runtimes, links, flows, probe) if strict else ({}, {}, {})
-    admit_links(links, probe)
+    boards, devices, cpu = configure_platform(source, directory, runtimes, links, flows, probe,
+                                               fabric=fabric) if strict else ({}, {}, {})
+    origin_deadlines = {f["feedback"]: f["deadline_us"] + f["jitter_us"] for f in flows.values()
+                        if "feedback" in f} if fabric else None
+    admit_links(links, probe, origin_deadlines)
     if strict:
         for flow in flows.values():
-            flow["timing"] = flow_timing(flow, runtimes, boards, devices)
+            flow["timing"] = flow_timing(flow, runtimes, boards, devices, fabric=fabric)
     admit_flows(runtimes, flows)
     regions, partitions = budget_class_records(runtimes, flows, boards, devices) if strict else ({}, {})
     plan = qualification(source.get("qualification", {}), links, flows)

@@ -12,6 +12,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/schema"))
 from xlink_schema import Invalid, publish, read_document
+from fabric import load_fabric
+from fabric_output import render_fabric
 from model import load
 from render import json_text, render
 
@@ -95,11 +97,23 @@ def main():
                 "xlink_config_probe.exe" if os.name == "nt" else "xlink_config_probe")
             if not args.probe:
                 compile_probe(exe)
-            model = load(source, args.input.resolve().parent, Contract(exe))
-            result = render(model)
-            check_targets(args.target_cc, result, model, Path(directory), args.input.resolve().parent)
-            result["manifest.schema.json"] = (Path(__file__).parent / "manifest.schema.json").read_text(
-                encoding="utf-8")
+            source_dir = args.input.resolve().parent
+            probe = Contract(exe)
+            if isinstance(source, dict) and source.get("format") == 3:
+                models, scenarios, fabric = load_fabric(source, source_dir, probe)
+
+                def check_candidate(key, files, model):
+                    target = Path(directory) / "roles" / key
+                    target.mkdir(parents=True)
+                    check_targets(args.target_cc, files, model, target, source_dir)
+
+                result = render_fabric(models, scenarios, fabric, check_candidate)
+            else:
+                model = load(source, source_dir, probe)
+                result = render(model)
+                check_targets(args.target_cc, result, model, Path(directory), source_dir)
+                result["manifest.schema.json"] = Path(__file__).with_name("manifest.schema.json").read_text(
+                    encoding="utf-8")
             publish(args.output, result)
     except (OSError, ValueError, RecursionError) as error:
         parser.exit(1, f"xlink-config: {error}\n")

@@ -1,0 +1,324 @@
+# Conditional multi-device deployment, including the reverse RPC path.
+format: 3
+name: generated_fabric
+schema_file: schemas.yaml
+boards:
+  - name: host_contract
+    architecture: x86_64
+    profile: full
+    abi: {pointer_bits: 64, size_bits: 64, endian: little, object_alignment_bytes: 16}
+    cpu: {clock_hz: 1000000000, wake_us: 5, external_blocking_us: 5, clock_error_us: 2}
+    flash_bytes: 262144
+    regions:
+      - {name: sram, capacity_bytes: 32768}
+    drivers:
+      - {name: classic, kind: can_classic, ordering: bounded_fifo, max_record: 96,
+         max_committed: 1, overhead_us: 15, minimum_unit_us: 160}
+      - {name: fd, kind: can_fd, ordering: bounded_fifo, max_record: 96,
+         max_committed: 1, overhead_us: 15, minimum_unit_us: 220}
+      - {name: backup_fd, kind: can_fd, ordering: bounded_fifo, max_record: 96,
+         max_committed: 1, overhead_us: 15, minimum_unit_us: 220}
+devices:
+  - {name: motion_board, board: host_contract}
+  - {name: linux_console, board: host_contract}
+qualification:
+  required_kinds: [control, link, ownership, rpc, security, bus-off, reboot, overload]
+runtimes:
+  - name: controller
+    domain: 1
+    device: motion_board
+    clock: example_clock
+    send: example_send
+    capabilities: [can]
+    capacity: {copy_bytes: 512, tx_records: 3, rx_records: 2, pending: 1, history: 0, streams: 0}
+    execution:
+      generation: 21
+      scan_us: 2
+      region: sram
+      storage: {state_bytes: 2048, slots_bytes: 1024, payload_bytes: 512, driver_bytes: 1024,
+                stack_bytes: 4096, application_bytes: 2048, margin_bytes: 2048}
+      budget: {work_items: 8, cpu_us: 400, rx_records: 4, tx_records: 4}
+      reserve: {work_items: 2, cpu_us: 100, rx_records: 2, tx_records: 2}
+      class_records:
+        critical: {rx_records: 0, tx_records: 0}
+        realtime: {rx_records: 1, tx_records: 1}
+        transactional: {rx_records: 0, tx_records: 1}
+        background: {rx_records: 0, tx_records: 0}
+      stages:
+        - {name: owner, component: application}
+      tasks:
+        - {name: samples, stage: owner, service: realtime, ready: example_idle,
+           run: example_unused, wcet_us: 12, period_us: 2000, burst: 12, flags: [tx, rx]}
+        - {name: adopt, stage: owner, service: realtime, job: {kind: sample, binding: local_speed},
+           wcet_us: 20, period_us: 2000, burst: 6, flags: [drain]}
+        - {name: transaction, stage: owner, service: transactional, ready: example_idle,
+           run: example_unused, wcet_us: 30, period_us: 2000, burst: 4, flags: [tx, rx, drain]}
+  - name: console
+    domain: 1
+    device: linux_console
+    clock: example_clock
+    send: example_send
+    capabilities: [can]
+    capacity: {copy_bytes: 512, tx_records: 2, rx_records: 3, pending: 0, history: 2, streams: 0}
+    execution:
+      generation: 22
+      scan_us: 2
+      region: sram
+      storage: {state_bytes: 2048, slots_bytes: 1024, payload_bytes: 512, driver_bytes: 1024,
+                stack_bytes: 4096, application_bytes: 2048, margin_bytes: 2048}
+      budget: {work_items: 8, cpu_us: 400, rx_records: 4, tx_records: 4}
+      reserve: {work_items: 2, cpu_us: 100, rx_records: 2, tx_records: 2}
+      class_records:
+        critical: {rx_records: 0, tx_records: 0}
+        realtime: {rx_records: 1, tx_records: 1}
+        transactional: {rx_records: 1, tx_records: 0}
+        background: {rx_records: 0, tx_records: 0}
+      stages:
+        - {name: owner, component: application}
+      tasks:
+        - {name: samples, stage: owner, service: realtime, ready: example_idle,
+           run: example_unused, wcet_us: 12, period_us: 2000, burst: 8, flags: [tx, rx]}
+        - {name: adopt, stage: owner, service: realtime, job: {kind: sample, binding: display_speed},
+           wcet_us: 20, period_us: 2000, burst: 6, flags: [drain]}
+        - {name: transaction, stage: owner, service: transactional, ready: example_idle,
+           run: example_unused, wcet_us: 30, period_us: 2000, burst: 8, flags: [tx, rx, drain]}
+nodes:
+  - name: planner
+    runtime: controller
+    id: 257
+    generation: 7
+    endpoints:
+      - {name: speed, id: 64, publish: [velocity], receive: []}
+      - {name: config, id: 65, publish: [setting], receive: [setting]}
+  - name: motor
+    runtime: controller
+    id: 258
+    generation: 9
+    endpoints:
+      - {name: speed, id: 65, publish: [velocity], receive: [velocity]}
+  - name: monitor
+    runtime: console
+    id: 513
+    generation: 11
+    endpoints:
+      - {name: speed, id: 81, publish: [], receive: [velocity]}
+      - {name: config, id: 82, publish: [setting], receive: [setting]}
+links:
+  - name: drive_can
+    id: 1
+    generation: 11
+    kind: can_classic
+    runtimes: [controller, console]
+    max_record: 96
+    trusted: true
+    drivers: {controller: classic, console: classic}
+    unit_us: 160
+    committed: 1
+    lower_unit_us: 160
+    carry_in_us: 0
+    other_us: 100
+  - name: config_fd
+    id: 2
+    generation: 12
+    kind: can_fd
+    runtimes: [controller, console]
+    max_record: 96
+    trusted: true
+    drivers: {controller: fd, console: fd}
+    unit_us: 220
+    committed: 1
+    lower_unit_us: 220
+    carry_in_us: 0
+    other_us: 100
+  - name: config_backup_fd
+    id: 3
+    generation: 13
+    kind: can_fd
+    runtimes: [controller, console]
+    max_record: 96
+    trusted: true
+    drivers: {controller: backup_fd, console: backup_fd}
+    unit_us: 240
+    committed: 1
+    lower_unit_us: 240
+    carry_in_us: 0
+    other_us: 100
+flows:
+  - name: local_speed
+    id: 70001
+    source: planner.speed
+    target: motor.speed
+    kind: sample
+    schema: velocity
+    traffic: realtime
+    period_us: 10000
+    deadline_us: 4000
+    dispatch_us: 100
+    path: []
+    execution: {source: samples, receive: samples, adopt: adopt}
+    handler: example_adopt
+  - name: display_speed
+    id: 70002
+    source: motor.speed
+    target: monitor.speed
+    kind: sample
+    schema: velocity
+    traffic: realtime
+    period_us: 10000
+    deadline_us: 5000
+    lifetime_us: 5000
+    dispatch_us: 500
+    window: 16
+    path: [{link: drive_can, to: console, can_id: 0x08000123, compact: true}]
+    execution: {source: samples, receive: samples, adopt: adopt}
+    handler: example_adopt
+  - name: set_limit
+    id: 70003
+    source: planner.config
+    target: monitor.config
+    kind: request
+    schema: setting
+    traffic: transactional
+    period_us: 100000
+    deadline_us: 80000
+    dispatch_us: 400
+    path: [{link: config_fd, to: console, can_id: 0x10000201}]
+    execution: {source: transaction, receive: transaction, adopt: transaction}
+    handler: example_request
+    complete: example_complete
+    feedback: set_limit_reply
+    reliable: {retry_us: 25000, retry_span_us: 30000, residence_us: 20000, service_us: 500,
+               result_hold_us: 20000, max_attempts: 2, history: 2}
+  - name: set_limit_reply
+    id: 70004
+    source: monitor.config
+    target: planner.config
+    kind: response
+    schema: setting
+    traffic: realtime
+    period_us: 100000
+    deadline_us: 20000
+    dispatch_us: 400
+    path: [{link: config_fd, to: controller, can_id: 0x08000202}]
+    execution: {source: samples, receive: samples, adopt: samples}
+
+fabric:
+  revision: 1
+  authority: fleet_operator
+  fault_domains:
+    - {name: motion_device, kind: device, depends_on: []}
+    - {name: console_device, kind: device, depends_on: []}
+    - {name: drive_bus, kind: link, depends_on: []}
+    - {name: config_bus, kind: link, depends_on: []}
+    - {name: standby_bus, kind: link, depends_on: []}
+    - {name: control_owner, kind: execution, depends_on: [motion_device]}
+    - {name: console_owner, kind: execution, depends_on: [console_device]}
+  devices:
+    motion_board: [motion_device]
+    linux_console: [console_device]
+  execution_domains:
+    controller: {id: 1, fault_domains: [control_owner]}
+    console: {id: 1, fault_domains: [console_owner]}
+  links:
+    drive_can:
+      fault_domains: [drive_bus]
+      medium: drive_medium
+      drivers: {controller: controller_classic, console: console_classic}
+    config_fd:
+      fault_domains: [config_bus]
+      medium: config_medium
+      drivers: {controller: controller_fd, console: console_fd}
+    config_backup_fd:
+      fault_domains: [standby_bus]
+      medium: backup_medium
+      drivers: {controller: controller_backup, console: console_backup}
+  services:
+    - {name: motion, node: motor, endpoints: [speed]}
+    - {name: console_settings, node: monitor, endpoints: [config]}
+  resource_pools:
+    - name: drive_medium
+      kind: bus
+      owner: motion_board
+      capacity: 1
+      reserve: 1
+      claims: [{owner: controller, purpose: control, amount: 1}]
+    - name: config_medium
+      kind: bus
+      owner: motion_board
+      capacity: 1
+      reserve: 0
+      claims: [{owner: controller, purpose: transaction, amount: 1}]
+    - name: backup_medium
+      kind: bus
+      owner: motion_board
+      capacity: 1
+      reserve: 0
+      claims: [{owner: controller, purpose: recovery, amount: 1}]
+    - name: controller_classic
+      kind: driver
+      owner: controller
+      capacity: 1
+      reserve: 1
+      claims: [{owner: controller, purpose: control, amount: 1}]
+    - name: console_classic
+      kind: driver
+      owner: console
+      capacity: 1
+      reserve: 1
+      claims: [{owner: console, purpose: control, amount: 1}]
+    - name: controller_fd
+      kind: driver
+      owner: controller
+      capacity: 1
+      reserve: 0
+      claims: [{owner: controller, purpose: transaction, amount: 1}]
+    - name: console_fd
+      kind: driver
+      owner: console
+      capacity: 1
+      reserve: 0
+      claims: [{owner: console, purpose: transaction, amount: 1}]
+    - name: controller_backup
+      kind: driver
+      owner: controller
+      capacity: 1
+      reserve: 0
+      claims: [{owner: controller, purpose: recovery, amount: 1}]
+    - name: console_backup
+      kind: driver
+      owner: console
+      capacity: 1
+      reserve: 0
+      claims: [{owner: console, purpose: recovery, amount: 1}]
+    - name: controller_flash
+      kind: flash
+      owner: motion_board
+      capacity: 262144
+      reserve: 0
+      claims: []
+    - name: console_flash
+      kind: flash
+      owner: linux_console
+      capacity: 262144
+      reserve: 0
+      claims: []
+    - name: coordinator_journal
+      kind: journal
+      owner: console
+      region: sram
+      capacity: 1024
+      reserve: 0
+      claims: [{owner: console, purpose: recovery, amount: 1024}]
+    - name: diagnostic_ring
+      kind: diagnostic
+      owner: console
+      region: sram
+      capacity: 1024
+      reserve: 0
+      claims: [{owner: console, purpose: diagnostics, amount: 1024}]
+  failovers:
+    - name: backup
+      independent: true
+      routes:
+        - {flow: set_limit, path: [{link: config_backup_fd, to: console, can_id: 0x10000201}]}
+        - {flow: set_limit_reply, path: [{link: config_backup_fd, to: controller, can_id: 0x08000202}]}

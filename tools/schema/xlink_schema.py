@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate C11 codecs with an explicitly laid out little-endian payload."""
 import argparse
+from fractions import Fraction
 import json
 import re
 from pathlib import Path
@@ -98,7 +99,27 @@ def read_document(path):
         raise Invalid(f"{path}: {error}") from error
 
 
-def schemas(rows):
+def raw_interval(kind):
+    bits = 8 * WIDTHS[kind]
+    if kind[0] == "i":
+        return -(1 << (bits - 1)), (1 << (bits - 1)) - 1
+    return 0, (1 << bits) - 1
+
+
+def field_contract(field, where):
+    low, high = raw_interval(field["type"])
+    minimum = integer(field.get("min", low), low, high, f"{where}.min")
+    maximum = integer(field.get("max", high), minimum, high, f"{where}.max")
+    scale = fields(field.get("scale", {"numerator": 1, "denominator": 1}),
+                   ("numerator", "denominator"), (), f"{where}.scale")
+    limit = (1 << 32) - 1
+    factor = Fraction(integer(scale["numerator"], 1, limit, f"{where}.scale.numerator"),
+                      integer(scale["denominator"], 1, limit, f"{where}.scale.denominator"))
+    return {"min": minimum, "max": maximum,
+            "scale": {"numerator": factor.numerator, "denominator": factor.denominator}}
+
+
+def schemas(rows, *, contract=False):
     result = {}
     ledger = set()
     # The Canonical representation permits larger records, but this tool keeps
@@ -109,34 +130,114 @@ def schemas(rows):
         key = name(entry["name"], f"{where}.name")
         schema_id = integer(entry["id"], 1, 65535, f"{where}.id")
         version = integer(entry["version"], 1, 65535, f"{where}.version")
-        require(schema_id not in ledger, where, "schema ID reused in one deployment")
-        ledger.add(schema_id)
+        identity = (schema_id, version) if contract else schema_id
+        require(identity not in ledger, where,
+                "schema identity reused in one deployment" if contract else "schema ID reused in one deployment")
+        ledger.add(identity)
         seen, offset, rows = set(), 0, []
         for field_index, field in enumerate(items(entry["fields"], f"{where}.fields", minimum=1)):
             field_where = f"{where}.fields[{field_index}]"
-            fields(field, ("name", "type"), ("count", "unit"), field_where)
+            optional = ("count", "unit", "min", "max", "scale") if contract else ("count", "unit")
+            fields(field, ("name", "type"), optional, field_where)
             member = name(field["name"], f"{field_where}.name")
-            require(member not in seen, field_where, "duplicate field name")
-            seen.add(member)
+            member_id = member.upper() if contract else member
+            require(member_id not in seen, field_where, "duplicate field name")
+            seen.add(member_id)
             require(isinstance(field["type"], str) and field["type"] in WIDTHS,
                     field_where, "expected i/u8, i/u16, i/u32 or i/u64")
             count = integer(field.get("count", 1), 1, 4096, f"{field_where}.count")
             unit = field.get("unit", "")
             require(isinstance(unit, str) and len(unit) <= 64, field_where, "invalid unit")
-            rows.append({"name": member, "type": field["type"], "count": count,
-                         "offset": offset, "unit": unit})
+            layout = {"name": member, "type": field["type"], "count": count,
+                      "offset": offset, "unit": unit}
+            if contract:
+                layout.update(field_contract(field, field_where))
+            rows.append(layout)
             offset += WIDTHS[field["type"]] * count
         require(offset <= 4096, where, "payload exceeds 4096 bytes")
-        unique(result, key, {"name": key, "id": schema_id, "version": version,
-                             "size": offset, "fields": rows}, where)
+        layout = {"name": key, "id": schema_id, "version": version, "size": offset, "fields": rows}
+        if contract:
+            layout.update(byte_order="little", max_encoded_bytes=offset)
+        unique(result, key, layout, where)
     return result
+
+
+def full_range(field):
+    low, high = raw_interval(field["type"])
+    return field.get("min", low) == low and field.get("max", high) == high
+
+
+def unit_scale(field):
+    return field.get("scale", {"numerator": 1, "denominator": 1}) == {"numerator": 1, "denominator": 1}
+
+
+def signed_value(bits, raw):
+    return (f"{raw} <= INT{bits}_MAX ? (int{bits}_t){raw} : "
+            f"(int{bits}_t)(-1 - (int{bits}_t)(UINT{bits}_MAX - {raw}))")
+
+
+def c_integer(kind, value):
+    prefix = "INT" if kind[0] == "i" else "UINT"
+    if kind[0] == "i" and value == raw_interval(kind)[0]:
+        return f"{prefix}{kind[1:]}_MIN"
+    return ("-" if value < 0 else "") + f"{prefix}{kind[1:]}_C({abs(value)})"
+
+
+def check_numeric_fields(schema, encode):
+    lines = []
+    for field in schema["fields"]:
+        if full_range(field):
+            continue
+        kind, member, count = field["type"], field["name"], field["count"]
+        bits = kind[1:]
+        offset = f"{field['offset']}U"
+        lhs = f"value->{member}" if encode else "checked"
+        if count > 1:
+            lines.append(f"    for (size_t i = 0; i < {count}U; ++i) {{")
+            offset += f" + i * {WIDTHS[kind]}U"
+            if encode:
+                lhs += "[i]"
+        else:
+            lines.append("    {")
+        if not encode:
+            lines.append(f"        uint{bits}_t raw = get{bits}(wire + {offset});")
+            if kind[0] == "i":
+                lines.append(f"        int{bits}_t checked = {signed_value(bits, 'raw')};")
+            else:
+                lines.append(f"        uint{bits}_t checked = raw;")
+        low, high = raw_interval(kind)
+        comparisons = []
+        if field["min"] > low:
+            comparisons.append(f"{lhs} < {c_integer(kind, field['min'])}")
+        if field["max"] < high:
+            comparisons.append(f"{lhs} > {c_integer(kind, field['max'])}")
+        status = "XLINK_INVALID" if encode else "XLINK_CORRUPT"
+        lines += [f"        if ({' || '.join(comparisons)}) {{", f"            return {status};", "        }", "    }"]
+    return lines
+
+
+def contract_constants(schema, base):
+    if "byte_order" not in schema:
+        return []
+    lines = [f"#define {base}_ID UINT16_C({schema['id']})",
+             f"#define {base}_VERSION UINT16_C({schema['version']})"]
+    for field in schema["fields"]:
+        prefix = f"{base}_{field['name'].upper()}"
+        if not full_range(field):
+            kind = field["type"]
+            lines += [f"#define {prefix}_MIN {c_integer(kind, field['min'])}",
+                      f"#define {prefix}_MAX {c_integer(kind, field['max'])}"]
+        if not unit_scale(field):
+            lines += [f"#define {prefix}_SCALE_NUMERATOR UINT32_C({field['scale']['numerator']})",
+                      f"#define {prefix}_SCALE_DENOMINATOR UINT32_C({field['scale']['denominator']})"]
+    return lines
 
 
 def render_type(schema):
     key = schema["name"]
     base = "xlink_schema_" + key
     width_macro = base.upper() + "_BYTES"
-    header = [f"#define {width_macro} {schema['size']}U", "typedef struct {"]
+    header = [f"#define {width_macro} {schema['size']}U", *contract_constants(schema, base.upper()), "typedef struct {"]
     impl = []
     for field in schema["fields"]:
         kind, member, count = field["type"], field["name"], field["count"]
@@ -154,6 +255,9 @@ def render_type(schema):
                      "    }", (f"    if (capacity < {width_macro}) {{" if encode else
                                f"    if (size != {width_macro}) {{"),
                      ("        return XLINK_NO_SPACE;" if encode else "        return XLINK_CORRUPT;"), "    }"])
+        # Validate before writing any bytes or fields. Checking in a first
+        # pass avoids a payload-sized temporary on a small stack.
+        impl.extend(check_numeric_fields(schema, encode))
         for field in schema["fields"]:
             kind, member, count = field["type"], field["name"], field["count"]
             width = WIDTHS[kind]
@@ -233,7 +337,12 @@ def publish(destination, output):
     staging = Path(tempfile.mkdtemp(prefix=".xlink-", dir=destination.parent))
     try:
         for filename, content in output.items():
-            (staging / filename).write_text(content, encoding="utf-8", newline="\n")
+            relative = Path(filename)
+            require(not relative.is_absolute() and ".." not in relative.parts, filename,
+                    "output path must stay within the deployment directory")
+            path = staging / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8", newline="\n")
         staging.replace(destination)
     finally:
         if staging.exists():
@@ -247,9 +356,9 @@ def main():
     args = parser.parse_args()
     try:
         source = fields(read_document(args.input), ("format", "schemas"), (), args.input)
-        require(type(source["format"]) is int and source["format"] == 1, args.input,
+        require(type(source["format"]) is int and source["format"] in (1, 2), args.input,
                 "unsupported schema format")
-        publish(args.output, render(schemas(source["schemas"])))
+        publish(args.output, render(schemas(source["schemas"], contract=source["format"] == 2)))
     except (OSError, ValueError, RecursionError) as error:
         parser.exit(1, f"xlink-schema: {error}\n")
 

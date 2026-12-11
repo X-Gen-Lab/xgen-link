@@ -1,9 +1,8 @@
 """Normalize declared board facts and admit the distributed executor workload."""
 from fractions import Fraction
-from pathlib import Path
-
-from model import CAN, CLASS, LIMIT, MEDIA, bounded_fields, names, ref
-from xlink_schema import fields, integer, items, name, read_document, require, unique
+from math import ceil
+from model import CAN, CLASS, LIMIT, MEDIA, bounded_fields, catalog_rows, names, ref
+from xlink_schema import fields, integer, items, name, require, unique
 
 PROFILES = ("micro", "local", "embedded", "router", "full")
 STORAGE = ("state_bytes", "slots_bytes", "payload_bytes", "driver_bytes", "stack_bytes",
@@ -28,21 +27,7 @@ def named_catalog(rows, label, parse):
 
 
 def board_catalog(source, directory):
-    where = "boards"
-    require((where in source) != ("board_file" in source), where,
-            "supply either inline boards or board_file")
-    if where in source:
-        rows = source[where]
-    else:
-        value = source["board_file"]
-        require(isinstance(value, str) and bool(value), "board_file", "expected a relative path")
-        path = Path(value)
-        require(not path.is_absolute() and ".." not in path.parts, "board_file",
-                "expected a path within the deployment directory")
-        doc = fields(read_document(directory / path), ("format", "boards"), (), path)
-        require(type(doc["format"]) is int and doc["format"] == 1, path, "unsupported board facts format")
-        rows = doc[where]
-    return named_catalog(rows, "board", parse_board)
+    return named_catalog(catalog_rows(source, directory, "boards"), "board", parse_board)
 
 
 def parse_board(row, where):
@@ -290,7 +275,27 @@ def job_matches(job, flow, stage):
     return flow["kind"] in ("stream", "stream_feedback") and binding == flow["name"] and stage in ("source", "adopt")
 
 
-def analyze_cpu(runtimes, boards, devices, probe):
+def analyze_cpu(runtimes, boards, devices, flows, probe, *, fabric=False):
+    rates = {owner: dict.fromkeys(runtime["executor"]["tasks"], Fraction())
+             for owner, runtime in runtimes.items()}
+    bursts = {owner: dict.fromkeys(runtime["executor"]["tasks"], Fraction())
+              for owner, runtime in runtimes.items()}
+    feedback = {row["feedback"]: row for row in flows.values() if "feedback" in row}
+    for flow in flows.values():
+        for mapping in flow["work"]:
+            owner, key = mapping["runtime"], mapping["task"]
+            rate = Fraction(flow["attempts"], flow["period_us"])
+            rates[owner][key] += rate
+            if fabric:
+                source = feedback.get(flow["name"])
+                jitter = flow["jitter_us"]
+                if source:
+                    jitter += source["deadline_us"] + source["jitter_us"]
+                if mapping["stage"] != "source" or flow["attempts"] > 1:
+                    jitter += flow["deadline_us"]
+                # A(w) <= floor(burst + rate * (w-1)). Charging ceil(burst)
+                # plus a bounded refill rate covers every positive window.
+                bursts[owner][key] += flow["attempts"] * flow["burst"] + rate * jitter
     reports = {}
     for device, spec in devices.items():
         board = boards[spec["board"]]
@@ -303,6 +308,13 @@ def analyze_cpu(runtimes, boards, devices, probe):
         for owner, key, task in work:
             loc = f"runtime {owner} task {key}"
             require(sum(task["arrivals"]) <= task["burst"], loc, "mapped releases exceed task burst capacity")
+            # Initial burst credits cannot compensate for insufficient steady
+            # service. The runtime adds at most one token per task period.
+            require(rates[owner][key] * task["period_us"] <= 1, loc,
+                    "mapped steady release rate exceeds executor token refill")
+            if fabric:
+                burst = ceil(bursts[owner][key])
+                require(burst <= task["burst"], loc, f"mapped arrival envelope requires {burst} initial tokens")
             priority = CLASS.index(task["service"])
             interferers = []
             lower = max((peer["charge_us"] for alt, _, peer in work if alt == owner and
@@ -323,7 +335,7 @@ def analyze_cpu(runtimes, boards, devices, probe):
     return reports
 
 
-def configure_platform(source, directory, runtimes, links, flows, probe):
+def configure_platform(source, directory, runtimes, links, flows, probe, *, fabric=False):
     boards = board_catalog(source, directory)
     devices = named_catalog(source.get("devices"), "device", parse_device)
     for key, device in devices.items():
@@ -347,7 +359,7 @@ def configure_platform(source, directory, runtimes, links, flows, probe):
     configure_links(runtimes, links, boards, devices)
     for flow in flows.values():
         flow["work"] = flow_tasks(flow, runtimes)
-    execution = analyze_cpu(runtimes, boards, devices, probe)
+    execution = analyze_cpu(runtimes, boards, devices, flows, probe, fabric=fabric)
     return boards, devices, execution
 
 
@@ -394,7 +406,7 @@ def budget_class_records(runtimes, flows, boards, devices):
     return planned, demand
 
 
-def flow_timing(flow, runtimes, boards, devices):
+def flow_timing(flow, runtimes, boards, devices, *, fabric=False):
     result = {"dispatch_us": flow["dispatch_us"], "links_us": [hop["bound_us"] for hop in flow["path"]],
               "executor": []}
     owners = set()
@@ -408,6 +420,11 @@ def flow_timing(flow, runtimes, boards, devices):
     result["clock_error_us"] = 2 * sum(boards[devices[d]["board"]]["cpu"]["clock_error_us"] for d in owners)
     values = [flow["dispatch_us"], result["clock_error_us"], *result["links_us"],
               *(stage["bound_us"] for stage in result["executor"])]
+    if fabric:
+        # Charge source sampling/release jitter once in the subject's path
+        # bound, apart from the jitter terms used for competing arrivals.
+        result["source_jitter_us"] = flow["jitter_us"]
+        values.append(result["source_jitter_us"])
     if flow["deadline_us"]:
         require(None not in values, f"flow {flow['name']}", "executor or link has unknown timed service")
         result["bound_us"] = sum(values)
