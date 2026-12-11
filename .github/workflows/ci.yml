@@ -192,6 +192,7 @@ jobs:
               subprocess.run(['git', '-C', target, 'checkout', '--detach', spec['revision']], check=True)
           PYTHON
           python examples/platform/stm32/check.py --cmsis-core build/cmsis-core --cmsis-f4 build/cmsis-f4 --cmsis-g4 build/cmsis-g4 --output build/stm32/ports
+          python examples/platform/stm32/check_jiaoyang.py --cmsis-core build/cmsis-core --cmsis-f4 build/cmsis-f4 --output build/stm32/jiaoyang-sram
           python tools/config/xlink_config.py tests/hil/reference/deployment.yaml --target-cc 'controller=arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb' --target-cc 'power=arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb' --output build/stm32/deployment
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

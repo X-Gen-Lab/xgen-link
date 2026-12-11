@@ -32,3 +32,19 @@ python3 examples/platform/stm32/check.py \
 ```
 
 The probe links the complete provider surface, writes ELF and map files and archives compiler stack estimates. Its entry point only binds software objects. The contract tests inject mailbox contention, rearbitration, bus-off, RX backpressure, DMA last access and an isolated line. Board timing, peripheral clocks, transceivers and IRQ/USART/DMA signal order are part of [physical qualification](../../../tests/hil/README.md). [简体中文](README.zh.md)
+
+## EmbedFire Jiaoyang F407 UART DMA bench
+
+Use the STM32F407IGT6 Jiaoyang board, the onboard CH340 debug Type-C connector, and a J-Link in SWD mode. Sections 2.4.29–2.5.1 of the Jiaoyang hardware specification, revision 1.0.0, identify the J6/J7 jumpers that connect the CH340 to USART1. Disconnect the bench actuators. The image runs from DMA-accessible SRAM1 using the 16 MHz HSI. USART1 uses 115200 8N1 on PB6 TX and PB7 RX, with DMA2 channel 4 on stream 7 TX and stream 2 RX. One owner polls DMA. The host waits for each reply before sending more data.
+
+Prepare the [pinned CMSIS checkouts](dependencies.json) in `build/dependencies/cmsis-core` and `build/dependencies/cmsis-f4`. Run the Windows bench command below. Omit `--port` and `--jlink` for a compile-only check. Bench mode uses [pySerial 3.5 (BSD)](https://pypi.org/project/pyserial/3.5/) on the host, with a wheel of about 90 kB.
+
+```powershell
+python -m pip install --no-deps --only-binary=:all: pyserial==3.5
+python examples/platform/stm32/check_jiaoyang.py --output build/jiaoyang-bench `
+  --port COM5 --jlink 'C:\Program Files\SEGGER\JLink_V876\JLink.exe'
+```
+
+Use a new output directory for each run. The tool saves the ELF, link map, serial bytes and SWD logs. The probe echoes ten records, rejects a record with a bad CRC, recovers valid framing, and stops an armed RX DMA stream after completing the USART transmission. Use `--echoes 500` for a longer run. In direct mode, TX `FEIF` can indicate an underrun while DMA catches up. The probe counts these events on completed transfers and still checks the DMA count, stream disable and USART `TC`. [STM32 RM0090](https://www.st.com/resource/en/reference_manual/dm00031020-stm32f405-415-stm32f407-417-stm32f427-437-and-stm32f429-439-advanced-arm-based-32-bit-mcus-stmicroelectronics.pdf#page=327)
+
+The tool compares SHA-256 of all internal Flash before and after the probe, then resets into the original firmware. This run provides single-board UART and DMA evidence. Physical CAN, cross-board adoption deadlines and power-loss recovery belong to the [full bench qualification](../../../tests/hil/README.md).
