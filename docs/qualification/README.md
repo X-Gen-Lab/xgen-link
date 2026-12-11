@@ -7,6 +7,7 @@
 | 字节、身份、预算和状态合同 | [规范与独立向量](../specification/README.md) |
 | 安装后的组件及跨架构结果 | [构建和验收入口](../../CONTRIBUTING.md) |
 | 同一笔配置事务跨 MCU 和 Linux 运行 | [机器人参考部署](../specification/m7-deployment.md) |
+| SDK 5 软件及产品证据 | [Fabric 资格验证](sdk5.md) |
 | SDK 4 发布与持续运行 | [发布验收](sdk4.md) |
 | 截止、物理最后访问、掉电与设备恢复 | [M8 实板验收](hil.md) |
 

@@ -2,6 +2,9 @@
  * \file            fabric_pool.c
  * \brief           Black-box API runner for generated Fabric pool schedules
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include <stdio.h>
 #include <string.h>

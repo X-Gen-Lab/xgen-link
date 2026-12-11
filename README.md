@@ -4,6 +4,20 @@ XGen Link is a C11 communication SDK for embedded nodes. It gives local samples,
 
 [中文手册](https://x-gen-lab.github.io/xgen-link/zh/) · [English handbook](https://x-gen-lab.github.io/xgen-link/en/)
 
+## Distributed System Fabric
+
+The SDK 5 development branch adds optional cross-domain IPC, Flow gates, durable
+configuration, admission of a static deployment and its backup, and causal
+trace exchange. Build and run the Linux reference with OpenSSL 3 development
+headers available.
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 examples/fabric/run.py --output build/fabric-reference
+```
+
+[Fabric reference and migration](docs/guide/en/fabric.md) · [Fabric 使用说明](docs/guide/fabric.md) · [Qualification](docs/qualification/en/sdk5.md)
+
 ## Deploy the System Runtime
 
 SDK 4 can assemble already selected application, link and driver states under one executor. The Deployment Compiler checks board capabilities, resource and timing budgets, then emits C and a qualification plan. Linux and MCU ports preserve their own media contracts. [System Runtime](docs/guide/en/system.md) · [Deployment compiler](docs/guide/en/deployment.md) · [Release qualification](docs/qualification/en/sdk4.md)
@@ -35,7 +49,7 @@ cmake --install build/first --prefix "$PWD/build/sdk"
 ```
 
 ```cmake
-find_package(XLink 4 CONFIG REQUIRED COMPONENTS runtime)
+find_package(XLink 5 CONFIG REQUIRED COMPONENTS runtime)
 target_link_libraries(device PRIVATE xlink::runtime)
 ```
 

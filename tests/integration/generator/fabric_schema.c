@@ -2,6 +2,9 @@
  * \file            fabric_schema.c
  * \brief           Verify generated fixed-width and numeric schema contracts
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include "xlink_schema.h"
 

@@ -1,0 +1,144 @@
+# SDK 5 candidate evidence
+
+## Reproduce the SDK bundle
+
+The candidate packager requires a Linux C11 and C++17 toolchain, the full
+profile's OpenSSL 3 development library and the locked compiler tools. Run it
+from a checkout containing the exact candidate commit.
+
+```sh
+python3 -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
+revision=$(git rev-parse HEAD)
+python3 tests/qualification/fabric_release.py build --revision "$revision" --output build/sdk5-package
+python3 tests/qualification/fabric_release.py verify build/sdk5-package --revision "$revision"
+```
+
+The two builds use separate extracted source, build and install roots. The
+packager compares the file inventory and the exact bytes of both SDK archives.
+The installed SDK, format-3 deployment, endurance executable and their digests
+ship in `xlink-sdk.tar.gz`. Source ships in `xlink-source.tar.gz`. Build logs
+and the CTest report are separate. Their wall time and runner paths vary.
+The rebuild report records the actual host, tool scope and archive hashes.
+To show reproducibility across runners, repeat on a second isolated runner
+using the same locked tools and compare both archive hashes.
+
+## Endurance
+
+Use the exact package executable and deployment on a host that can remain
+active for 72 hours.
+
+```sh
+mkdir -p build/sdk5-unpacked
+tar -xzf build/sdk5-package/xlink-sdk.tar.gz -C build/sdk5-unpacked
+python3 tests/qualification/soak.py run --workload fabric \
+  --campaign build/sdk5-unpacked/qualification/xlink_fabric_campaign \
+  --deployment build/sdk5-unpacked/deployment/manifest.json \
+  --revision "$revision" --output build/sdk5-soak
+python3 tests/qualification/fabric_release.py verify build/sdk5-package \
+  --soak build/sdk5-soak --require-soak --output build/sdk5-soak-audit.json
+```
+
+The journal uses the running process's boot and monotonic clocks, tracks
+continuous work and saves memory and descriptor observations. A partial
+journal and a sealed smoke run leave the 72-hour gate pending.
+
+## Physical board evidence
+
+Use the installed product firmware, release ELF and link maps, a pair of
+supported MCU families, CAN transceivers, a separately instrumented UART DMA
+link, a controllable power supply and a common calibrated capture clock. The
+reference setup uses STM32F407 Discovery and NUCLEO-G474RE. Compile the exact
+format-3 product deployment with the measured board and Flow limits. The
+software reference deployment supplies host contracts. Its results apply to
+that host model.
+
+```sh
+python3 tests/hil/qualify.py --self-test
+python3 tests/qualification/test_fabric_hil.py
+python3 tests/hil/acquire.py init --deployment build/sdk5-unpacked/deployment \
+  --revision "$revision" --output build/sdk5-lab
+```
+
+Complete `settings.json` from the generated template. Record real board
+identities, ELF and map digests, raw waveforms, calibration, calibrated event
+projections and measured resource watermarks. Use the product's capture
+settings and the scenario geometries in the [bench contract](../../../tests/hil/README.md).
+
+```sh
+python3 tests/hil/acquire.py seal --lab build/sdk5-lab --settings build/sdk5-lab/settings.json
+python3 tests/hil/qualify.py build/sdk5-lab/manifest.json --evidence build/sdk5-lab \
+  --output build/sdk5-hil-audit.json
+python3 tests/qualification/fabric_release.py verify build/sdk5-package \
+  --hil-manifest build/sdk5-lab/manifest.json --hil-evidence build/sdk5-lab
+```
+
+The release tool reports only the checked package and individual evidence
+gates. Software, hardware and product qualification also require the
+corresponding workload and external acceptance evidence.
+
+[中文](../sdk5.md)
+
+## Delivery scope and evidence
+
+The SDK 4 baseline is `122d8c5a4cf34b08b94a1e25b4c244529e93dc8f`,
+merged by PR #19. The baseline passed 61 native and 7 Micro tests. The candidate
+CMake package targets 5.0.0. The rebuild report records the exact candidate
+commit and package hashes.
+
+| Work | Implementation and verification | Evidence scope |
+| --- | --- | --- |
+| M1–M2 Objects, System IR and format 3 | [Specification](../../specification/en/distributed-system-fabric.md) · [Compiler contract](../../../tests/integration/generator/fabric.py) | Primary, backup and Micro assemblies, schema compatibility, ABI compilation and reproducible artifacts |
+| M3 Execution domains and shared storage | [IPC API](../../../include/xlink/fabric/ipc.h) · [Pool model](../../../tests/model/fabric_pool.py) | FIFO, latest value, generation, final access and 8,000 threaded COPY operations |
+| M4–M5 Admission and recovery | [Verifier](../../../tools/config/verify_deployment.py) · [Lifecycle contract](../../../tests/contract/test_fabric_lifecycle.c) | Resource, feedback and conditional timing limits, common failures, preserved expiry and fenced generations |
+| M6 Durable configuration | [Configuration contract](../../../tests/contract/test_fabric_configuration.c) · [Protected UDP reference](../../../examples/fabric/control.c) | Real local UDP and file journals, lost replies, partial installation, restart and revocation contracts |
+| M7 Trace and Studio | [Acquisition contract](../../../tools/diagnostics/fabric-trace.md) | C export, producer roles, causal ordering, time intervals, overflow and deployment binding |
+| M8 Reference system | [Reference runner](../../../examples/fabric/run.py) | Generated host roles, protected control, UART and IPC faults, and native and emulated robot reference |
+| M9–M10 Verification and packaging | [Rebuild verifier](../../../tests/qualification/fabric_release.py) | Exact source and installable SDK bundles, deployment checks, and separate continuous and physical gates |
+
+### Resources and timing
+
+Thirteen affected AVR and Cortex-M0 baseline ledgers were rebuilt and rerun
+with matching toolchains. Flash, static RAM, observed stack and link closure
+matched field by field. The existing Micro Compact publisher keeps its
+component closure. The Fabric workload adds IPC, pool and Flow lifecycle
+operations. Stack figures are observations in processor simulation.
+
+| Target | Flash | Static RAM | Observed stack |
+| --- | ---: | ---: | ---: |
+| Cortex-M0 | 6,712 B | 350 B | 416 B |
+| ATmega644P | 14,170 B | 672 B | 293 B |
+
+The reference primary and backup plans report 1,900 µs for `display_speed`
+against a 5,000 µs deadline and maximum source age, subject to the declared
+load, driver, scheduling and clock assumptions. The
+[target workload](../../../tests/resources/fabric/measure.py) reproduces
+linking, simulation and observed stack use.
+
+### Independent review
+
+- A burst allowance concealed a sustained token replenishment deficit in the
+  baseline. The compiler now checks steady-state service against token refill
+  and tests the failing case through the production entry point.
+- The format 3 compiler admitted a 5,000 µs Flow with 4,000 µs source jitter
+  without including that jitter in its upper bound. The corrected report
+  accounts for the term, the independent verifier recomputes it and the
+  original over-deadline deployment is rejected.
+- A participant could cross an authorization expiry while storing a decision.
+  The participant now samples its clock again and checks authority before
+  activation and successful acknowledgement. A regression checks that
+  recovery can complete the same committed plan after authority is renewed.
+- Software fault injection and finite state exploration have their own bounds.
+  Physical shared memory, DMA, clocks and power-loss behavior require
+  product measurements.
+
+### Qualification scope
+
+The 72-hour gate requires a sealed run of the packaged candidate. The
+physical gate requires the specified boards, links and measurement equipment.
+Studio consumers use the versioned SDK contract. The reference runner
+provides composition evidence for its software paths. Cross-board
+installation, primary/backup switching and timing in the specified product
+depend on system acceptance.
+
+Future adaptive deployment, resilient Fabric and platform ecosystem work
+in SDK 6–8 will use evidence from actual SDK 5 deployments.

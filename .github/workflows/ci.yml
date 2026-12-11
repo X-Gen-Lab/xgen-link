@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [host, kernel, codec, messaging, network, can, asan, security-linux]
+        preset: [host, kernel, codec, messaging, network, can, asan, security-linux, fabric]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -16,9 +16,19 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r dependencies/environment-tools.txt
       - name: Install OpenSSL headers for the optional Linux provider
-        if: matrix.preset == 'security-linux'
+        if: matrix.preset == 'security-linux' || matrix.preset == 'fabric' || matrix.preset == 'asan'
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libssl-dev
-      - run: cmake --preset ${{ matrix.preset }} -DXLINK_TEST_GTEST=${{ matrix.preset == 'host' && 'ON' || 'OFF' }}
+      - name: Install Fabric compiler dependencies
+        if: matrix.preset == 'fabric' || matrix.preset == 'asan'
+        run: python -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
+      - name: Configure native contracts
+        shell: bash
+        run: |
+          args=(-DXLINK_TEST_GTEST=${{ matrix.preset == 'host' && 'ON' || 'OFF' }})
+          if [[ "${{ matrix.preset }}" == asan ]]; then
+            args+=(-DXLINK_BUILD_FABRIC=ON -DXLINK_BUILD_SECURITY_LINUX=ON)
+          fi
+          cmake --preset "${{ matrix.preset }}" "${args[@]}"
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error --output-junit ctest.xml
       - name: Reproduce the XLink Next M1 protocol experiments
@@ -339,10 +349,38 @@ jobs:
           name: sdk4-fuzz
           path: build/fuzz.log
           if-no-files-found: error
+  fabric-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libssl-dev
+      - run: python -m pip install --require-hashes -r dependencies/python-tools-linux-cp312.txt
+      - name: Verify and archive the Fabric reference
+        run: python3 examples/fabric/run.py --output build/fabric-reference
+      - name: Independently rebuild and package the candidate
+        run: |
+          python3 tests/qualification/fabric_release.py build --revision "$GITHUB_SHA" --output build/fabric-package
+          python3 tests/qualification/fabric_release.py verify build/fabric-package --output build/fabric-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fabric-candidate
+          if-no-files-found: error
+          path: |
+            build/fabric-package/
+            build/fabric-report.json
+            build/fabric-reference/reference-run.json
+            build/fabric-reference/contracts.xml
+            build/fabric-reference/logs/
+            build/fabric-reference/robot/
+            build/fabric-reference/smoke/
   qualification:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: [native, generator, abi, robot, stm32, targets, freertos, zephyr, quality]
+    needs: [native, generator, abi, robot, stm32, targets, freertos, zephyr, quality, fabric-package]
     permissions:
       contents: read
       actions: read

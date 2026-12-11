@@ -2,6 +2,9 @@
  * \file            ipc.h
  * \brief           Bounded cross-domain record COPY and shared buffer leases
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #ifndef XLINK_FABRIC_IPC_H
 #define XLINK_FABRIC_IPC_H

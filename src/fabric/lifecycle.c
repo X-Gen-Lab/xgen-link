@@ -2,6 +2,9 @@
  * \file            lifecycle.c
  * \brief           Gate a Flow on finite admission and retire its providers
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include <string.h>
 #include <xlink/fabric/lifecycle.h>

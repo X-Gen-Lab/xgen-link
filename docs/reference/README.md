@@ -1,6 +1,6 @@
 # 组件与构建参考
 
-安装 SDK 后用 `find_package(XLink 4 CONFIG REQUIRED COMPONENTS ...)` 请求组件。CMake 导出与源码构建使用同一份组件依赖声明。参与链接的库和需要保存的运行时状态由实际启用的能力决定。
+安装 SDK 后用 `find_package(XLink 5 CONFIG REQUIRED COMPONENTS ...)` 请求组件。CMake 导出与源码构建使用同一份组件依赖声明。参与链接的库和需要保存的运行时状态由实际启用的能力决定。
 
 ## 部署 Profile
 
@@ -36,6 +36,9 @@
 | 组件 | 用途 |
 | --- | --- |
 | `system`、`system_runtime` | 有界调度、受控生命周期，以及应用与记录的装配。 |
+| `fabric` | 跨域 IPC、共享缓冲、Flow 与分布式配置。 |
+| `fabric_configuration_linux` | 持久配置决策日志。 |
+| `fabric_evidence` | 有界因果诊断和 Studio 交换。 |
 | `diagnostics` | 定额 Trace、状态事件、计数与可导出字节。 |
 | `executor_linux`、`ipc_linux` | Linux 绝对唤醒、文件描述符事件和共享内存记录通道。 |
 | `stm32_can`、`stm32_uart` | 邮箱完成和 UART DMA 最后访问合同。 |

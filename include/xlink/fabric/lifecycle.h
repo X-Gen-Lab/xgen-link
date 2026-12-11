@@ -2,6 +2,9 @@
  * \file            lifecycle.h
  * \brief           Generation-bound Flow enablement and retirement
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #ifndef XLINK_FABRIC_LIFECYCLE_H
 #define XLINK_FABRIC_LIFECYCLE_H

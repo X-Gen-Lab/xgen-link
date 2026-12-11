@@ -2,6 +2,9 @@
  * \file            fabric_ipc_threads.c
  * \brief           Concurrent producers and pinned latest-value delivery
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #define _POSIX_C_SOURCE 200809L
 #include <pthread.h>

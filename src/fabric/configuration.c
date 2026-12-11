@@ -2,6 +2,9 @@
  * \file            configuration.c
  * \brief           Durable coordination and phase-specific gate control
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include <xlink/fabric/configuration.h>
 

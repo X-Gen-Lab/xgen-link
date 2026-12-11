@@ -2,6 +2,9 @@
  * \file            pool.c
  * \brief           Bounded shared buffers with generation-bound last access
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include <string.h>
 #include <xlink/fabric/pool.h>

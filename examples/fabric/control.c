@@ -2,6 +2,9 @@
  * \file            control.c
  * \brief           Protected configuration recovery over Linux UDP
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #define _DEFAULT_SOURCE
 #include <arpa/inet.h>

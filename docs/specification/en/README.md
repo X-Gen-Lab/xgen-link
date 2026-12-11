@@ -2,6 +2,8 @@
 
 These chapters define requirements, objects, identity, record bytes and state transitions. A deployment uses the same contracts to compute resources, deadlines and failure outcomes. [System architecture](../../architecture/en/README.md) · [Architecture decisions](../../adr/en/README.md) · [中文](../README.md)
 
+See the [SDK 5 Fabric specification](distributed-system-fabric.md) for execution domains, system admission, configuration and evidence.
+
 ## Follow a business operation to an observable outcome
 
 | Task | Reading path and result |

@@ -1,6 +1,6 @@
 # C SDK 接口参考
 
-这里的类型、返回值和缓冲区约束取自 Linux 完整安装包的公开 C 头文件。独立工程通过 `find_package(XLink 3 CONFIG REQUIRED COMPONENTS …)` 选择组件。
+这里的类型、返回值和缓冲区约束取自 Linux 完整安装包的公开 C 头文件。独立工程通过 `find_package(XLink 5 CONFIG REQUIRED COMPONENTS …)` 选择组件。
 
 (api-base)=
 
@@ -252,4 +252,31 @@
 启用 `XLINK_BUILD_SECURITY_LINUX` 并链接 `xlink::security_linux`。端口通过 OpenSSL 3 进行 ChaCha20-Poly1305 运算，向已打开的私有目录提交计数上界。[Linux 恢复](specification/m6-assurance.md)
 
 ```{public-header} ports/linux/security.h
+```
+
+## 分布式执行、配置与证据
+
+`xlink::fabric` 提供有界跨域队列、共享缓冲租约、Flow 门禁和配置事务。
+Linux 持久配置日志位于 `xlink::fabric_configuration_linux`。
+`xlink::fabric_evidence` 负责有界诊断和因果事件。
+
+```{public-header} fabric/identity.h
+```
+
+```{public-header} fabric/ipc.h
+```
+
+```{public-header} fabric/lifecycle.h
+```
+
+```{public-header} fabric/pool.h
+```
+
+```{public-header} fabric/configuration.h
+```
+
+```{public-header} ports/linux/fabric_configuration.h
+```
+
+```{public-header} fabric/evidence.h
 ```

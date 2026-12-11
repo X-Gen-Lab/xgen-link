@@ -1,5 +1,7 @@
 # XLink Next architecture decision records
 
+[SDK 5 Fabric decisions](sdk5-fabric.md) cover distributed execution, durable configuration and deployment evidence.
+
 [SDK 4 system and driver decisions](sdk4.md) cover runtime boundaries, driver capabilities and release evidence.
 M0 adopts these sixteen decisions as constraints on implementation and deployment. Byte assignments, cryptographic suites and target-board resource figures require evidence from their respective milestones. Record affected flows, evidence and requalification scope when changing an adopted contract. [M0 specification](../../specification/en/README.md) · [中文](../README.md)
 

@@ -2,6 +2,9 @@
  * \file            fabric_configuration.c
  * \brief           Linux crash-consistent compare-and-store for Fabric
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #define _GNU_SOURCE
 #include <xlink/ports/linux/fabric_configuration.h>

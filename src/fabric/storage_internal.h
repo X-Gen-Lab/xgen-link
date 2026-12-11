@@ -2,6 +2,9 @@
  * \file            storage_internal.h
  * \brief           Static Fabric workspace range checks
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #ifndef XLINK_FABRIC_STORAGE_INTERNAL_H
 #define XLINK_FABRIC_STORAGE_INTERNAL_H

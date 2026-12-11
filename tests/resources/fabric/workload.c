@@ -2,6 +2,9 @@
  * \file            workload.c
  * \brief           Portable Fabric contract workload on MCU ABIs
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #include <xlink/fabric/lifecycle.h>
 #include <xlink/fabric/pool.h>

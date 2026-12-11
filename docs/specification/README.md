@@ -2,6 +2,8 @@
 
 系统需求、对象、身份、字节表示和状态转移在此定义。部署者以同一份契约复算资源、期限和故障结果。[系统架构](../architecture/README.md) · [架构决策](../adr/README.md) · [English](en/README.md)
 
+[SDK 5 Fabric 规范](distributed-system-fabric.md)涵盖执行域、系统准入、事务与证据。
+
 ## 从业务走到可判定的结果
 
 | 想做什么 | 阅读顺序与产出 |
