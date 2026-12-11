@@ -244,6 +244,18 @@ def verify(root, expected=None):
             abi = decode((root / (prefix + "abi_report.json")).read_bytes())
             check(abi["evidence"] == "compiled_abi_assertions" and abi["scenario"] == key and
                   all(abi[k] == v for k, v in identity.items()), f"{key}: ABI evidence mismatch")
+            if "flash" in abi:
+                pools = {pool["owner"]: pool["capacity"] for pool in manifest["fabric"]["resource_pools"].values()
+                         if pool["kind"] == "flash"}
+                layouts = {}
+                for runtime in manifest["runtimes"]:
+                    device = runtime["device"]
+                    capacity = manifest["boards"][manifest["devices"][device]["board"]]["flash_bytes"]
+                    layouts[runtime["name"]] = {"capacity_bytes": min(capacity, pools.get(device, capacity)),
+                                                "linked_image": "pending"}
+                check(abi["flash"].keys() == abi["objects_sha256"].keys() and
+                      all(layouts[role] == values for role, values in abi["flash"].items()),
+                      f"{key}: impossible ABI Flash layout evidence")
         verify_scenario(key, row, origin, manifest, reports)
     return {"result": "verified", **identity, "files": len(files), "scenarios": len(scenario_keys)}
 

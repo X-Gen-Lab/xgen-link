@@ -61,10 +61,11 @@ def manifest_contract(directory):
         abi = document(role / "abi_report.json")
         assert abi["evidence"] == "compiled_abi_assertions"
         assert set(abi["objects_sha256"]) == {"controller", "console"}
+        assert all(row["linked_image"] == "pending" for row in abi["flash"].values())
     assert json.loads(command(sys.executable, VERIFY, directory))["result"] == "verified"
 
 
-def rejection(model, directory):
+def rejection(model, directory, cc):
     def pool(plan, key):
         return next(row for row in plan["fabric"]["resource_pools"] if row["name"] == key)
 
@@ -110,6 +111,8 @@ def rejection(model, directory):
          lambda p: pool(p, "diagnostic_ring").update(capacity=25000)),
         ("flash-overdraw", "exceeds board capacity",
          lambda p: pool(p, "controller_flash").update(capacity=524288)),
+        ("flash-no-identity", "Flash cannot hold the 32-byte deployment identity",
+         lambda p: pool(p, "controller_flash").update(capacity=31)),
         ("duplicate-domain", "duplicate domain ID", co_locate),
         ("weak-admission-clock", "mapped arrival envelope requires",
          lambda p: p["runtimes"][1]["execution"]["tasks"][2].update(burst=4)),
@@ -117,6 +120,10 @@ def rejection(model, directory):
         candidate = deepcopy(model)
         edit(candidate)
         invalid(candidate, directory, label, error)
+    candidate = deepcopy(model)
+    pool(candidate, "controller_flash")["capacity"] = 32
+    invalid(candidate, directory, "flash-no-role", "Flash cannot hold the required role root",
+            "--target-cc", f"controller={cc}")
 
 
 def determinism(model, directory, expected, cc):
@@ -270,7 +277,7 @@ def main():
         manifest_contract(compiled)
         derive_can_bounds(compiled)
         determinism(model, work, compiled, cc)
-        rejection(model, work)
+        rejection(model, work, cc)
         independent_rejection(compiled)
         mixed_tiers(work, cc)
         schema_contract(model, work, cc)

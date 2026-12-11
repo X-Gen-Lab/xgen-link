@@ -364,7 +364,27 @@ jobs:
       - name: Independently rebuild and package the candidate
         run: |
           python3 tests/qualification/fabric_release.py build --revision "$GITHUB_SHA" --output build/fabric-package
-          python3 tests/qualification/fabric_release.py verify build/fabric-package --output build/fabric-report.json
+          mkdir -p build/fabric-unpacked
+          tar -xzf build/fabric-package/xlink-sdk.tar.gz -C build/fabric-unpacked
+          for scenario in primary backup; do
+            python3 tests/qualification/soak.py run --workload deployed --scenario "$scenario" \
+              --campaign "build/fabric-unpacked/qualification/deployed/$scenario" \
+              --deployment build/fabric-unpacked/deployment/manifest.json --revision "$GITHUB_SHA" \
+              --seconds 2 --interval 0.2 --output "build/deployed-smoke/$scenario"
+          done
+          python3 tests/qualification/fabric_release.py verify build/fabric-package --revision "$GITHUB_SHA" \
+            --soak build/deployed-smoke/primary --soak build/deployed-smoke/backup --output build/fabric-report.json
+          strict=0
+          python3 tests/qualification/fabric_release.py verify build/fabric-package --revision "$GITHUB_SHA" \
+            --soak build/deployed-smoke/primary --soak build/deployed-smoke/backup --require-product \
+            --output build/fabric-product-gates.json || strict=$?
+          test "$strict" -eq 2
+      - name: Replay the trace with the exact deployment selected for upload
+        run: |
+          python3 tools/config/verify_deployment.py build/fabric-reference/deployment
+          python3 tools/diagnostics/fabric_trace.py build/fabric-reference/deployment/manifest.json \
+            build/fabric-reference/generated-trace/acquisition.json --output build/replayed-fabric-view.json
+          cmp build/replayed-fabric-view.json build/fabric-reference/generated-trace/trace-view.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fabric-candidate
@@ -372,11 +392,15 @@ jobs:
           path: |
             build/fabric-package/
             build/fabric-report.json
+            build/fabric-product-gates.json
+            build/deployed-smoke/
             build/fabric-reference/reference-run.json
             build/fabric-reference/contracts.xml
             build/fabric-reference/logs/
+            build/fabric-reference/deployment/
             build/fabric-reference/generated-trace/*.json
             build/fabric-reference/generated-trace/*.xlfx
+            build/fabric-reference/generated-trace/*.elf
             build/fabric-reference/robot/
             build/fabric-reference/smoke/
   qualification:

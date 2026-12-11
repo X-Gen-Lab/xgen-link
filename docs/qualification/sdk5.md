@@ -13,28 +13,45 @@ python3 tests/qualification/fabric_release.py verify build/sdk5-package --revisi
 ```
 
 两次构建使用独立解压的源码、构建及安装目录。打包程序对比文件清单及归档
-字节。安装 SDK、格式 3 部署、长稳程序及其摘要在 `xlink-sdk.tar.gz` 中。
+字节。安装 SDK、格式 3 部署、按场景构建的长稳程序和独立故障夹具在 `xlink-sdk.tar.gz` 中。
 源码在 `xlink-source.tar.gz` 中。CTest 报告及日志单独保存，记录实际
 耗时和运行目录。重建报告绑定主机、工具与两份归档的摘要。跨运行器复现时，
 在第二个隔离环境使用同一组锁定工具并比较归档摘要。
 
 ## 连续长稳
 
-在可以连续运行 72 小时的主机上使用候选包中的程序和部署清单。
+在能持续运行的 Linux 主机上，为部署的每个场景使用候选包对应的程序和部署清单。
 
 ```sh
 mkdir -p build/sdk5-unpacked
 tar -xzf build/sdk5-package/xlink-sdk.tar.gz -C build/sdk5-unpacked
-python3 tests/qualification/soak.py run --workload fabric \
-  --campaign build/sdk5-unpacked/qualification/xlink_fabric_campaign \
-  --deployment build/sdk5-unpacked/deployment/manifest.json \
-  --revision "$revision" --output build/sdk5-soak
+for scenario in primary backup; do
+  python3 tests/qualification/soak.py run --workload deployed --scenario "$scenario" \
+    --campaign "build/sdk5-unpacked/qualification/deployed/$scenario" \
+    --deployment build/sdk5-unpacked/deployment/manifest.json \
+    --revision "$revision" --output "build/sdk5-soak/$scenario"
+done
 python3 tests/qualification/fabric_release.py verify build/sdk5-package \
-  --soak build/sdk5-soak --require-soak --output build/sdk5-soak-audit.json
+  --soak build/sdk5-soak/primary --soak build/sdk5-soak/backup \
+  --require-soak --output build/sdk5-soak-audit.json
 ```
 
-验证单进程、单调和启动时钟、连续业务进度、驻留内存与描述符。未封存日志
-及短时 smoke 均使 72 小时门禁保持待定。
+运行器校验部署目录、运行中进程的 ELF、生成角色代次和实际路径，然后测量单进程的
+单调时钟和启动时钟、每条 Flow 的业务计数、CPU、驻留内存及描述符。完整窗口要完成
+至少 95% 的生成释放频率。每个场景需要连续 259200 秒。未封存日志和短时 smoke
+保留待定状态。固定故障夹具继续提供故障路径证据。
+
+主机参考程序链接安装 SDK 并执行两套生成角色。主备使用各自的路径 ID，经 Unix
+数据报传送实际编解码记录，采用、请求副作用和事务回执各自计数。这是主机软件装配
+证据。实板链路、IRQ、DMA、目标调度和掉电取证遵循物理台架合同。
+
+产品板级包可以用 `build --workload-source <候选内源码目录>` 提供针对同一目标
+部署的 Linux 观察程序。该目录应生成 `xlink_deployed_worker`，以部署清单和场景
+作为位置参数，从实际运行角色读取代次和路径。标准输入为 `step` 和 `stop`。
+标准输出首行报告 `system_ir_sha256`、`scenario`、以角色名为键的代次
+`roles`、以十进制 Flow ID 为键的链路列表 `paths`。每次 `step` 回报同一
+组 Flow ID 的累计业务完成数。具体计数应处在应用采用或事务业务完成边界。
+未提供适用观察程序的板级包，其部署长稳门禁为 blocked。
 
 ## 物理验收
 
@@ -56,19 +73,25 @@ python3 tests/hil/acquire.py init --deployment build/sdk5-board-unpacked/deploym
   --output build/sdk5-lab
 ```
 
-由生成的样板填写 `settings.json`，保存真实板卡标识、ELF 和链接 map、
-原始波形、校准数据、事件投影及资源水位。使用产品采集配置与[台架合同](../../tests/hil/README.md)规定的场景。
+由生成的样板填写 `settings.json`。保存真实板卡标识、ELF、链接 Map、烧录后读回、
+启动观测、构建来源、原始波形、校准、事件投影和资源水位。独立复核者用发布方已授权的
+密钥签署同一份清单和采集摘要。 [台架合同](../../tests/hil/README.md)
 
 ```sh
 python3 tests/hil/acquire.py seal --lab build/sdk5-lab --settings build/sdk5-lab/settings.json
 python3 tests/hil/qualify.py build/sdk5-lab/manifest.json --evidence build/sdk5-lab \
+  --independent-review review.json --review-signature review.sig --review-public-key trusted-reviewer.pem \
   --output build/sdk5-hil-audit.json
-python3 tests/qualification/fabric_release.py verify build/sdk5-board-package \
-  --hil-manifest build/sdk5-lab/manifest.json --hil-evidence build/sdk5-lab
+python3 tests/qualification/fabric_release.py verify build/sdk5-board-package --revision "$revision" \
+  --soak build/board-soak/primary --soak build/board-soak/uart_standby \
+  --hil-manifest build/sdk5-lab/manifest.json --hil-evidence build/sdk5-lab \
+  --hil-review review.json --hil-review-signature review.sig --hil-review-public-key trusted-reviewer.pem \
+  --require-product --output build/sdk5-product-audit.json
 ```
 
-发布程序报告包核验和各项证据结果。软件、硬件及产品资格另需各自的工作负载
-与外部验收证据。
+普通包核验输出 `package-verified`。严格模式 `--require-product` 同时要求包、原生回归、
+每个生成场景的长稳和经过独立签署的物理证据。缺门禁时输出 `product-pending` 并以
+状态码 2 退出。只有全部门禁通过才输出 `product-qualified`。
 
 [English](en/sdk5.md)
 

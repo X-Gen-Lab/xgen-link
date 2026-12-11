@@ -15,8 +15,9 @@ python3 tests/qualification/fabric_release.py verify build/sdk5-package --revisi
 
 The two builds use separate extracted source, build and install roots. The
 packager compares the file inventory and the exact bytes of both SDK archives.
-The installed SDK, format-3 deployment, endurance executable and their digests
-ship in `xlink-sdk.tar.gz`. Source ships in `xlink-source.tar.gz`. Build logs
+The installed SDK, format-3 deployment, scenario-specific endurance executables
+and separate fault fixture ship in `xlink-sdk.tar.gz`. Source ships in
+`xlink-source.tar.gz`. Build logs
 and the CTest report are separate. Their wall time and runner paths vary.
 The rebuild report records the actual host, tool scope and archive hashes.
 To show reproducibility across runners, repeat on a second isolated runner
@@ -24,23 +25,47 @@ using the same locked tools and compare both archive hashes.
 
 ## Endurance
 
-Use the exact package executable and deployment on a host that can remain
-active for 72 hours.
+Use the exact package executable and deployment for each scenario on a Linux
+host that can remain active for 72 hours.
 
 ```sh
 mkdir -p build/sdk5-unpacked
 tar -xzf build/sdk5-package/xlink-sdk.tar.gz -C build/sdk5-unpacked
-python3 tests/qualification/soak.py run --workload fabric \
-  --campaign build/sdk5-unpacked/qualification/xlink_fabric_campaign \
-  --deployment build/sdk5-unpacked/deployment/manifest.json \
-  --revision "$revision" --output build/sdk5-soak
+for scenario in primary backup; do
+  python3 tests/qualification/soak.py run --workload deployed --scenario "$scenario" \
+    --campaign "build/sdk5-unpacked/qualification/deployed/$scenario" \
+    --deployment build/sdk5-unpacked/deployment/manifest.json \
+    --revision "$revision" --output "build/sdk5-soak/$scenario"
+done
 python3 tests/qualification/fabric_release.py verify build/sdk5-package \
-  --soak build/sdk5-soak --require-soak --output build/sdk5-soak-audit.json
+  --soak build/sdk5-soak/primary --soak build/sdk5-soak/backup \
+  --require-soak --output build/sdk5-soak-audit.json
 ```
 
-The journal uses the running process's boot and monotonic clocks, tracks
-continuous work and saves memory and descriptor observations. A partial
-journal and a sealed smoke run leave the 72-hour gate pending.
+The runner checks the full deployment, the process ELF, generated role
+generations and observed paths. The journal records monotonic and boot time,
+per-Flow outcomes, CPU, resident memory and open file descriptors. Full
+sampling windows require at least 95% of the declared release rate. Each
+scenario needs 259200 consecutive seconds. Unsealed journals and smoke
+runs leave the duration gate pending. The fixed fault workload provides
+separate fault-path evidence.
+
+The reference program links the installed SDK and runs two generated roles.
+Unix datagrams carry actual codec records over the selected primary or
+backup links. Counters measure application consumption, invocation and
+transaction completion. This qualifies the host software assembly.
+Physical link, IRQ, DMA, target scheduling and power evidence follow the
+bench contract.
+
+Use `build --workload-source <candidate-source-directory>` to supply a
+Linux observer for a product deployment. The source must build
+`xlink_deployed_worker`, which takes the compiled manifest and scenario
+as positional arguments. Its initial JSON line reports `system_ir_sha256`,
+`scenario`, role generations in `roles`, and link IDs per decimal Flow ID
+in `paths`. On each stdin `step` it emits a JSON map of cumulative
+business outcomes keyed by the same Flow IDs. It stops on `stop`.
+The observer derives its metadata and progress from the running deployment.
+An unimplemented observer leaves that deployment endurance gate blocked.
 
 ## Physical board evidence
 
@@ -65,22 +90,29 @@ python3 tests/hil/acquire.py init --deployment build/sdk5-board-unpacked/deploym
   --output build/sdk5-lab
 ```
 
-Complete `settings.json` from the generated template. Record real board
-identities, ELF and map digests, raw waveforms, calibration, calibrated event
-projections and measured resource watermarks. Use the product's capture
-settings and the scenario geometries in the [bench contract](../../../tests/hil/README.md).
+Complete `settings.json` from the generated template. Record board identities,
+ELF and link map, post-flash readback, observed boot identity, build
+provenance, raw waveforms, calibration, event projections and measured
+resource watermarks. An independent reviewer signs the acquisition and
+capture identity under a release-authorized key. [Bench contract](../../../tests/hil/README.md)
 
 ```sh
 python3 tests/hil/acquire.py seal --lab build/sdk5-lab --settings build/sdk5-lab/settings.json
 python3 tests/hil/qualify.py build/sdk5-lab/manifest.json --evidence build/sdk5-lab \
+  --independent-review review.json --review-signature review.sig --review-public-key trusted-reviewer.pem \
   --output build/sdk5-hil-audit.json
-python3 tests/qualification/fabric_release.py verify build/sdk5-board-package \
-  --hil-manifest build/sdk5-lab/manifest.json --hil-evidence build/sdk5-lab
+python3 tests/qualification/fabric_release.py verify build/sdk5-board-package --revision "$revision" \
+  --soak build/board-soak/primary --soak build/board-soak/uart_standby \
+  --hil-manifest build/sdk5-lab/manifest.json --hil-evidence build/sdk5-lab \
+  --hil-review review.json --hil-review-signature review.sig --hil-review-public-key trusted-reviewer.pem \
+  --require-product --output build/sdk5-product-audit.json
 ```
 
-The release tool reports only the checked package and individual evidence
-gates. Software, hardware and product qualification also require the
-corresponding workload and external acceptance evidence.
+Ordinary bundle verification reports `package-verified`. With
+`--require-product`, the bundle, native suite, every scenario's endurance
+and independently reviewed physical evidence must pass. Pending gates yield
+`product-pending` and exit status 2. All gates must pass for
+`product-qualified`.
 
 [中文](../sdk5.md)
 

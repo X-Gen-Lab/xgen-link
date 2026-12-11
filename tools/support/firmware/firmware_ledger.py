@@ -28,15 +28,27 @@ def symbols(tool, image):
 
 
 def sram_symbols(prefix, image, origin, static):
-    output = execute([prefix + "nm", "-S", "--size-sort", image])
-    report = {}
+    output = execute([prefix + "readelf", "-sW", image])
+    objects = []
     for line in output.splitlines():
-        address, size, section, name = line.split(maxsplit=3)
-        if section.lower() in ("b", "d", "r") and origin <= int(address, 16) < origin + static:
-            # The private constant table's numeric suffix is assigned by GCC.
-            key = "widths" if name.startswith("widths.") else name
-            require(key not in report, f"ambiguous SRAM symbol: {key}")
-            report[key] = int(size, 16)
+        fields = line.split()
+        if len(fields) < 8 or not fields[0].endswith(":") or fields[3] != "OBJECT" or not fields[6].isdigit():
+            continue
+        address, size = int(fields[1], 16), int(fields[2], 0)
+        if size and origin <= address < origin + static:
+            require(address + size <= origin + static, f"SRAM object exceeds its section: {fields[7]}")
+            objects.append((address, -size, fields[7]))
+    report = {}
+    covered_until = origin
+    for address, negative_size, name in sorted(objects):
+        end = address - negative_size
+        # Aliases and compiler-emitted subobjects describe the same storage.
+        if end <= covered_until:
+            continue
+        key = "widths" if name.startswith("widths.") else name
+        require(key not in report, f"ambiguous SRAM symbol: {key}")
+        report[key] = end - max(address, covered_until)
+        covered_until = end
     report["alignment_and_gaps"] = static - sum(report.values())
     return report
 

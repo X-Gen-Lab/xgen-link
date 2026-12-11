@@ -99,6 +99,20 @@ if(TARGET xlink::fabric)
             "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_fabric_hil.py"
     )
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_test(
+            NAME qualification.physical-review
+            COMMAND
+                "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_physical_review.py"
+        )
+        add_test(
+            NAME qualification.resource-ledger
+            COMMAND
+                "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_resource_ledger.py"
+        )
+    endif()
 endif()
 if(TARGET xlink::fabric_evidence)
     xlink_contract(fabric_evidence fabric_evidence)
@@ -178,6 +192,16 @@ if(
                 "${CMAKE_CURRENT_SOURCE_DIR}/fault/test.py" --campaign
                 "$<TARGET_FILE:xlink_fabric_campaign>" --workload fabric
         )
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            add_test(
+                NAME qualification.deployed-workload
+                COMMAND
+                    "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/qualification/test_deployed_workload.py"
+                    "${CMAKE_BINARY_DIR}" "$<CONFIG>"
+                    "$<TARGET_FILE:xlink_fabric_campaign>"
+            )
+        endif()
     endif()
 endif()
 if(TARGET test_diagnostics)

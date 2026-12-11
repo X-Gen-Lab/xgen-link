@@ -83,6 +83,8 @@ def role_identity(identity, scenario):
         f'#define XLINK_FABRIC_SCENARIO "{scenario}"',
         f'#define XLINK_FABRIC_SYSTEM_IR_SHA256 "{identity["system_ir_sha256"]}"',
         "#define XLINK_FABRIC_SYSTEM_IR_DIGEST_BYTES { " + digest_bytes + " }",
+        '#define XLINK_FABRIC_BOARD_OBSERVATION(commit, role) "XLinkHIL1:" commit ":" \\',
+        '    XLINK_FABRIC_SYSTEM_IR_SHA256 ":" XLINK_FABRIC_SCENARIO ":" role',
         "", "#endif", "",
     ])
 
@@ -151,8 +153,10 @@ def qualification(files, scenarios, identity):
 
 def render_fabric(models, scenario_specs, contract, check):
     rendered = {key: render(model) for key, model in models.items()}
+    flash = {row["owner"]: row["capacity"] for row in contract["resource_pools"].values()
+             if row["kind"] == "flash"}
     for key, products in rendered.items():
-        check(key, products, models[key])
+        check(key, products, models[key], flash)
     base = models["primary"]
     primary = read_rendered(rendered["primary"], "manifest.json")
     tables = {key: primary[key] for key in MODEL_TABLES}

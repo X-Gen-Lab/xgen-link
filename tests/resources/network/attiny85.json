@@ -1,6 +1,6 @@
 {
   "mcu": "attiny85",
-  "source_sha256": "06b4192113811d221ce5e5ce816556c50876df12a2185eba7bca8392428b2a7a",
+  "source_sha256": "78a1c7e0f68d671d5cd312ea85171a2e11018e8da13288b81e057c34eeb8265e",
   "toolchain": {
     "compiler": "avr-gcc (GCC) 7.3.0",
     "linker": "GNU ld (GNU Binutils) 2.26.20160125",

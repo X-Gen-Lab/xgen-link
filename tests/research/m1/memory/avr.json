@@ -5,7 +5,7 @@
   "compiler": "avr-gcc (GCC) 7.3.0",
   "linker": "GNU ld (GNU Binutils) 2.26.20160125",
   "simulator": "simavr 1.6",
-  "source_sha256": "071ed7a9f0a3cf6f5a8ddad869433dafd3bf6e80181ac304573323e71c2666be",
+  "source_sha256": "39ae8895955d7b73b2375f6f0666452244cc730df33c76b68760f2b76e649a08",
   "cases": {
     "direct-1": {
       "text": 810,

@@ -7,7 +7,7 @@
     "libc.a": "8f7ef1234c214684d3e0ec33f1b39e07dd74af8d948c2e372c839342f5cb860b"
   },
   "simulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
-  "source_sha256": "561a123eca657d7fda517ba47150df215f427da9db01e1fe98d9ab6f1924d420",
+  "source_sha256": "3b47fcba67ce2b5d3600aa24675bb0d4303c64842acfbaf3699c41a1408f11ec",
   "kernel_symbols": [
     "xlink_kernel_bind",
     "xlink_kernel_deinit",

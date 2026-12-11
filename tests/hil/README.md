@@ -59,6 +59,52 @@ Export the events from the bench with header `scenario,trial,time_us,event,board
 
 Use a single shared capture reference with its proved error enveloping all observation points. The conservatively observed upper bound complements the deployment analysis for queue, arbitration and task timing. Qualifying a different board, firmware, load or timing configuration requires the corresponding evidence.
 
+## Independent review of a format-3 product acquisition
+
+Keep the candidate build invocation and recorded inputs with the actual release
+ELF and Map. Each device in this STM32 bench contract has one firmware role.
+Set the same starting `scenario` for all boards and declare the address of
+each SRAM region as `start_address`. Retain the generated string
+`XLINK_FABRIC_BOARD_OBSERVATION(commit, role)` in programmed read-only
+storage and emit that value from the running image during capture. The commit
+and role arguments are C string literals. Preserve the object when linking
+with section garbage collection.
+
+Attach `flash_readback` as bytes read from the device beginning at
+`0x08000000` through the highest programmed byte in the ELF. The verifier
+checks each ELF load segment against the readback, including the reset entry,
+and measures the Flash and SRAM spans. Attach a `boot_observation` JSON
+record with `serial`, `role`, `scenario`, `identity`, `firmware_sha256`
+and `capture_raw_sha256`. Attach a separate `build_provenance` JSON record
+with `revision`, `role`, `scenario`, `system_ir_sha256`,
+`firmware_sha256`, `map_sha256` and `build_invocation`.
+
+An independent assessor compares the candidate source, generated role,
+release build, device and running image. The assessor uses the raw waveform,
+calibration and projection method to confirm the complete events CSV and
+checks the linked resources against the Map and bench watermarks. Retain any
+additional instrument exports or derivation logs as manifest attachments.
+After sealing, the assessor signs a separate JSON statement containing
+`format` (1), `purpose` (`xlink-independent-physical-review`),
+`manifest_sha256`, `revision`, `deployment_manifest_sha256`,
+`raw_sha256`, `calibration_sha256`, `events_sha256`, `reviewer`,
+`projection_method` and `board_observation_method`. The `confirmed`
+array contains the six scopes below.
+
+* `physical-boards`
+* `candidate-firmware-build-provenance`
+* `running-firmware`
+* `flash-readback`
+* `link-map-and-memory`
+* `raw-calibration-and-event-projection`
+
+Sign the exact statement bytes with the authorized assessor's SHA-256
+RSA or ECDSA signature. At verification, the release authority supplies the
+assessor's trusted public key from outside the capture directory. A sealed,
+structurally valid format-3 acquisition without an independent signature
+reports `physical-independent-review-required`. The SDK 5 product gate
+requires the signed format-3 result. [SDK 5 release commands](../../docs/qualification/en/sdk5.md)
+
 ## Exercise the evidence path
 
 The fixture generator creates a complete manifest and six scenarios in a new or empty directory. Use it as an example of record geometry and resource attribution. The resulting report records `fixture-verified`.

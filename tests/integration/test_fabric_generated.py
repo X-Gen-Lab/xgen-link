@@ -5,6 +5,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -38,9 +39,12 @@ def run(deployment, sdk, output):
                    check=True, timeout=60)
     subprocess.run(["cmake", "--build", build, "--parallel", "2"], check=True, timeout=60)
     program = build / "xlink_generated_fabric_role"
+    shipped_program = output / "controller.elf"
+    shutil.copyfile(program, shipped_program)
     capture, bundle, view = (output / filename for filename in
                               ("controller.xlfx", "acquisition.json", "trace-view.json"))
-    manifest_sha, program_sha = digest(manifest_path), digest(program)
+    manifest_sha, program_sha = digest(manifest_path), digest(shipped_program)
+    demand(digest(program) == program_sha, "packaged producer does not match the running ELF")
     observed = subprocess.run([program, capture, manifest_sha, program_sha], check=True,
                               text=True, stdout=subprocess.PIPE, timeout=10)
     (output / "controller.log").write_text(observed.stdout, encoding="utf-8")

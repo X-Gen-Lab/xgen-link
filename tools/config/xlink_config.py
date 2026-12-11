@@ -12,7 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/schema"))
 from xlink_schema import Invalid, publish, read_document
-from fabric import load_fabric
+from fabric import IR_DIGEST_BYTES, load_fabric
 from fabric_output import render_fabric
 from model import load
 from render import json_text, render
@@ -52,7 +52,7 @@ def compile_probe(output):
         raise Invalid(f"could not build the native contract probe: {details.strip()}") from error
 
 
-def check_targets(entries, files, model, target_dir, source_dir):
+def check_targets(entries, files, model, target_dir, source_dir, flash=None):
     if not entries:
         return
     if model["source_format"] != 2:
@@ -60,6 +60,7 @@ def check_targets(entries, files, model, target_dir, source_dir):
     for filename in ("xlink_config.c", "xlink_config.h", "xlink_schema.c", "xlink_schema.h"):
         (target_dir / filename).write_text(files[filename], encoding="utf-8")
     checked = {}
+    layouts = {}
     for entry in entries:
         role, separator, command = entry.partition("=")
         if not separator or role in checked or role not in model["runtimes"]:
@@ -68,9 +69,24 @@ def check_targets(entries, files, model, target_dir, source_dir):
         if not cc:
             raise Invalid(f"missing target compiler for {role}")
         checked[role] = {}
+        if flash is not None:
+            owner = model["runtimes"][role]
+            device = owner["device"]
+            board = model["boards"][model["devices"][device]["board"]]
+            limit = min(board["flash_bytes"], flash.get(device, board["flash_bytes"]))
+            mandatory = ("xlink_generated_publisher" if board["profile"] == "micro"
+                         else "xlink_generated_system")
+            (target_dir / "flash-minimum.c").write_text(
+                '#include "xlink_config.h"\n'
+                f'_Static_assert(sizeof({mandatory}) + {IR_DIGEST_BYTES}U <= {limit}UL, '
+                '"Flash cannot hold the required role root and deployment identity");\n',
+                encoding="utf-8")
+            layouts[role] = {"capacity_bytes": limit, "linked_image": "pending"}
         for filename in ("xlink_config.c", "xlink_schema.c"):
             obj = target_dir / (role + "-" + filename + ".o")
+            minimum = ["-include", target_dir / "flash-minimum.c"] if flash is not None and filename == "xlink_config.c" else []
             args = [*cc, "-std=c11", "-pedantic-errors", "-I", ROOT / "include", "-I", source_dir,
+                    *minimum,
                     f"-DXLINK_CONFIG_ROLE=XLINK_CONFIG_ROLE_{role}", "-c", target_dir / filename, "-o", obj]
             try:
                 subprocess.run(args, check=True, text=True, capture_output=True, timeout=45)
@@ -78,8 +94,11 @@ def check_targets(entries, files, model, target_dir, source_dir):
                 reason = getattr(error, "stderr", "") or str(error)
                 raise Invalid(f"target compiler refused role {role}: {reason.strip()}") from error
             checked[role][filename] = sha256(obj.read_bytes()).hexdigest()
-    files["abi_report.json"] = json_text({"format": 1, "deployment": model["name"],
-                                         "evidence": "compiled_abi_assertions", "objects_sha256": checked})
+    report = {"format": 1, "deployment": model["name"],
+              "evidence": "compiled_abi_assertions", "objects_sha256": checked}
+    if flash is not None:
+        report["flash"] = layouts
+    files["abi_report.json"] = json_text(report)
 
 
 def main():
@@ -102,10 +121,10 @@ def main():
             if isinstance(source, dict) and source.get("format") == 3:
                 models, scenarios, fabric = load_fabric(source, source_dir, probe)
 
-                def check_candidate(key, files, model):
+                def check_candidate(key, files, model, flash):
                     target = Path(directory) / "roles" / key
                     target.mkdir(parents=True)
-                    check_targets(args.target_cc, files, model, target, source_dir)
+                    check_targets(args.target_cc, files, model, target, source_dir, flash)
 
                 result = render_fabric(models, scenarios, fabric, check_candidate)
             else:

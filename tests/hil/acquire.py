@@ -63,6 +63,13 @@ def init(build, revision, output, scenarios=None):
                       "regions": [{"name": name, "capacity_bytes": region["capacity_bytes"],
                                    "application_reserved_bytes": None, "margin_bytes": None, "stacks": []}
                                   for name, region in board["regions"].items()]})
+        if manifest["format"] == 3:
+            roles[-1].update(role=next(row["name"] for row in manifest["runtimes"] if row["device"] == identifier),
+                             scenario="primary", flash_readback=f"firmware/{identifier}-flash.bin",
+                             boot_observation=f"capture/{identifier}-boot.json",
+                             build_provenance=f"firmware/{identifier}-build.json")
+            for region in roles[-1]["regions"]:
+                region["start_address"] = None
     write_report(lab / "settings.example.json", {
         "boards": roles,
         "capture": {"instrument": None, "clock_reference": None, "load": None,
@@ -114,6 +121,9 @@ def seal(directory, settings, output=None):
     for board in manifest["boards"]:
         for key in ("elf", "map", "resources"):
             board[key] = reference(directory, board[key])
+        for key in ("flash_readback", "boot_observation", "build_provenance"):
+            if key in board:
+                board[key] = reference(directory, board[key])
     projected = manifest["capture"]
     for key in ("raw", "calibration", "events"):
         projected[key] = reference(directory, projected[key])

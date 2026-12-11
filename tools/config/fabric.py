@@ -1,6 +1,7 @@
 """Resolve format-3 topology and re-admit every declared routing scenario."""
 
 from copy import deepcopy
+from hashlib import sha256
 
 from model import LIMIT, catalog_rows, load, names, ref
 from xlink_schema import fields, flag, integer, items, name, require, unique
@@ -11,6 +12,7 @@ FAULT_KINDS = (
 BYTE_POOLS = ("flash", "ram", "workspace", "stack", "payload", "journal", "diagnostic")
 COUNT_POOLS = ("queue", "transaction", "history", "driver", "dma", "irq", "bus")
 PURPOSES = ("control", "transaction", "background", "diagnostics", "recovery")
+IR_DIGEST_BYTES = sha256().digest_size
 
 
 def rows_by_name(rows, label):
@@ -114,6 +116,11 @@ def resource_pools(rows, model):
             "device and runtime resource owner names must be distinct")
     owners = {**{key: key for key in model["devices"]}, **runtime_devices}
     flash_devices = set()
+    # Every product image carries at least the binary SHA-256 of its System IR.
+    for device, facts in model["devices"].items():
+        board = model["boards"][facts["board"]]
+        require(board["flash_bytes"] >= IR_DIGEST_BYTES, f"device {device}",
+                f"Flash cannot hold the {IR_DIGEST_BYTES}-byte deployment identity")
     regions = deepcopy(model["regions"])
     for ledger in regions.values():
         for row in ledger.values():
@@ -153,6 +160,8 @@ def resource_pools(rows, model):
                     "Flash pool must have a unique device owner")
             flash_devices.add(device)
             board = model["boards"][model["devices"][device]["board"]]
+            require(capacity >= IR_DIGEST_BYTES, label,
+                    f"Flash cannot hold the {IR_DIGEST_BYTES}-byte deployment identity")
             require(capacity <= board["flash_bytes"], label,
                     f"Flash reservation {capacity} exceeds board capacity {board['flash_bytes']}")
         if kind in BYTE_POOLS and kind != "flash":

@@ -19,7 +19,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from baseline import ROOT, digest
-from soak import REQUIRED_SECONDS, revision, sha
+from soak import REQUIRED_SECONDS, deployment_contract, revision, sha
 
 sys.path.insert(0, str(ROOT / "tests/hil"))
 from qualify import read_json, require, write_report
@@ -30,13 +30,16 @@ REPORT = "rebuild.json"
 PACKAGE = "package.json"
 CAMPAIGN = "qualification/xlink_fabric_campaign"
 BUILT_CAMPAIGN = "tests/xlink_fabric_campaign"
+DEPLOYED = "qualification/deployed"
+REFERENCE_WORKLOAD = "examples/fabric/deployed"
 MANIFEST = "deployment/manifest.json"
 LOCK = "deployment/deployment.lock"
 NATIVE_REPORT = "ctest.xml"
 NATIVE_REQUIRED = {"integration.installed-sdk", "contract.fabric_ipc", "contract.fabric_lifecycle",
                    "contract.fabric_configuration", "contract.fabric_configuration_linux", "contract.fabric_evidence",
                    "integration.fabric-compiler", "integration.fabric-control", "integration.fabric-evidence",
-                   "integration.fabric-ipc-threads", "qualification.fabric-fault-campaign", "qualification.fabric-hil"}
+                   "integration.fabric-ipc-threads", "qualification.fabric-fault-campaign", "qualification.fabric-hil",
+                   "qualification.deployed-workload", "qualification.physical-review", "qualification.resource-ledger"}
 
 
 def git(*args):
@@ -164,6 +167,35 @@ def sdk_version(payload):
     return version[1]
 
 
+def build_workers(source, root, payload, manifest, options, paths, env, log):
+    workload = options.workload_source
+    if workload is None:
+        roles = set(manifest["roles"])
+        flows = {flow["name"] for flow in manifest["flows"]}
+        if (roles == {"controller", "console"} and
+                flows == {"local_speed", "display_speed", "set_limit", "set_limit_reply"} and
+                {board["architecture"] for board in manifest["boards"].values()} == {"x86_64"}):
+            workload = REFERENCE_WORKLOAD
+        else:
+            return {}
+    programs = {}
+    for scenario, spec in sorted(manifest["scenarios"].items()):
+        assembly = payload / "deployment" / spec["role_directory"]
+        worker = root / "deployed" / scenario
+        flags = shlex.quote(f"-ffile-prefix-map={root}=/usr/src/xlink")
+        run([paths["cmake"], "-S", source / relative_path(workload), "-B", worker, "-G", "Ninja",
+             f"-DCMAKE_MAKE_PROGRAM={paths['ninja']}", "-DCMAKE_BUILD_TYPE=MinSizeRel",
+             f"-DCMAKE_PREFIX_PATH={payload / 'sdk'}", f"-DXLINK_GENERATED_DIR={assembly}",
+             f"-DCMAKE_C_FLAGS={flags}"], source, env, log)
+        run([paths["cmake"], "--build", worker, "--target", "xlink_deployed_worker",
+             "--parallel", str(options.jobs)], source, env, log)
+        output = payload / DEPLOYED / scenario
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(worker / "xlink_deployed_worker", output)
+        programs[scenario] = {"path": f"{DEPLOYED}/{scenario}", "sha256": digest(output)}
+    return programs
+
+
 def build_once(source_tar, root, metadata, options, paths, environment, log):
     root.mkdir()
     source = root / "source"
@@ -187,12 +219,13 @@ def build_once(source_tar, root, metadata, options, paths, environment, log):
     require(campaign.is_file() and os.access(campaign, os.X_OK), "candidate Fabric soak campaign was not built")
     (payload / CAMPAIGN).parent.mkdir()
     shutil.copy2(campaign, payload / CAMPAIGN)
+    workloads = build_workers(source, root, payload, manifest, options, paths, environment, log)
     files = inventory(payload)
     require("sdk/lib/cmake/XLink/XLinkConfig.cmake" in files, "installed SDK CMake metadata is missing")
     configuration = {**metadata, "sdk_version": sdk_version(payload), "deployment": manifest["name"], "files": files,
                      "system_ir_sha256": manifest["system_ir_sha256"],
                      "deployment_manifest_sha256": files[MANIFEST], "deployment_lock_sha256": files[LOCK],
-                     "binary_sha256": files[CAMPAIGN]}
+                     "fault_campaign_sha256": files[CAMPAIGN], "deployed_workloads": workloads}
     write_report(payload / PACKAGE, configuration, replace=False)
     return source, build, payload, {**files, PACKAGE: digest(payload / PACKAGE)}
 
@@ -230,8 +263,9 @@ def build_package(args):
     destination.mkdir(parents=True, exist_ok=False)
     archive = destination / SOURCE_ARCHIVE
     source_archive(args.revision, archive)
-    metadata = {"format": 1, "revision": args.revision, "git_tree": tree, "source_date_epoch": epoch,
+    metadata = {"format": 2, "revision": args.revision, "git_tree": tree, "source_date_epoch": epoch,
                 "source_sha256": digest(archive), "deployment_source": args.deployment_source,
+                "workload_source": args.workload_source,
                 "compiler_target": subprocess.check_output([paths["compiler"], "-dumpmachine"], text=True).strip(),
                 "tools": {key: value[1] for key, value in tools.items()}}
     with tempfile.TemporaryDirectory(prefix=".rebuild-", dir=destination) as scratch:
@@ -272,39 +306,66 @@ def candidate_command(source, script, *arguments):
     return completed.stdout
 
 
-def campaign_gate(directory, package, seconds, source):
-    status = {"result": "pending", "required_seconds": seconds}
-    if directory is None:
-        return status
-    observed = read_json(directory / "run.json")
-    require(observed.get("workload") == "fabric", "soak journal does not describe the Fabric workload")
-    require(all(observed[key] == package[key] for key in
-                ("revision", "binary_sha256", "deployment_manifest_sha256")),
-            "soak run belongs to a different revision, executable or deployment")
-    if not (directory / "seal.json").is_file():
-        return {**status, "observed": "unsealed"}
-    verified = json.loads(candidate_command(source, "tests/qualification/soak.py", "verify", directory.resolve()))
-    require(verified.get("workload") == "fabric", "sealed soak result does not describe the Fabric workload")
-    if verified["result"] == "duration-complete" and verified["observed_elapsed_ns"] >= seconds * 10**9:
+def campaign_gate(directories, package, seconds, source, deployment, scenarios):
+    workloads = package["deployed_workloads"]
+    status = {"result": "pending", "required_seconds": seconds, "scenarios": {
+        key: {"result": "pending" if key in workloads else "blocked", **workloads.get(key, {})}
+        for key in sorted(scenarios)}}
+    observed_scenarios = set()
+    for directory in directories or ():
+        observed = read_json(directory / "run.json")
+        require(observed.get("workload") == "deployed", "release soak requires a deployed workload")
+        scenario = observed["startup"]["scenario"]
+        require(scenario in workloads and scenario not in observed_scenarios,
+                "unexpected or duplicate deployed workload scenario")
+        observed_scenarios.add(scenario)
+        expected = {**deployment_contract(deployment / "manifest.json", scenario),
+                    "revision": package["revision"], "binary_sha256": workloads[scenario]["sha256"]}
+        require(all(observed.get(k) == v for k, v in expected.items()),
+                "soak run belongs to a different worker or compiled deployment")
+        item = status["scenarios"][scenario]
+        if (directory / "seal.json").is_file():
+            result = json.loads(candidate_command(source, "tests/qualification/soak.py", "verify", directory.resolve()))
+            require(result.get("workload") == "deployed" and all(result.get(k) == v for k, v in expected.items()),
+                    "sealed soak does not match the deployed candidate")
+            if result["result"] == "duration-complete" and result["observed_elapsed_ns"] >= seconds * 10**9:
+                item["result"] = "passed"
+            item["observed"] = result
+        else:
+            item["observed"] = "unsealed"
+    states = {row["result"] for row in status["scenarios"].values()}
+    if states == {"passed"}:
         status["result"] = "passed"
-    return {**status, "observed": verified}
+    elif "blocked" in states:
+        status["result"] = "blocked"
+    return status
 
 
-def hil_gate(manifest, evidence, package, source, scratch):
+def hil_gate(manifest, evidence, review, package, source, scratch):
     require(bool(manifest) == bool(evidence), "physical HIL needs a manifest and its evidence directory")
+    require(not any(review) or (manifest and all(review)), "physical review needs a complete evidence and trust set")
     if manifest is None:
         return {"result": "pending"}
     output = scratch / "physical-report.json"
+    options = []
+    if all(review):
+        options = [item for flag, path in zip(("--independent-review", "--review-signature", "--review-public-key"),
+                                             review) for item in (flag, path.resolve())]
     candidate_command(source, "tests/hil/qualify.py", manifest.resolve(), "--evidence", evidence.resolve(),
-                      "--output", output)
+                      "--output", output, *options)
     report = read_json(output)
     identity = ("revision", "deployment", "deployment_manifest_sha256", "system_ir_sha256",
                 "deployment_lock_sha256")
-    require(report["result"] == "physical-evidence-accepted" and all(report.get(key) == package[key] for key in identity),
+    require(all(report.get(key) == package[key] for key in identity),
             "physical HIL evidence belongs to a different candidate or deployment")
+    if report["result"] == "physical-independent-review-required":
+        return {"result": "pending", "observed": report["result"], "manifest_sha256": digest(manifest)}
+    require(report["result"] == "physical-evidence-accepted" and report.get("independent_review"),
+            "physical HIL requires independent review")
     return {"result": "passed", "manifest_sha256": digest(manifest),
             "qualification_plan_sha256": report["qualification_plan_sha256"],
-            "mcu_families": report["mcu_families"], "scenarios": sorted(report["scenarios"])}
+            "mcu_families": report["mcu_families"], "scenarios": sorted(report["scenarios"]),
+            "independent_review": report["independent_review"]}
 
 
 def verify_package(args):
@@ -334,9 +395,9 @@ def verify_package(args):
         files = inventory(payload)
         require(files.pop(PACKAGE) == report["package_sha256"], "SDK package metadata digest mismatch")
         package = read_json(payload / PACKAGE)
-        require(type(package["format"]) is int and package["format"] == 1 and
+        require(type(package["format"]) is int and package["format"] == 2 and
                 package["files"] == files and all(sha(v) for v in files.values()) and
-                files[CAMPAIGN] == package["binary_sha256"] and
+                files[CAMPAIGN] == package["fault_campaign_sha256"] and
                 files[MANIFEST] == package["deployment_manifest_sha256"] and
                 files[LOCK] == package["deployment_lock_sha256"] and
                 package["source_date_epoch"] == epoch and package["sdk_version"] == sdk_version(payload) and
@@ -345,8 +406,15 @@ def verify_package(args):
         manifest, seconds = verify_deployment(candidate, payload / "deployment")
         require(manifest["name"] == package["deployment"] and
                 manifest["system_ir_sha256"] == package["system_ir_sha256"], "deployment identity differs")
-        continuous = campaign_gate(args.soak, package, seconds, candidate)
-        physical = hil_gate(args.hil_manifest, args.hil_evidence, package, candidate, scratch)
+        workers = package["deployed_workloads"]
+        require(workers.keys() <= manifest["scenarios"].keys() and
+                all(row["path"] == f"{DEPLOYED}/{key}" and files[row["path"]] == row["sha256"]
+                    for key, row in workers.items()),
+                "deployed workload inventory differs from the compiled deployment")
+        continuous = campaign_gate(args.soak, package, seconds, candidate, payload / "deployment",
+                                   manifest["scenarios"])
+        review = (args.hil_review, args.hil_review_signature, args.hil_review_public_key)
+        physical = hil_gate(args.hil_manifest, args.hil_evidence, review, package, candidate, scratch)
     gates = {"package": {"result": "passed", "sdk_sha256": report["sdk_sha256"]},
              "clean_root_rebuild": {"result": "passed", **report["rebuild"]},
              "native_ctest": {"result": "passed", **report["native"]},
@@ -354,7 +422,16 @@ def verify_package(args):
     return {"format": 1, "result": "package-verified", "revision": package["revision"],
             "sdk_version": package["sdk_version"],
             "deployment_manifest_sha256": package["deployment_manifest_sha256"],
-            "binary_sha256": package["binary_sha256"], "gates": gates}
+            "fault_campaign_sha256": package["fault_campaign_sha256"],
+            "deployed_workloads": package["deployed_workloads"], "gates": gates}
+
+
+def required_gates(args, result):
+    selected = {"continuous_soak": args.require_soak, "physical_hil": args.require_hil}
+    if args.require_product:
+        selected.update(dict.fromkeys(result["gates"], True))
+    return sorted(key for key, required in selected.items()
+                  if required and result["gates"][key]["result"] != "passed")
 
 
 def main():
@@ -363,6 +440,7 @@ def main():
     build = commands.add_parser("build", help="rebuild and compare two clean roots, then test the candidate")
     build.add_argument("--revision", required=True)
     build.add_argument("--deployment-source", default="examples/generated/deployment_fabric.yaml")
+    build.add_argument("--workload-source", help="candidate source directory for a product's deployed worker target")
     build.add_argument("--cc", default="cc")
     build.add_argument("--cxx", default="c++")
     build.add_argument("--jobs", type=int, default=4)
@@ -370,20 +448,32 @@ def main():
     verify = commands.add_parser("verify", help="verify packaged files and optional continuous evidence")
     verify.add_argument("directory", type=Path)
     verify.add_argument("--revision")
-    verify.add_argument("--soak", type=Path)
+    verify.add_argument("--soak", type=Path, action="append", help="one deployed evidence directory per scenario")
     verify.add_argument("--hil-manifest", type=Path)
     verify.add_argument("--hil-evidence", type=Path)
+    verify.add_argument("--hil-review", type=Path)
+    verify.add_argument("--hil-review-signature", type=Path)
+    verify.add_argument("--hil-review-public-key", type=Path)
     verify.add_argument("--output", type=Path)
     verify.add_argument("--require-soak", action="store_true")
+    verify.add_argument("--require-hil", action="store_true")
+    verify.add_argument("--require-product", action="store_true",
+                        help="require every SDK 5 software, continuous and physical product gate")
     args = parser.parse_args()
     try:
         if args.command == "build":
             result = build_package(args)
         else:
+            require(not args.require_product or args.revision, "product qualification requires --revision")
             result = verify_package(args)
+            missing = required_gates(args, result)
+            if args.require_product:
+                result["result"] = "product-pending" if missing else "product-qualified"
+            if missing:
+                result["unsatisfied_gates"] = missing
             if args.output:
                 write_report(args.output, result, replace=False)
-            if args.require_soak and result["gates"]["continuous_soak"]["result"] != "passed":
+            if missing:
                 print(json.dumps(result, indent=2))
                 sys.exit(2)
         print(json.dumps(result, indent=2))

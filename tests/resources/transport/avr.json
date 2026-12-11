@@ -1,6 +1,6 @@
 {
   "arch": "avr",
-  "source_sha256": "8dcbecf289a76eb69dddae1c41ca9b3ac02104b09a86b913551380cc3ce7f5cd",
+  "source_sha256": "afc07cc7c4c820cbe1b63e9b2360c52ce4cd7deedeb5eb9e43b5c7e19d937791",
   "classic": {
     "mcu": "atmega328p",
     "toolchain": {
