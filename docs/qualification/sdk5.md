@@ -93,6 +93,15 @@ python3 tests/qualification/fabric_release.py verify build/sdk5-board-package --
 每个生成场景的长稳和经过独立签署的物理证据。缺门禁时输出 `product-pending` 并以
 状态码 2 退出。只有全部门禁通过才输出 `product-qualified`。
 
+### 骄阳 F407 有限验证
+
+2026 年 12 月 12 日用骄阳单板核对了 SWD 识别、CH340 枚举和 SRAM1
+镜像构建。SWD 识别 Cortex‑M4，设备报告 1 MiB 内部 Flash，镜像的加载段
+位于 DMA 可访问的 SRAM1。全片 Flash 读回时调试器提示当前探针疑似不受支持，
+试验在 SRAM 加载前停止。实体 UART DMA 回显、停机及 Flash 前后对照仍待测。
+双板 HIL 和板级长稳仍需各自证据。
+[复现入口](../../examples/platform/stm32/README.zh.md) · [有限验证记录](../../tests/hil/evidence/sdk5-jiaoyang-limited.json)
+
 [English](en/sdk5.md)
 
 ## 交付范围与证据

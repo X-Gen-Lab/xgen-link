@@ -114,6 +114,17 @@ and independently reviewed physical evidence must pass. Pending gates yield
 `product-pending` and exit status 2. All gates must pass for
 `product-qualified`.
 
+### Limited Jiaoyang F407 verification
+
+The December 12, 2026 bench check identified the Cortex-M4 over SWD,
+enumerated the CH340 host port and built the probe image for DMA-accessible
+SRAM1. The device reported 1 MiB of internal Flash. The debugger warned of
+suspected unsupported probe hardware during Flash readback, and the run
+stopped before loading SRAM. Physical UART DMA echo, shutdown and the
+before-and-after Flash comparison remain outstanding. Dual-board HIL and
+board-deployment endurance require their respective evidence.
+[Reproduction](../../../examples/platform/stm32/README.md) · [Limited verification record](../../../tests/hil/evidence/sdk5-jiaoyang-limited.json)
+
 [中文](../sdk5.md)
 
 ## Delivery scope and evidence

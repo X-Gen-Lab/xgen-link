@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "scope": "single-board SWD identification and SRAM cross-build",
+  "observed_on": "2026-12-12",
+  "board": "EmbedFire Jiaoyang STM32F407IGT6",
+  "source_revision": "1e0bbecaeb81ed85e8e6ae107a2b676380d13b7e",
+  "source_tree": "0f9ec4855d49e892387a8e21bcaa910ecad399d0",
+  "source_clean": true,
+  "swd": {
+    "result": "identified",
+    "target_voltage_v": 3.293,
+    "core": "Cortex-M4",
+    "dbgmcu_idcode": "0x10076413",
+    "flash_size_bytes": 1048576
+  },
+  "host_port": {
+    "result": "enumerated",
+    "adapter": "CH340",
+    "port": "COM5"
+  },
+  "sram_probe": {
+    "result": "built-and-inspected",
+    "address": "0x20000000",
+    "binary_bytes": 4304,
+    "compiler": "Arm GNU Toolchain 15.2.Rel1, GCC 15.2.1",
+    "cmsis_core": "2b7495b8535bdcb306dac29b9ded4cfb679d7e5c",
+    "cmsis_f4": "0fa0e489e053fa1ca7790bb40b4d76458f64c55d",
+    "elf_sha256": "36128d74c69ebae98a224f139ad79b18bceaaa44a5d5c39dbd9f7dbca5f94931",
+    "bin_sha256": "37a8ba2ea7cc1a510070bc8a4fc89ab0ed75d66122a00effafce4ec00a72f652",
+    "map_sha256": "beece55b834dcbc403c804b5ad8e9ab0bcdc1a1621a731b43c633c3a2ef2fbfb"
+  },
+  "uart_dma_bench": {
+    "result": "blocked-before-sram-load",
+    "reason": "The debugger software reported suspected unsupported probe hardware during Flash readback.",
+    "sram_probe_loaded": false,
+    "flash_equality_verified": false
+  }
+}
