@@ -70,6 +70,10 @@ def run(output, *, emulated, vcan, smoke_seconds):
                 raise ValueError(f"unexpected generated-role evidence in {record.name}")
             role_evidence[record.name] = file_digest(record)
 
+    trace = output / "generated-trace"
+    execute(sys.executable, ROOT / "tests/integration/test_fabric_generated.py",
+            "--deployment", deployment, "--sdk", sdk, "--output", trace,
+            log=logs / "generated-trace.log")
     execute("ctest", "--test-dir", build, "--no-tests=error",
             "-R", r"fabric|^integration\.linux-(ipc|executor)$",
             "--output-junit", output / "contracts.xml", "--output-on-failure",
@@ -90,6 +94,7 @@ def run(output, *, emulated, vcan, smoke_seconds):
                 "manifest_sha256": file_digest(manifest_path),
                 "campaign_sha256": file_digest(campaign),
                 "configuration_evidence_sha256": file_digest(logs / "control.log"),
+                "studio_trace_view_sha256": file_digest(trace / "trace-view.json"),
                 "contracts_sha256": file_digest(output / "contracts.xml"),
                 "robot_capture_sha256": file_digest(output / "robot/trace.json"),
                 "generated_role_evidence": role_evidence,

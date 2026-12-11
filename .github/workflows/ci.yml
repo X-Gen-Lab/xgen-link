@@ -375,6 +375,8 @@ jobs:
             build/fabric-reference/reference-run.json
             build/fabric-reference/contracts.xml
             build/fabric-reference/logs/
+            build/fabric-reference/generated-trace/*.json
+            build/fabric-reference/generated-trace/*.xlfx
             build/fabric-reference/robot/
             build/fabric-reference/smoke/
   qualification:

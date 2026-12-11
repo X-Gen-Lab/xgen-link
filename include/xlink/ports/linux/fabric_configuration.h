@@ -2,6 +2,9 @@
  * \file            fabric_configuration.h
  * \brief           Durable Fabric configuration slot on a Linux filesystem
  * \author          X-Gen Lab
+ * \version         5.0.0
+ * \date            2026-12-11
+ * \copyright       Copyright (c) 2026 X-Gen Lab
  */
 #ifndef XLINK_PORTS_LINUX_FABRIC_CONFIGURATION_H
 #define XLINK_PORTS_LINUX_FABRIC_CONFIGURATION_H
